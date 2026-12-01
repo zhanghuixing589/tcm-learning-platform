@@ -21,12 +21,25 @@ const post = (id: string, ownerId = '1'): Post => ({
 const global = { stubs: { RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } };
 const result = (items: Post[], page = 1) => ({ items, page, pageSize: 1, total: 3 });
 
+it('keeps the compact discovery toolbar accessible and retains search, sort and page with a publish slot',async()=>{
+ const spy=vi.spyOn(communityApi,'posts').mockResolvedValue(result([post('compact')]));
+ const wrapper=mount(PostFeed,{props:{compact:true},slots:{actions:'<a href="/community/posts/new">发起讨论</a>'},global});await flushPromises();
+ expect(wrapper.find('.community-feed-toolbar a[href="/community/posts/new"]').exists()).toBe(true);
+ expect(wrapper.findAll('.community-feed-tabs button').map(button=>button.text())).toEqual(['推荐','关注','最新','热门']);
+ await wrapper.get('input[type="search"]').setValue('  本草  ');await wrapper.get('form').trigger('submit');await flushPromises();
+ await wrapper.get('select').setValue('LATEST_REPLY');await flushPromises();
+ await wrapper.findAll('button').find(button=>button.text()==='推荐')!.trigger('click');await flushPromises();
+ await wrapper.findAll('button').find(button=>button.text()==='下一页')!.trigger('click');await flushPromises();
+ expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({q:'本草',sort:'LATEST_REPLY',type:'POST',page:2}));
+ expect(wrapper.get('label.community-field').text()).toContain('搜索社区内容');wrapper.unmount();
+});
+
 it('preserves applied filters and pagination requests through the discovery tabs', async () => {
   const spy = vi.spyOn(communityApi, 'posts').mockResolvedValue(result([post('1')]));
   const wrapper = mount(PostFeed, { global }); await flushPromises();
   await wrapper.find('input[type="search"]').setValue('本草');
   await wrapper.find('select').setValue('LATEST_REPLY');
-  const discussion = wrapper.findAll('button').find(node => node.text() === '学习讨论')!;
+  const discussion = wrapper.findAll('button').find(node => node.text() === '推荐')!;
   await discussion.trigger('click'); await flushPromises();
   expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ q: '本草', type: 'POST', sort: 'LATEST_REPLY', page: 1 }));
   await wrapper.findAll('button').find(node => node.text() === '下一页')!.trigger('click'); await flushPromises();
@@ -38,7 +51,7 @@ it('discards an older feed response after a new filter has loaded', async () => 
   let complete!: (value: ReturnType<typeof result>) => void;
   vi.spyOn(communityApi, 'posts').mockImplementationOnce(() => new Promise(resolve => { complete = resolve; })).mockResolvedValue(result([post('new')]));
   const wrapper = mount(PostFeed, { global });
-  await wrapper.findAll('button').find(node => node.text() === '科普文章')!.trigger('click'); await flushPromises();
+  await wrapper.findAll('button').find(node => node.text() === '最新')!.trigger('click'); await flushPromises();
   complete(result([post('old')])); await flushPromises();
   expect(wrapper.text()).toContain('分享new'); expect(wrapper.text()).not.toContain('分享old');
   const events = wrapper.emitted('loaded')!;
@@ -81,9 +94,9 @@ it('retries the first page of a changed filter rather than the previously displa
  const spy=vi.spyOn(communityApi,'posts').mockResolvedValueOnce(result([post('1')],1)).mockResolvedValueOnce(result([post('2')],2)).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(result([post('3')],1));
  const wrapper=mount(PostFeed,{global});await flushPromises();
  await wrapper.findAll('button').find(node=>node.text()==='下一页')!.trigger('click');await flushPromises();
- await wrapper.findAll('button').find(node=>node.text()==='科普文章')!.trigger('click');await flushPromises();
+ await wrapper.findAll('button').find(node=>node.text()==='最新')!.trigger('click');await flushPromises();
  await wrapper.findAll('button').find(node=>node.text()==='重新加载')!.trigger('click');await flushPromises();
- expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({type:'ARTICLE',page:1}));wrapper.unmount();
+ expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({type:'POST',page:1}));wrapper.unmount();
 });
 
 import SectionNavigation from './SectionNavigation.vue';
@@ -96,3 +109,19 @@ it('filters a large section list without replacing the real routes',async()=>{
  await wrapper.get('input[type="search"]').setValue('不存在');expect(wrapper.text()).toContain('没有匹配的分区');wrapper.unmount();
 });
 it('shows the existing discussion bookmark count consistently with the reader',()=>{const wrapper=mount(CommunityPostCard,{props:{item:{...post('8'),resourceType:'POST',bookmarkCount:2,bookmarked:true}},global});expect(wrapper.get('.post-card-interactions').text()).toContain('2 人收藏');expect(wrapper.get('.post-card-interactions .is-active').attributes('title')).toBe('已收藏');wrapper.unmount();});
+
+it('clears a stale feed and avoids requests for unfinished following and hot streams', async () => {
+ let finish!: (value: ReturnType<typeof result>) => void;
+ const spy = vi.spyOn(communityApi, 'posts').mockImplementationOnce(() => new Promise(resolve => { finish = resolve; })).mockResolvedValue(result([{...post('fresh'),resourceType:'POST'}]));
+ const wrapper = mount(PostFeed, { global });
+ expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({type:'POST',sort:'NEWEST'}));
+ await wrapper.findAll('.community-feed-tabs button')[1].trigger('click'); await flushPromises();
+ finish(result([post('stale')])); await flushPromises();
+ expect(wrapper.text()).toContain('关注动态暂未开放'); expect(wrapper.text()).not.toContain('分享stale');
+ expect(wrapper.find('form').exists()).toBe(false); expect(spy).toHaveBeenCalledTimes(1);
+ await wrapper.findAll('.community-feed-tabs button')[3].trigger('click'); await flushPromises();
+ expect(wrapper.text()).toContain('热门帖子暂未开放'); expect(spy).toHaveBeenCalledTimes(1);
+ await wrapper.findAll('button').find(button=>button.text()==='先看最新帖子')!.trigger('click'); await flushPromises();
+ expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({type:'POST',sort:'NEWEST',page:1}));
+ expect(wrapper.text()).toContain('分享fresh'); wrapper.unmount();
+});

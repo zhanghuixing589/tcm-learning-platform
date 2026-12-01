@@ -27,9 +27,9 @@ public final class CommunityDtos {
     public record MembershipView(String sectionId, boolean joined, long memberCount) {}
 
     public record PostCreate(@NotBlank String sectionId, @NotBlank String title, @NotNull String body,
-                             String sourceFormat) {}
+                             String sourceFormat, List<String> topicIds) {}
     public record PostEdit(@NotBlank String baseRevisionId, @NotNull @Min(0) Integer lockVersion,
-                           @NotBlank String title, @NotNull String body, String changeNote) {}
+                           @NotBlank String title, @NotNull String body, String changeNote, List<String> topicIds) {}
     public record Person(String id, String nickname, String avatarUrl) {}
     public record PostCapabilities(boolean canEdit, boolean canComment, boolean canPin) {}
     public record PostView(String id, String resourceType, SectionRef section, String revisionId, String title,
@@ -37,12 +37,13 @@ public final class CommunityDtos {
                            List<CommunityReference> references, Person owner, String publishedAt, String publicEditedAt,
                            String lastPublicCommentAt, long commentCount, long likeCount, long bookmarkCount,
                            boolean liked, boolean bookmarked, boolean commentsEnabled, boolean pinned, int pinLockVersion,
-                           PostCapabilities capabilities) {}
+                           PostCapabilities capabilities, List<cn.tcm.platform.community.application.CommunityTopicAssignments.TopicRef> topics) {}
     public record RevisionHeader(String revisionId, int versionNo, String baseRevisionId, String state,
                                  String title, String changeNote, String releaseMethod, String createdAt) {}
     public record RevisionSource(String revisionId, int versionNo, String state, String title, String body,
                                  String sectionId, String sourceFormat, String formatPolicyId, String releaseMethod,
-                                 String sourceHash, int bodyCharCount, List<CommunityReference> references) {}
+                                 String sourceHash, int bodyCharCount, List<CommunityReference> references,
+                                 List<cn.tcm.platform.community.application.CommunityTopicAssignments.TopicRef> topics) {}
     public record OwnPost(String id, String resourceType, String visibilityStatus, String publishedRevisionId,
                           PostView published, RevisionSource latestRevision, int lockVersion,
                           PostCapabilities capabilities) {}

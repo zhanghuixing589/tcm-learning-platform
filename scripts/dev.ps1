@@ -17,13 +17,33 @@ if ($Action -eq 'stop') {
 . (Join-Path $PSScriptRoot 'Dev-Ports.ps1')
 $launchLock=Enter-DevStartLock -ProjectRoot $projectRoot
 try {
-if (Test-Path -LiteralPath $servicesPath) { throw 'Project services are already recorded. Stop them before starting again.' }
 $portOverrides=@{}
 foreach ($name in @('BackendPort','FrontendPort','AiPort')) {
     if ($PSBoundParameters.ContainsKey($name)) { $portOverrides[$name]=$PSBoundParameters[$name] }
 }
 $launchPorts=Get-DevPorts -ProjectRoot $projectRoot -Overrides $portOverrides
 $BackendPort=$launchPorts.BackendPort; $FrontendPort=$launchPorts.FrontendPort; $AiPort=$launchPorts.AiPort
+if (Test-Path -LiteralPath $servicesPath) {
+    $recordedServices=@(Get-Content -LiteralPath $servicesPath -Raw | ConvertFrom-Json)
+    if (!(Test-DevServiceProcesses -Services $recordedServices)) { throw 'Recorded services are stale or incomplete. Run scripts/dev.ps1 stop, then start again; unrelated processes will not be stopped.' }
+    foreach ($binding in @(@{name='backend';port=$BackendPort},@{name='frontend';port=$FrontendPort},@{name='ai';port=$AiPort})) {
+        $ownedServiceIds=@(foreach ($candidate in $recordedServices | Where-Object { $_.service -eq $binding.name -or $_.service -eq ($binding.name+'-child') }) {
+            $candidateProcess=Get-Process -Id $candidate.id -ErrorAction SilentlyContinue
+            if ($candidateProcess -and $candidateProcess.StartTime.ToUniversalTime().Ticks.ToString() -eq [string]$candidate.startedTicks) { $candidate.id }
+        })
+        $matchingListener=@(Get-NetTCPConnection -State Listen -LocalAddress '127.0.0.1' -LocalPort $binding.port -ErrorAction SilentlyContinue | Where-Object { $_.OwningProcess -in $ownedServiceIds })
+        if (!$matchingListener.Count) { throw "Recorded $($binding.name) is not listening on the configured port $($binding.port). Check runtime/dev-ports.json, or stop and start this project's services." }
+    }
+    try {
+        $recordedHealth=Invoke-RestMethod -Uri "http://127.0.0.1:$BackendPort/actuator/health/readiness" -TimeoutSec 5
+        $recordedFront=Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$FrontendPort" -TimeoutSec 5
+        $recordedSecrets=Get-Content -LiteralPath (Join-Path $projectRoot 'runtime/dev-secrets.json') -Raw | ConvertFrom-Json
+        $recordedAi=Invoke-RestMethod -Uri "http://127.0.0.1:$AiPort/internal/v1/health/readiness" -Headers @{'X-Internal-Token'=$recordedSecrets.internal} -TimeoutSec 5
+        if ($recordedHealth.status -ne 'UP' -or $recordedFront.StatusCode -ne 200 -or $recordedAi.data.status -ne 'UP') { throw 'Readiness check failed' }
+    } catch { throw 'Recorded services are not ready. Inspect runtime logs, then run scripts/dev.ps1 stop and start again if needed.' }
+    Write-Host "Already running: http://127.0.0.1:$FrontendPort | backend:$BackendPort | internal AI:$AiPort"
+    return
+}
 foreach ($name in @('BackendPort','FrontendPort','AiPort')) {
     Assert-DevPortAvailable -Port $launchPorts[$name] -Service $name
 }

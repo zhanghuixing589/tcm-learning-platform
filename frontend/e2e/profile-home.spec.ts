@@ -1,0 +1,11 @@
+import { test, expect } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+test('private center defaults to collections while one public profile serves both owner and visitor',async({page,context,browser,baseURL})=>{
+ test.setTimeout(120000);const suffix=Date.now(),password='Profile123!';
+ async function register(code:string,nickname:string){const username=`home_${code}_${suffix}`;const response=await context.request.post('/api/v1/auth/register',{data:{username,password,nickname}});expect(response.status()).toBe(201);return{username,id:String((await response.json()).data.id)};}
+ const author=await register('author','本草分享者'),reader=await register('reader','林间读者');execFileSync('python',['e2e/seed-personal-center.py',author.id,reader.id],{windowsHide:true,stdio:'pipe'});
+ expect((await context.request.post('/api/v1/auth/login',{data:{username:reader.username,password}})).status()).toBe(200);
+ await page.goto('/account');await expect(page.getByRole('tab',{name:'我的收藏',exact:true})).toHaveAttribute('aria-selected','true');await expect(page.getByText('共 24 项',{exact:true})).toBeVisible();await expect(page.locator('.profile-hero')).toHaveCount(0);
+ await page.goto('/users/'+author.id);await expect(page.locator('.content-entry')).toHaveCount(20);await expect(page.locator('.follow-button')).toBeVisible();await expect(page.getByRole('link',{name:'编辑资料',exact:true})).toHaveCount(0);
+ const ownContext=await browser.newContext({baseURL});try{expect((await ownContext.request.post('/api/v1/auth/login',{data:{username:author.username,password}})).status()).toBe(200);const own=await ownContext.newPage();await own.goto('/users/'+author.id);await expect(own.locator('.content-entry')).toHaveCount(20);await expect(own.getByRole('link',{name:'编辑资料',exact:true})).toHaveAttribute('href','/account?section=profile');await own.getByLabel('第 2 页',{exact:true}).click();await expect(own.locator('.content-entry')).toHaveCount(4);await own.getByRole('link',{name:'管理我的内容',exact:true}).click();await expect(own.getByRole('tab',{name:'我的发表',exact:true})).toHaveAttribute('aria-selected','true');await expect(own.getByLabel('发表状态',{exact:true})).toBeVisible();}finally{await ownContext.close();}
+});

@@ -36,6 +36,8 @@ describe("personal content navigation", () => {
       type: "ARTICLE",
     });
     expect(parseLibraryQuery({ page: "1.2" }).page).toBe(1);
+    expect(parseLibraryQuery({}).section).toBe("bookmarks");
+    expect(parseLibraryQuery({ section: "bookmarks" }).section).toBe("bookmarks");
   });
   it("groups aggregated history by Shanghai calendar day across UTC midnight", () => {
     const now = new Date("2026-11-18T00:10:00+08:00");

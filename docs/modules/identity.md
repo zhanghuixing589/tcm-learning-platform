@@ -1,5 +1,13 @@
 # 身份与权限
 
+2026-12-01 D32：公开/users/{id}/profile对本人/他人均仅返回公开角色；内部ADMIN/REVIEWER只保留在本人/me/profile-summary，不改变实际授权。资格入口移为/account?section=qualification，旧资格锚点兼容，申请/审核服务不变。账号安全/隐私页没有改密或配置API时明确未开放，不新增假提交；所有私人服务仍由Principal定位主体。
+
+## 资格入口归属（2026-11-30，D21）
+
+个人资格统一从/account身份与权限区域进入/applications；本人申请记录、详情和重新申请接口保持。管理员审核仍在/admin/applications，system:user:manage与禁止自审保持。仅显示层根据当前CONTRIBUTOR角色及最新本人申请决定状态，不改审批状态机。ContributionQualification/qualificationState及ApplicationsView复用既有/me和/me/role-applications；未知历史不臆测撤销。前端专项及本次真实流程见docs/workflow/tasks/2026-11-30-qualification-entry.md。
+
+2026-11-27用户查询：AdminUsersView支持用户名/昵称搜索、role/status组合筛选、重置和准确总数，切换条件回第一页，更新角色/状态保留条件，空尾页回有效页；换账号/卸载隔离旧响应及弹窗。AdminIdentityController接受UserRoleFilter/UserStatusFilter和q，IdentityService约束/转义q并只读事务查询，Mapper.USER_WHERE由列表/count共用，角色EXISTS避免多角色重复。LEARNER按实际基础角色匹配，界面有其他角色时不重复显示其基础标签。旧分页、管理权限、自身修改禁止及授予角色规则不变，无迁移。IdentityIntegrationTest覆盖真实SQL/分页/通配符字面/权限，AdminUsersView.test覆盖请求、重置、旧响应与换号，e2e/user-search.spec.ts使用新合成账号验证角色更新与状态恢复后保留筛选。
+
 状态：已实现；当前入口与测试见 MODULE_INDEX 的 identity 行。详细既有依据：`docs/07-第一阶段验收.md`、`contracts/README.md`；界面遵循 PRODUCT / DESIGN。
 
 ## 职责与实现

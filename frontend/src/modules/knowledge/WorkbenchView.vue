@@ -89,12 +89,13 @@ watch(() => route.fullPath, refresh, { immediate: true });
           >添加来源</RouterLink
         ><RouterLink to="/contribute/knowledge/new">新建知识草稿</RouterLink
         ><RouterLink to="/contribute/import">批量导入</RouterLink>
+        <RouterLink v-if="session.user?.permissions.includes('community:article:submit')" to="/account/articles/new">写科普文章</RouterLink>
       </div>
     </header>
     <ol class="contribution-flow" aria-label="知识贡献流程"><li><span>01</span><div><strong>添加来源</strong><small>上传资料，核对书目信息</small></div></li><li><span>02</span><div><strong>整理知识</strong><small>引用原文，完善知识草稿</small></div></li><li><span>03</span><div><strong>提交审核</strong><small>关注状态，查看审核反馈</small></div></li><li><span>04</span><div><strong>形成正式版本</strong><small>审核通过后供学习者阅读</small></div></li></ol>
     <p v-if="!contributor" class="stage-file-note">
-      提交来源和知识需要贡献资格。<RouterLink to="/applications"
-        >申请贡献资格</RouterLink
+      提交来源和知识需要贡献资格。<RouterLink to="/account#identity-permissions"
+        >前往个人中心申请</RouterLink
       >。已有纠错可在下方查看。
     </p>
     <nav class="stage-tabs" aria-label="贡献内容">

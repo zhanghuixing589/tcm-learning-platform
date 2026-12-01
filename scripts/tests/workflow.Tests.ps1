@@ -82,6 +82,10 @@ $results=@(Get-ChildItem -LiteralPath $fixtureResults -Filter result.json -Recur
 Assert (@($results | Where-Object status -eq 'failed').Count -eq 1) 'failed result persisted'
 Assert (@($results | Where-Object status -eq 'selected-checks-passed').Count -eq 1) 'success result persisted'
 . (Join-Path $scriptsRoot 'Dev-Ports.ps1')
+Assert (!(Test-DevServiceProcesses -Services @())) 'missing service records cannot be reused'
+$staleServices=@('backend','frontend','ai') | ForEach-Object { @{service=$_;id=$PID;startedTicks='1'} }
+Assert (!(Test-DevServiceProcesses -Services $staleServices)) 'a reused live PID with a different start time cannot be reused'
+Assert ([bool](Get-Process -Id $PID)) 'stale-record validation never stops the unrelated live process'
 $portFixture=Join-Path $fixture 'ports'
 New-Item -ItemType Directory -Path (Join-Path $portFixture 'runtime') -Force | Out-Null
 $startupLock=Enter-DevStartLock -ProjectRoot $portFixture

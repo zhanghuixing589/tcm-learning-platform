@@ -272,6 +272,7 @@ export interface ReviewDetail extends Review {
   document?: SourceDocument;
   knowledge?: KnowledgeDetail;
   article?: {
+    topics?: import('../community/topicApi').TopicRef[];
     id: string;
     revisionId: string;
     title: string;
@@ -322,6 +323,15 @@ export interface Feedback {
   createdAt: string;
 }
 type Query = Record<string, string | number | boolean | undefined>;
+export interface SourceListQuery {
+  page?: number;
+  pageSize?: number;
+  q?: string;
+  state?: string;
+  approved?: boolean;
+  /** Comma-separated existing source types; filtered before counting/paging. */
+  sourceTypes?: string;
+}
 export async function get<T>(url: string, params?: Query): Promise<T> {
   return (await api.http.get<Envelope<T>>(url, { params })).data.data;
 }
@@ -354,8 +364,8 @@ export const stageApi = {
     get<KnowledgeDetail>(`/knowledge/${id}/versions/${revision}`),
   compare: (ids: string[]) =>
     post<{ formulas: KnowledgeDetail[] }>("/formulas/compare", { ids }),
-  sources: (params: Query = {}) =>
-    get<Page<SourceDocument>>("/source-documents", params),
+  sources: (params: SourceListQuery = {}) =>
+    get<Page<SourceDocument>>("/source-documents", { ...params }),
   source: (id: string) => get<SourceDocument>(`/source-documents/${id}`),
   saveSource: (id: string | null, body: SourceInput) =>
     id

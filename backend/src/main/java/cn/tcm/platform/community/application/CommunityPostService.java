@@ -30,10 +30,12 @@ public class CommunityPostService {
     private final CommunityWriteGuard writes;
     private final CommunityTextValidator validator;
     private final ContentSupport sql;
+    private final CommunityTopicAssignments topics;
 
     public CommunityPostService(CommunityPostRepository posts, CommunitySectionRepository sections, CommunitySectionService permissions,
                                 PublishedResourceAccess publications, CommunityWriteGuard writes, CommunityTextValidator validator,
-                                ContentSupport sql) {
+                                ContentSupport sql, CommunityTopicAssignments topics) {
+        this.topics = topics;
         this.posts = posts;
         this.sections = sections;
         this.permissions = permissions;
@@ -45,15 +47,16 @@ public class CommunityPostService {
 
     @Transactional(readOnly = true)
     public PageResult<PostView> list(long actor, Long section, boolean children, String type, String q,
-                                     String sort, int page, int size) {
+                                     String sort, int page, int size, Long topicId) {
         permissions.requireActive(actor);
         int offset = PageResult.offset(page, size);
         if (!Set.of("ALL", "POST", "ARTICLE").contains(type)) throw ApiException.invalid("帖子类型无效");
         if (!Set.of("NEWEST", "LATEST_REPLY").contains(sort)) throw ApiException.invalid("排序方式无效");
         if (section != null) sections.find(section);
+        if (topicId != null && sql.count("SELECT COUNT(*) FROM community_topics WHERE id=?", topicId) == 0) throw ApiException.missing();
         String term = q == null ? "" : q.strip();
         if (CommunityTextValidator.chars(term) > 100) throw ApiException.invalid("搜索词最多100字符");
-        return posts.list(grantee(actor), section, children, type, term, "LATEST_REPLY".equals(sort), page, size, offset);
+        return posts.list(grantee(actor), section, children, type, term, "LATEST_REPLY".equals(sort), page, size, offset, topicId);
     }
 
     @Transactional
@@ -68,8 +71,8 @@ public class CommunityPostService {
         long section = id(input.sectionId());
         String requestedBody = CommunityTextValidator.lf(input.body());
         String format = input.sourceFormat() == null ? "MARKDOWN" : input.sourceFormat();
-        String hash = CommunitySourceHash.canonical(map("sectionId", Long.toString(section), "title", input.title(),
-                "body", requestedBody, "sourceFormat", format));
+        String hash = CommunitySourceHash.canonicalTopics(map("sectionId", Long.toString(section), "title", input.title(),
+                "body", requestedBody, "sourceFormat", format), input.topicIds());
         return writes.executeLocked(actor, List.of(), "POST_CREATE", key, hash, "POST_CREATE",
                 () -> sql.require(actor, POST), gate -> {
                     sections.lockHierarchy(section).requireWritable();
@@ -80,6 +83,7 @@ public class CommunityPostService {
                     long resource = sql.insert("INSERT INTO content_resources(resource_type,owner_id) VALUES('POST',?)", actor);
                     sql.db.update("INSERT INTO community_post_profiles(resource_id,section_id) VALUES(?,?)", resource, section);
                     long revision = freeze(actor, resource, 1, null, section, title, body, format, policy.id(), null);
+                    topics.replace(revision, input.topicIds(), null);
                     sql.db.update("""
                             UPDATE content_resources SET visibility_status='PUBLISHED',published_revision_id=?,published_at=UTC_TIMESTAMP(3)
                             WHERE id=?
@@ -95,8 +99,8 @@ public class CommunityPostService {
     public PostView revise(long actor, long resource, String key, PostEdit input) {
         long base = id(input.baseRevisionId());
         String requestedBody = CommunityTextValidator.lf(input.body());
-        String hash = CommunitySourceHash.canonical(map("baseRevisionId", Long.toString(base), "lockVersion", input.lockVersion(),
-                "title", input.title(), "body", requestedBody, "changeNote", input.changeNote()));
+        String hash = CommunitySourceHash.canonicalTopics(map("baseRevisionId", Long.toString(base), "lockVersion", input.lockVersion(),
+                "title", input.title(), "body", requestedBody, "changeNote", input.changeNote()), input.topicIds());
         return writes.executeLocked(actor, List.of(), "POST_REVISE:" + resource, key, hash, "PUBLIC_EDIT",
                 () -> {
                     posts.own(actor, resource);
@@ -122,6 +126,7 @@ public class CommunityPostService {
                     gate.charge();
                     long revision = freeze(actor, resource, intValue(latest.get("version_no")) + 1, base, target.sectionId(),
                             title, body, format, policyId, note);
+                    topics.replace(revision, input.topicIds(), base);
                     sql.db.update("UPDATE content_resources SET published_revision_id=?,lock_version=lock_version+1 WHERE id=?", revision, resource);
                     sql.db.update("UPDATE community_post_profiles SET public_edited_at=UTC_TIMESTAMP(3) WHERE resource_id=?", resource);
                     sql.audit(actor, "POST_REVISED", "POST", resource);

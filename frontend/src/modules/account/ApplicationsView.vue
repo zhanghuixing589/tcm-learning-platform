@@ -5,6 +5,8 @@ import type { Envelope, Page, RoleApplication } from "../../shared/api/types";
 import { useSessionStore } from "../../shared/stores/session";
 import StatusBadge from "../../app/ui/StatusBadge.vue";
 import RoleApplicationDetails from './RoleApplicationDetails.vue';
+import { qualificationState } from './qualificationState';
+import './account.css';
 const session = useSessionStore();
 const items = ref<RoleApplication[]>([]),
   statement = ref(""),
@@ -15,13 +17,16 @@ const items = ref<RoleApplication[]>([]),
   page = ref(1),
   total = ref(0);
 const details=ref<RoleApplication|null>(null),detailOpen=ref(false);
+const latest = ref<RoleApplication | null>(null);
+const loadFailed = ref(false);
+const qualification = computed(() => qualificationState(session.user, latest.value));
 let loadSequence=0;
-watch(()=>session.user?.id,()=>{++loadSequence;items.value=[];total.value=0;details.value=null;detailOpen.value=false;statement.value='';busy.value=false;error.value='';success.value='';loading.value=false;});
+watch(()=>session.user?.id,()=>{++loadSequence;items.value=[];latest.value=null;page.value=1;total.value=0;details.value=null;detailOpen.value=false;statement.value='';busy.value=false;error.value='';success.value='';loading.value=false;});
 onBeforeUnmount(()=>{++loadSequence;});
 const blocked = computed(
   () =>
     session.user?.roles.includes("CONTRIBUTOR") ||
-    items.value.some((i) => i.status === "PENDING"),
+    latest.value?.status === "PENDING",
 );
 const labels: Record<string, string> = {
   PENDING: "待处理",
@@ -32,23 +37,26 @@ const labels: Record<string, string> = {
 async function load() {
   const sequence=++loadSequence,actor=session.user?.id;
   loading.value = true;
+  loadFailed.value = false;
   error.value = "";
   try {
-    const [{ data }] = await Promise.all([api.http.get<Envelope<Page<RoleApplication>>>(
+    const [{ data }, newest] = await Promise.all([api.http.get<Envelope<Page<RoleApplication>>>(
       "/me/role-applications",
       { params: { page: page.value } },
-    ),session.reload()]);
+    ), page.value > 1 ? api.http.get<Envelope<Page<RoleApplication>>>("/me/role-applications", { params: { page: 1, pageSize: 1 } }) : Promise.resolve(null), session.reload()]);
     if(sequence!==loadSequence || actor!==session.user?.id)return;
     items.value = data.data.items;
     total.value = data.data.total;
+    latest.value = (newest?.data.data.items || data.data.items)[0] || null;
   } catch (e) {
-    if(sequence===loadSequence && actor===session.user?.id)error.value = errorMessage(e);
+    if(sequence===loadSequence && actor===session.user?.id) { error.value = errorMessage(e); loadFailed.value = true; }
   } finally {
     if(sequence===loadSequence)loading.value = false;
   }
 }
 onMounted(load);
 async function submit() {
+  if (busy.value || loading.value || loadFailed.value || blocked.value) return;
   const actor=session.user?.id;
   busy.value = true;
   error.value = "";
@@ -71,12 +79,15 @@ async function submit() {
 }
 </script>
 <template>
+  <div class="qualification-page account-subpage">
+  <RouterLink class="account-back" to="/account#identity-permissions">← 个人中心 · 身份与权限</RouterLink>
   <div class="page-heading">
     <div>
-      <h1>成为内容贡献者</h1>
-      <p class="muted">让你掌握的知识，成为更多人可靠的学习起点。</p>
+      <h1>贡献资格</h1>
+      <p class="muted">管理本人的资格申请，查看审核进度与处理结果。</p>
     </div>
   </div>
+  <section v-if="!loading && !error" class="qualification-overview" aria-label="当前贡献资格"><span class="qualification-status" :data-state="qualification.state">{{ qualification.label }}</span><p>{{ qualification.description }}</p><RouterLink v-if="session.user?.roles.includes('CONTRIBUTOR') && session.user.permissions.some(p => ['contribution:submit', 'community:article:submit'].includes(p))" to="/contribute">前往工作空间 →</RouterLink></section>
   <ol class="application-steps" aria-label="申请流程"><li><span>01</span><strong>介绍你的背景</strong><small>说明学习经历与资料来源</small></li><li><span>02</span><strong>等待资格审核</strong><small>在申请记录中查看处理意见</small></li><li><span>03</span><strong>开始知识共建</strong><small>通过后前往贡献工作台</small></li></ol>
   <p v-if="error" class="error-message" role="alert">{{ error }}</p>
   <p v-if="success" class="success-message" role="status">{{ success }}</p>
@@ -94,7 +105,7 @@ async function submit() {
         v-else
         @submit.prevent="submit"
         label-position="top"
-        :disabled="busy || loading"
+        :disabled="busy || loading || loadFailed"
         ><el-form-item label="申请说明" for="application-statement"
           ><el-input
             id="application-statement"
@@ -106,7 +117,7 @@ async function submit() {
             show-word-limit
             placeholder="介绍你的学习背景、资料来源，以及希望贡献的内容" /></el-form-item
         ><el-button type="primary" native-type="submit" :loading="busy"
-          >提交申请</el-button
+          >{{ latest ? '重新申请' : '提交申请' }}</el-button
         ></el-form
       >
     </section>
@@ -145,4 +156,5 @@ async function submit() {
     </section>
   </div>
   <RoleApplicationDetails v-model="detailOpen" :application="details"/>
+  </div>
 </template>

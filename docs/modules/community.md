@@ -1,5 +1,44 @@
 # 社区与治理
 
+## 四标签帖子信息流（2026-12-01，D33）
+
+共享PostFeed在首页/分区/话题请求固定type=POST，四标签为推荐/关注/最新/热门。推荐暂用NEWEST并可选原LATEST_REPLY，最新固定NEWEST；关注/热门明确占位、不发列表请求。切换清空列表与loaded事件、废弃旧响应，搜索/分页/重试/sectionId/topicId/includeChildren复用既有接口。列表total为服务端帖子筛选总数；话题summary仍统计历史有效公开内容，不拿其总数代替当前列表条数。
+
+CommunityListView移除文章工作空间入口；文章实体、旧阅读、编辑/审核/本人发表和其他既有入口保留，不声称迁移数据。communityUi.test.ts覆盖四标签、POST查询、旧响应与占位无请求，community-social-tabs.spec.ts为真实浏览器专项；既有community-experience.spec.ts发现页断言同步，不默认重跑其发布/审核全流程。无后端/契约/权限/迁移变动。见[本次任务](../workflow/tasks/2026-12-01-community-social-tabs.md)。
+
+## 前台Tag发布与独立话题页（2026-11-30）
+
+用户确认可不选、最多5个Tag。TopicSelector搜索/分组/分页与已选移除，TopicLinks链接稳定ID，TopicExplore展示平台目录，CommunityTopicView展示介绍/真实公开计数/五目的聚合，复用PostFeed的topicId与section分页。新讨论/文章从话题页进入预选；讨论本地草稿和文章服务器草稿均保留选择。没有正式知识关系时显示空态，不按同名猜关联。
+
+V17记录版本话题；CommunityTopicAssignments验证/继承/归档保留，讨论发布与文章草稿/修订沿原写入守卫、权限和审核冻结。公开详情/列表和统计只用当前有效发布指针；审核页展示冻结Tag。省略字段更新保持旧Tag，空数组清空，省略的请求哈希兼容旧幂等回执。精确契约见../../contracts/community-topics.md；运行证据与限制见../workflow/tasks/2026-11-30-community-tags-frontend.md。
+
+## 前台五目的目录（2026-11-30，D28）
+
+补充：V16保持隐藏legacy-content内部容器原有FORMAL/active=0身份，兼容旧文章草稿；它从不进入导航，其他LEGACY仍归档。
+
+V15将LEGACY旧区归档且停止写入；list只列PURPOSE，首页/讨论与文章发布共用五区。旧区/内容仍按ID可读，未迁移帖子目的。管理页无新增分区界面，旧创建API保留兼容但结果不进入目录。此节取代下方第一批“旧sections列表保持LEGACY”的当前行为；详情见../workflow/tasks/2026-11-30-community-five-sections.md。
+
+
+## 目的目录与平台话题 · 第一批（2026-11-30，D27）
+
+此批新增CommunityTopicService/Controller、V14目的目录与community_topics，独立community:topic:manage权限，只授予ADMIN；知识目录管理员不自动获得权限。GET/community/purposes返回五个目的；旧GET/community/sections仍返回LEGACY，原内容/版本/成员不迁移。新话题可创建、按主题/对象查询、编辑、归档与读归档详情，不伪造帖子数或参与人数。
+
+后台/admin/community/topics经topicApi维护名称/类型/简介/排序/启用，NFKC/空白/小写规范键唯一；TOPIC_NAME_CONFLICT允许改名重试，TOPIC_VERSION_CONFLICT需显式核对后采用版本号，保留输入，旧核对请求不污染新编辑。AdminLayout/门户管理入口及路由同步新权限。
+
+帖子topicIds、版本关联、聚合计数、独立前台话题页与知识关联在后续批次，不将此批目录当完整新社区。精确契约见../../contracts/community-topics.md，测试/运行证据与未完成项见../workflow/tasks/2026-11-30-community-purpose-topics.md。现有全后端/前端策略覆盖新入口，无测试规则例外。
+
+## 科普社区发现页重构（2026-11-30，D26）
+
+仅/community首页按全站设计第04页重组为分区导航/内容流/辅助栏，移除欢迎横幅。CommunityListView使用PostFeed compact与actions插槽，CommunityPostCard compact将真实类型移至作者行，原作者、摘要处理、日期、评论/点赞/收藏与分区入口保持；分区使用默认参数，阅读/编辑主体不改。新增CommunityTopics复用sectionTree的前四个根分区和memberCount，按实际顺序显示，不做热度排序或新增请求；原CommunityCompanion继续标注本页分享者。
+
+community-center.css仅在community-page.community-design-v4生效；手机覆盖原display:contents、label:first-child跨列和sidebar栅格的冲突，保留本地分区检索/我的分区/局部滚动。无后端/API/依赖/迁移/业务权限改动，不新增推荐、关注流、排行或假封面。D21申请归个人中心保持。
+
+测试：CommunityTopics.test.ts新增两项话题与三状态；CommunityListView.test.ts扩展紧凑布局与原权限入口；communityUi.test.ts新增compact插槽与搜索/排序/分页联动，原晚到响应/重试/摘要/分区测试保留。既有Test-Policy通用前端规则已覆盖，无需新规则。完整54文件248项、构建及真实浏览器结果见[本轮交付](../workflow/tasks/2026-11-30-community-design.md)，不以本轮代替后续治理/完整E2E验收。
+
+## 资格入口边界（2026-11-30，D21）
+
+CommunityListView浏览首页移除普通用户常驻“成为内容贡献者”链接；原community:post校验和发起讨论保留。具备community:article:submit的用户进入/contribute工作空间，再使用原文章编辑能力。个人申请只在个人中心身份与权限管理，管理员审核单独保留。新增CommunityListView.test.ts覆盖有/无资格两态和讨论入口，既有community前端策略自动覆盖；无后端、契约或权限逻辑变更。
+
 ## 第三轮局部体验（2026-11-25）
 
 保留第二版布局。MarkdownEditor支持ARTICLE/POST创作密度、图标工具栏与自适应正文，继续复用applyMarkdown/CommunityMarkdown。ReferenceEditor只改交互与确认，不改字段或编号；useDiscussionDraft.draftState只在实际localStorage成功后显示已保存。SectionNavigation大量分区搜索、列表讨论收藏、评论提示及日期去重均不增加API。参见[第三轮交付、文件与截图](../workflow/tasks/2026-11-25-community-round-three.md)。

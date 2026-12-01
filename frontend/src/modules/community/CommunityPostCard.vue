@@ -2,26 +2,28 @@
 import { formatDate } from "../account/personalCenter";
 import UserAvatar from "../account/UserAvatar.vue";
 import CommunityGlyph from "./CommunityGlyph.vue";
+import TopicLinks from "./TopicLinks.vue";
 import type { Post } from "./types";
 import { computed } from "vue";
 import { communityExcerpt } from "./reading";
 import "./community-experience.css";
-const props = defineProps<{ item: Post }>();
+const props = defineProps<{ item: Post; compact?: boolean }>();
 const excerpt = computed(() => communityExcerpt(props.item.summary || '', props.item.sourceFormat));
 </script>
 
 <template>
-  <article class="community-post-card" :class="item.resourceType === 'ARTICLE' ? 'post-card-article' : 'post-card-discussion'">
+  <article class="community-post-card" :class="[item.resourceType === 'ARTICLE' ? 'post-card-article' : 'post-card-discussion', { 'post-card-compact': compact }]">
     <div class="post-card-byline">
-      <UserAvatar :nickname="item.owner.nickname" :url="item.owner.avatarUrl" />
+      <RouterLink :to="'/users/' + item.owner.id" :aria-label="`查看${item.owner.nickname}的主页`"><UserAvatar :nickname="item.owner.nickname" :url="item.owner.avatarUrl" /></RouterLink>
       <RouterLink :to="'/users/' + item.owner.id">{{ item.owner.nickname }}</RouterLink>
+      <span v-if="compact" class="post-card-type">{{ item.resourceType === 'ARTICLE' ? '科普文章' : '学习讨论' }}</span>
       <span class="post-card-verb">{{ item.resourceType === 'ARTICLE' ? '分享了文章' : '发起了讨论' }}</span>
       <time :datetime="item.publishedAt">{{ formatDate(item.publishedAt) }}</time>
     </div>
     <div class="post-card-body">
       <div class="post-card-copy">
-        <div class="post-card-kicker">
-          <span>{{ item.resourceType === 'ARTICLE' ? '科普文章' : '学习讨论' }}</span>
+        <div v-if="!compact || item.pinned" class="post-card-kicker">
+          <span v-if="!compact">{{ item.resourceType === 'ARTICLE' ? '科普文章' : '学习讨论' }}</span>
           <span v-if="item.pinned" class="post-pinned">置顶</span>
         </div>
         <h2><RouterLink :to="'/community/posts/' + item.id">{{ item.title }}</RouterLink></h2>
@@ -29,6 +31,7 @@ const excerpt = computed(() => communityExcerpt(props.item.summary || '', props.
         <RouterLink v-else class="post-card-open" :to="'/community/posts/' + item.id">{{ item.resourceType === 'ARTICLE' ? '展开阅读' : '看看大家怎么说' }} →</RouterLink>
       </div>
     </div>
+    <TopicLinks :topics="item.topics" />
     <footer class="post-card-footer">
       <div class="post-card-interactions">
         <RouterLink class="post-comment-link" :to="'/community/posts/' + item.id + '#community-comments-' + item.id"><CommunityGlyph kind="comment" /> {{ item.commentCount }} 条评论</RouterLink>

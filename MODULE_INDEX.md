@@ -1,5 +1,59 @@
 # 模块索引
 
+D33：社区PostFeed在首页/分区/话题仅请求POST，推荐/关注/最新/热门四标签；推荐/最新复用现有排序，关注/热门占位。测试入口为F/modules/community/communityUi.test.ts和frontend/e2e/community-social-tabs.spec.ts，原文章API保留。见[本次任务](docs/workflow/tasks/2026-12-01-community-social-tabs.md)。
+
+## 社区Tag前台发布与聚合（2026-11-30）
+
+- F/community/{TopicSelector,TopicLinks,TopicExplore,CommunityTopicView}.vue及topic-front.css；/community/topics/:topicId稳定路由，PostFeed.topicId复用筛选分页；DiscussionEditorView/ArticleEditorView选择与草稿，Reader/PostCard/ReviewView显示版本Tag。
+- J/community/application/CommunityTopicAssignments、V17 community_revision_topics；CommunityPost/ArticleService保存版本关系，PostRepository公开读取/筛选；CommunityTopicService.summary按共享公开规则统计。契约contracts/community-topics.md。
+- TopicSelector/CommunityTopicView/useDiscussionDraft与现有前端回归，CommunityTopicIntegrationTest发布/草稿/审核/归档/去重/统计；e2e/community-tags.spec.ts独立Edge。新增cleanup-topic-post.py只停用该套新建TAG_UI_讨论，校验本地隔离实例和资源/作者/标题/时间，不删除旧数据。通用迁移/社区/共享前端规则覆盖，无测试豁免。
+
+## 五目的分区切换（2026-11-30，D28）
+
+补充：V16保持隐藏legacy-content内部容器原有FORMAL/active=0身份，兼容旧文章草稿；它从不进入导航，其他LEGACY仍归档。
+
+CommunitySectionRepository.list只列PURPOSE；V15归档LEGACY保留内容。CommunitySectionsAdminView移除新建界面；CommunityTopicIntegrationTest检验五区和旧区只读，关联发布测试使用purpose-discussion。任务docs/workflow/tasks/2026-11-30-community-five-sections.md；既有迁移/社区规则覆盖，无Test-Policy特例。
+
+
+## 社区目的与话题 · 第一批实施（2026-11-30，D27）
+
+- J/community/api/CommunityTopicController、application/CommunityTopicService；V14追加community_topics与community_sections.section_kind，五目的独立目录/community/purposes，旧sections列表保持LEGACY。新增权限community:topic:manage仅ADMIN获权。
+- F/modules/community/topicApi.ts、CommunityTopicsAdminView.vue、topic-admin.css；/admin/community/topics，AdminLayout与PortalLayout管理入口/路由按新权限显示。归档/分页/规范化重名/并发核对为实际能力；帖子topicIds与独立前台话题页待下一批。
+- J/CommunityTopicIntegrationTest、CommunityMigrationTest空库表/版本基线；F/CommunityTopicsAdminView.test.ts；frontend/e2e/community-topics-admin.spec.ts。迁移与新增Java测试由现有全后端策略、admin/router/app由全前端策略覆盖，无Test-Policy例外。契约contracts/community-topics.md；实施计划docs/superpowers/plans/2026-11-30-community-purpose-topics.md。
+
+## 科普社区发现页（2026-11-30，D26）
+
+- F/modules/community/CommunityListView.vue组合紧凑PostFeed、SectionNavigation、CommunityTopics（新增）和原CommunityCompanion；新增community-center.css限定community-page.community-design-v4。PostFeed/PostCard新增可选compact，PostFeed新增actions插槽，分区默认消费者不变。
+- 数据复用sectionTree/communityApi.posts与当前items，无新接口或额外作者/热榜请求。话题显示真实分区/成员数，分享者仍注明当前列表；资格与工作空间规则保持D21。
+- 新CommunityTopics.test.ts、CommunityListView.test.ts及communityUi.test.ts补工具栏/筛选/分页/话题/权限呈现；既有frontend通用规则选整套前端，Test-Policy无需例外。准确验证、截图与旧样式冲突修复见docs/workflow/tasks/2026-11-30-community-design.md。
+
+## 科普中心目录（2026-11-30，D25）
+
+- /science：F/modules/knowledge/ScienceCenterView.vue、science-center.css、ScienceCenterView.test.ts；由router/index.ts及PortalLayout导航接入。
+- 复用stageApi.sources → SourceController/SourceService.list；可选sourceTypes在计数与分页前筛选既有来源类型，approved=true保持已审核且有效边界。书目/sources/:id和阅读/sources/:id/read继续使用原SourceOverviewView/SourceReaderView。
+- Java SourceWorkflowIntegrationTest新增目录类型/分页/私有与停用隔离/无效类型/匿名拒绝回归。既有knowledge前端规则、source共享后端链与router/app全前端规则覆盖新入口，无Test-Policy特例。契约与本轮测试范围见contracts/README.md、docs/modules/source.md、docs/workflow/tasks/2026-11-30-science-design.md。
+
+## 知识中心设计稿还原（2026-11-30，D23，待用户确认）
+
+- F/modules/knowledge/KnowledgeListView.vue、KnowledgeCatalogCard.vue，新增knowledge-center.css；独立素材public/images/knowledge-library-hero-v2.webp。compact/illustration为可选展示参数，列表保留原结构字段、依据、比较选择与图片失败回退。
+- 侧栏与六类快捷入口复用typeQuery/search/refresh；读取/me或申请的逻辑未加入知识页。右侧本页选读复用当前items，无新API或逐条详情请求。分页/目录/标签/旧响应隔离保持。
+- 直接验证KnowledgeListView/KnowledgeCatalogCard/formulaShelf/FormulaCompareView/KnowledgeDetailView.test.ts；既有knowledge前端策略覆盖，无Test-Policy特例。状态、截图及准确分次结果见docs/workflow/tasks/2026-11-30-knowledge-design.md。
+
+## 首页知识封面（2026-11-30，D22）
+
+F/modules/account/homeCovers.ts、HomeKnowledgeCover.vue由HomeContent使用；优先复用knowledge/herbImages.ts准确药材图，缺图用public/images/home-covers/{book,scroll,herbarium,mortar}.webp。homeCovers.test与HomeContent.test覆盖同类四项不重图、顺序无关、准确匹配和图片失败恢复；现有account前端策略自动覆盖。无API/数据库/权限变化，详见docs/workflow/tasks/2026-11-30-home-covers.md。
+
+## 资格入口归属（2026-11-30，D21）
+
+- F/modules/account/ContributionQualification.vue、qualificationState.ts及测试；AccountView身份与权限常驻，本人/applications继续复用ApplicationsView/RoleApplicationDetails。翻页独立读取最新申请状态，不让历史页覆盖资格判断。GET /me、/me/role-applications契约不变。
+- HomeView移除底部资格区；PortalLayout移除Footer共建链接与工作空间个人资格项；AccountContent新内容入口转工作空间，WorkbenchView复用原科普文章编辑路由并保留主动访问的资格引导。管理员审核路由与权限不变。既有account/app测试策略覆盖新测试，无Test-Policy特例；详见docs/workflow/tasks/2026-11-30-qualification-entry.md。
+- CommunityListView移除普通用户常驻资格申请，已有文章资格者前往工作空间；新增CommunityListView.test.ts覆盖两态与原发起讨论入口，自动纳入既有community前端测试组。
+
+## 首页设计稿还原（2026-11-30，D20，待用户验收）
+
+- 入口F/modules/account/{HomeView,HomeContent}.vue；home-design.css限定本页样式，PortalLayout仅首页增加顶部知识搜索；复用既有tokens/AccountIcon/ContentGlyph/UserAvatar。独立素材public/images/home-herbal-landscape.webp。
+- HomeContent复用stageApi.knowledge新增type筛选、latestRequest丢弃旧分类/旧会话响应；最多4项知识与原2项社区。sidebar slot由HomeView装配。无API、权限、迁移或Test-Policy变更。新增筛选竞态测试仍由既有account策略覆盖。详见docs/workflow/tasks/2026-11-30-home-design.md。
+
 ## 来源阅读第二版实施与验收（2026-11-27）
 
 [设计](docs/superpowers/specs/2026-11-26-source-reading-design.md)、[实施契约](contracts/source-reading-v2.md)、[当前状态](DEVELOPMENT_STATE.md)。用户D18已恢复实施，V11/V12/V13已应用。source新增SourceObjectStore/SourceFileMetadata/SourceStorageMigration、SourceImportService、SourceReader/SourceReaderController、SourceReadingData、SourceRights/SourceEvidence、SourceInputController；knowledge新增KnowledgeReading/KnowledgeProposals及Controller；content审核识别独立提案及来源覆盖。AI入口process_api/processing/reader/conversion；前端SourceWizardView/SourceOverviewView/SourceReaderView、Reader*、ExcerptLibrary、KnowledgeProposalView、EvidencePreviewView和共享KnowledgeDraftForm。新增reading_editions/units/blocks/toc_nodes/assets/progress/excerpts、rights_events/confirmation_requests、knowledge_revision_proposals/proposal_evidence，旧parse/segments/evidence保留。新增专项SourceReadingIntegrationTest、SourceProcessingIntegrationTest、SourceParserBundleTest、SourceObjectStoreTest、SourceFileMetadataTest、SourceValidationV2Test、KnowledgeProposalIntegrationTest及frontend/e2e/source-reading.spec.ts；Test-Policy共享链已同步，新增Java测试仍触发完整后端。本轮三条真实浏览器业务验收已完成；准确分次结果、适用限制及运行入口见docs/workflow/tasks/2026-11-26-source-reading/acceptance.md和根状态。
@@ -17,7 +71,7 @@ source新增backend/.../source/EpubFiles.java与ai-service/app/epub.py；由Sour
 | 模块/职责 | 前端路径（F 下） | 后端入口（B 下） | 主要表 | API 入口 | 测试入口 | 设计/状态 |
 |---|---|---|---|---|---|---|
 | identity 身份、角色、资格 | modules/account/AuthView.vue、ApplicationsView.vue；modules/admin；shared/stores/session.ts | identity/api/{Auth,Account,AdminIdentity}Controller.java | sys_users、sys_roles、sys_permissions、sys_user_roles、sys_role_permissions、sys_role_applications、auth_refresh_tokens | /auth/*、/me、/me/role-applications、/admin/users | J/IdentityIntegrationTest.java、SessionExpirationTest.java、RegistrationPasswordValidationTest.java、RoleValidationTest.java；F/modules/account/passwordPolicy.test.ts、F/shared/api/client.test.ts、F/router/access.test.ts | [身份](docs/modules/identity.md)；已实现 |
-| account 个人中心、资源互动、既有文章 | modules/account/AccountView.vue、AccountSettingsView.vue、ArticleEditorView.vue、PublicProfileView.vue | account/api/PersonalCenterController.java | user_follows、resource_bookmarks、resource_likes、user_resource_history、content_resources、content_revisions、community_post_profiles | /me/profile-summary、/me/articles、/resources/{id}、/users/{id}/* | J/PersonalCenterIntegrationTest.java；F/modules/account/{personalCenter,ArticleEditorView}.test.ts；frontend/e2e/personal-center.spec.ts | [个人中心](docs/modules/account.md)；已实现 |
+| account 私人管理、公开主页、资源互动 | modules/account/AccountView.vue、AccountCircles.vue、AccountPreferences.vue、account-center.css、AccountSettingsView.vue、avatarState.ts、ArticleEditorView.vue、PublicProfileView.vue、public-profile.css、RelationshipList.vue、FollowButton.vue | account/api/PersonalCenterController.java；PersonalCenterService.publicSummary限制公开角色 | user_follows、resource_bookmarks、resource_likes、user_resource_history、content_resources、content_revisions、community_post_profiles | /me/profile-summary、/me/articles、/resources/{id}、/users/{id}/*；/account默认收藏，profile/qualification/circles/security/privacy为私人栏目 | J/PersonalCenterIntegrationTest.java；F/modules/account/{personalCenter,avatarState,AccountView,AccountCircles,AccountContent,ArticleEditorView,Relationships,PublicProfileView}.test.ts；frontend/e2e/{personal-center,personal-relationships,profile-home,public-profile-design,account-center-design,avatar-sync}.spec.ts | [个人中心](docs/modules/account.md)；D32统一公开与私人边界 |
 | source 来源文件、解析与停用 | modules/knowledge/{SourceView,WorkbenchView,JobsView}.vue | source/{SourceController,SourceService,SourceJobs,SourceParser}.java | file_objects、file_upload_grants、source_documents、document_parse_runs、document_segments、async_jobs、async_job_attempts | /files、/source-documents、/admin/jobs | J/SourceWorkflowIntegrationTest.java；F/modules/knowledge/SourceView.test.ts；ai-service/tests/test_documents.py | [来源](docs/modules/source.md)；已实现 |
 | content 版本、审核与依据 | modules/knowledge/{ReviewsView,ReviewView}.vue | content/{ReviewController,ReviewService,ContentSupport}.java | content_resources、content_revisions、revision_evidence、review_tasks、review_events、resource_feedback | /reviews；文章编辑入口在 account，知识草稿在 knowledge | J/KnowledgeWorkflowIntegrationTest.java、SourceWorkflowIntegrationTest.java、PersonalCenterIntegrationTest.java；F/modules/knowledge/{ReviewView,FeedbackQueue}.test.ts | [内容](docs/modules/content.md)；已实现的通用审核 |
 | knowledge 知识中心、药材方剂、纠错 | modules/knowledge/{api.ts,taxonomyApi.ts,KnowledgeTaxonomyAdminView.vue,KnowledgeListView.vue,KnowledgeCatalogCard.vue,KnowledgeTypeIcon.vue,KnowledgeDetailView.vue,KnowledgeRead.vue,KnowledgeEvidence.vue,herbImages.ts,KnowledgeEditorView.vue,FormulaCompareView.vue,FormulaSelectionBar.vue,formulaShelf.ts,library.ts,library.css} | knowledge/api/{KnowledgeController,KnowledgeTaxonomyController}.java、knowledge/application/{KnowledgeService,KnowledgeTaxonomy}.java | knowledge_entries、knowledge_aliases、knowledge_revision_names、knowledge_revision_aliases、herb_profiles、formula_profiles、formula_ingredients、knowledge_relations；复用content_categories/content_tags/revision_tags（V10列与约束） | /knowledge、/knowledge/categories、/knowledge/tags、/admin/knowledge/*、/contributions/knowledge、/formulas/* | J/{KnowledgeWorkflowIntegrationTest,KnowledgeTaxonomyIntegrationTest,KnowledgeTaxonomyMigrationTest}.java；F/modules/knowledge/{editor,KnowledgeEditorView,KnowledgeTaxonomyAdminView,KnowledgeDetailView,KnowledgeListView,KnowledgeCatalogCard,KnowledgeEvidence,FormulaCompareView,formulaShelf}.test.ts；frontend/e2e/{stage-two,knowledge-library,knowledge-taxonomy}.spec.ts（后两者显式隔离环境启用） | [知识](docs/modules/knowledge.md)；已实现 |
@@ -29,9 +83,13 @@ source新增backend/.../source/EpubFiles.java与ai-service/app/epub.py；由Sour
 
 ## 更新与定位
 
+用户查询与本人角色（2026-11-30恢复）：AdminUsersView.vue/测试AdminUsersView.test.ts、e2e/user-search.spec.ts；GET /admin/users新增q/role/status，Controller→IdentityService→IdentityMapper.USER_WHERE，列表/count共享只读筛选。本人profile-summary/本人公开页返回实际角色，他人仍只公开LEARNER/CONTRIBUTOR；ProfileHero隐藏重复基础标签。具体契约见contracts/README及docs/modules/identity.md、account.md；既有identity/admin/account路径测试规则已覆盖，无新增Test-Policy特殊选择。
+
 资格申请详情与状态分组：F/modules/account/RoleApplicationDetails.vue由ApplicationsView与AdminApplicationsView复用；F/modules/account/ApplicationsView.test.ts验证两页；GET /admin/role-applications新增可选status=ALL/PENDING/PROCESSED，列表/count共用IdentityMapper.APPLICATION_WHERE。依赖与边界见docs/modules/identity.md、contracts/README.md；个人列表归属与原审批权限不变。
 
 本地多工作区端口入口：`scripts/Dev-Ports.ps1`（由dev.ps1、Import-DevEnvironment.ps1、check-env.ps1共用），配置为各工作区ignored `runtime/dev-ports.json`；规则见`docs/modules/platform.md`与`docs/workflow/README.md`，行为验证合并于`scripts/tests/workflow.Tests.ps1`。
+
+2026-12-01启动复用：Dev-Ports.Test-DevServiceProcesses核对PID/启动时间；dev.ps1进一步校验本项目核心或已记录子进程监听及三端健康，才允许重复start复用。原端口锁/错误拒绝/Stop-ProjectProcess保护保持。实证见docs/workflow/tasks/2026-12-01-idea-startup.md。
 
 数据库定义入口：`backend/src/main/resources/db/migration/`；V1 为69表基线，V4/V5新增表，不能只读旧字典推断当前结构。接口总览：`contracts/README.md`；当前精确字段/状态由 Controller、DTO、前端类型及测试交叉核对。
 
@@ -41,7 +99,7 @@ source新增backend/.../source/EpubFiles.java与ai-service/app/epub.py；由Sour
 
 ## 全站前端视觉入口（2026-11-24）
 
-- 公共样式与布局：F/app/{tokens.css,styles.css,portal.css,PortalLayout.vue,AdminLayout.vue}；F/app/ui/{BotanicalPlate,ContentGlyph,StatusBadge}.vue。只负责呈现，不引入新API、数据表、权限或路由。
+- 公共样式与布局：F/app/{tokens.css,styles.css,portal.css,portal-navigation.css,PortalLayout.vue,AccountMenu.vue,AdminLayout.vue}；F/app/ui/{BotanicalPlate,ContentGlyph,StatusBadge}.vue。D24统一门户导航与常驻知识搜索，消息/私信明确待开放；F/app/PortalLayout.test.ts覆盖跨页搜索与权限入口。只负责呈现，不引入新API、数据表、权限或路由。头像菜单复用既有session.logout和profile-summary，测试F/app/AccountMenu.test.ts及frontend/e2e/account-menu.spec.ts，既有app路径规则覆盖完整前端。
 - 首页：F/modules/account/{HomeView,HomeContent}.vue、home.css；HomeContent 在登录后读取既有 stageApi.knowledge 和 communityApi.posts，分别处理失败，退出/切换账户丢弃旧回写。测试 F/modules/account/HomeContent.test.ts（新增4项）。
 - 页面组合：知识目录/详情与贡献工作台用 stage.css；社区列表/阅读沿 community.css；账户沿 account.css。完整设计与参考见 DESIGN.md、docs/design/reference-analysis.md。
 - 测试选择：现有 account 路径规则包含 HomeContent.test.ts，公共 app/UI 路径已有全前端覆盖，无需更改 Test-Policy 选择逻辑。此次仅前端和视觉文档，文档截图触发的未知路径降级在任务记录中解释，未触达服务端安全或迁移。

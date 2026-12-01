@@ -101,6 +101,8 @@ Java 复用 `test-backend.ps1 -TestPattern`：真实隔离 MySQL、测试编译�
 
 同一工作区的并发启动由runtime/dev-start.lock文件独占锁串行保护；锁随启动进程退出释放，文件存在不代表仍持锁。成功前检查本次启动进程仍存活，并核对前端HTTP、后端readiness及AI健康，避免误把另一个进程的监听当成本次启动成功。
 
+2026-12-01：重复start可复用本工作区健康运行的三端。先核对核心PID与启动时间，再核对端口由记录的进程或时间匹配的已记录子进程监听（Windows虚拟环境Python可能由子进程监听），最后检查前端HTTP、Java与鉴权AI健康。通过才输出Already running，不创建/结束进程或改写记录；记录过期、端口不符或健康失败仍拒绝，不把另一个服务的200当成功。覆盖见workflow自检及真实重复启动验收。
+
 每个独立工作区在其runtime目录保存配置（不提交Git），例如stage-three-batch-one：
 
 ```json

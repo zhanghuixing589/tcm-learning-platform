@@ -485,7 +485,7 @@ abstract class CommunityArticleFixtures {
     }
 
     String section() {
-        return db.queryForObject("SELECT id FROM community_sections WHERE code='study'", String.class);
+        return db.queryForObject("SELECT id FROM community_sections WHERE code='purpose-discussion'", String.class);
     }
 
     String task(JsonNode submitted) {

@@ -30,11 +30,12 @@ const stats = computed(() => [
     value: props.summary?.followerCount,
   },
 ]);
-const roles = computed(() =>
-  props.summary?.profile.roles?.includes("CONTRIBUTOR")
-    ? ["内容贡献者"]
-    : ["学习者"],
-);
+const roleLabels: Record<string, string> = { ADMIN: "平台管理员", REVIEWER: "内容审核者", CONTRIBUTOR: "内容贡献者", LEARNER: "学习者" };
+const roles = computed(() => {
+  const assigned = props.summary?.profile.roles || [];
+  const specialized = assigned.filter(role => role !== "LEARNER");
+  return (specialized.length ? specialized : assigned).map(role => roleLabels[role]).filter(Boolean);
+});
 </script>
 <template>
   <section class="profile-hero" aria-label="个人名片" :aria-busy="loading">
@@ -83,6 +84,13 @@ const roles = computed(() =>
           }}</strong
           ><span>{{ stat.label }}</span>
         </button>
+        <RouterLink v-else-if="summary && (stat.key === 'following' || stat.key === 'followers')" class="profile-stat"
+          :class="{ 'is-active': active === stat.key }"
+          :aria-current="active === stat.key ? 'page' : undefined"
+          :to="{ path: `/users/${summary?.profile.id}`, query: { section: stat.key } }"
+          :aria-label="`${stat.value === undefined ? '未加载' : stat.value} ${stat.label}`">
+          <strong>{{ stat.value === undefined ? '—' : formatCount(stat.value) }}</strong><span>{{ stat.label }}</span>
+        </RouterLink>
         <div
           v-else
           class="profile-stat"

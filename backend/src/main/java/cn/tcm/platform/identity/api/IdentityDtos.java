@@ -7,6 +7,8 @@ import java.util.Set;
 
 public final class IdentityDtos {
     public enum ApplicationFilter { ALL, PENDING, PROCESSED }
+    public enum UserRoleFilter { ALL, LEARNER, CONTRIBUTOR, REVIEWER, ADMIN }
+    public enum UserStatusFilter { ALL, ACTIVE, DISABLED }
     private IdentityDtos() {}
 //    注册
     public record Register(@NotBlank @Pattern(regexp="[A-Za-z0-9_]{3,64}") String username,

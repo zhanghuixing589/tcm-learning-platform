@@ -1,4 +1,15 @@
 # Shared by the launcher, environment importer and read-only environment check.
+function Test-DevServiceProcesses {
+    param([object[]]$Services)
+    foreach ($serviceName in @('backend','frontend','ai')) {
+        $matchingRecords=@($Services | Where-Object { $_.service -eq $serviceName })
+        if ($matchingRecords.Count -ne 1 -or !$matchingRecords[0].startedTicks) { return $false }
+        $serviceProcess=Get-Process -Id $matchingRecords[0].id -ErrorAction SilentlyContinue
+        if (!$serviceProcess -or $serviceProcess.StartTime.ToUniversalTime().Ticks.ToString() -ne [string]$matchingRecords[0].startedTicks) { return $false }
+    }
+    return $true
+}
+
 function Get-DevPorts {
     param([string]$ProjectRoot, [hashtable]$Overrides=@{})
     $names=@('BackendPort','FrontendPort','AiPort')

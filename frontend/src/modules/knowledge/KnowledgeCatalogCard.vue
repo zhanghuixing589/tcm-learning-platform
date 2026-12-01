@@ -1,18 +1,24 @@
 <script setup lang="ts">
-import {computed} from 'vue';
+import {computed,ref,watch} from 'vue';
 import {typeLabels,type KnowledgeCatalogEntry} from './api';
 import {useFormulaShelf} from './formulaShelf';
 import {catalogDescription} from './library';
 import {herbImage} from './herbImages';
-const props=defineProps<{item:KnowledgeCatalogEntry}>();
+import KnowledgeTypeIcon from './KnowledgeTypeIcon.vue';
+const props=defineProps<{item:KnowledgeCatalogEntry;compact?:boolean;illustration?:{src:string;alt:string}}>();
 const shelf=useFormulaShelf();
 const description=computed(()=>catalogDescription(props.item));
 const image=computed(()=>herbImage(props.item));
+const artwork=computed(()=>image.value || props.illustration);
+const failed=ref(false);
+watch(()=>artwork.value?.src,()=>{failed.value=false;});
 const manyAliases=computed(()=>(props.item.aliases?.join('、').length || 0)>48);
 </script>
 <template>
- <article class="library-record" :class="['record-'+item.type.toLowerCase(),{'has-image':image}]">
-  <img v-if="image" class="record-image" :src="image.src" :alt="image.alt" loading="lazy" width="640" height="360"/>
+ <article class="library-record" :class="['record-'+item.type.toLowerCase(),{'has-image':artwork && !failed,'catalog-record-row':compact}]">
+  <img v-if="artwork && !failed" class="record-image" :src="artwork.src" :alt="artwork.alt" loading="lazy" width="640" height="400" @error="failed=true"/>
+  <small v-if="!image && illustration && !failed" class="record-image-label">主题配图</small>
+  <div v-if="illustration && failed" class="record-art-fallback" aria-label="配图暂不可用"><KnowledgeTypeIcon :kind="item.type"/></div>
   <header class="record-meta"><span class="record-type">类型：{{typeLabels[item.type]}}</span><small>第 {{item.versionNo}} 版</small><span v-if="item.categoryName" class="record-category">{{item.categoryLegacy?'历史目录':'目录'}}：{{item.categoryName}}</span></header>
   <div class="record-heading">
    <h2><RouterLink class="record-main-link" :to="'/knowledge/'+item.id">{{item.canonicalName}}</RouterLink></h2>

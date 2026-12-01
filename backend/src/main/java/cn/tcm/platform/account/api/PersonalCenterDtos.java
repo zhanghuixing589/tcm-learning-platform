@@ -12,5 +12,5 @@ public final class PersonalCenterDtos {
                               String ownerId,String ownerNickname,String sourceName,String visibilityStatus,String revisionState,String revisionId,
                               long likeCount,long bookmarkCount) {}
     public record ArticleInput(String title, String body, String sourceFormat, String sectionId,
-                               List<CommunityReference> references, String baseRevisionId, Integer lockVersion) {}
+                               List<CommunityReference> references, String baseRevisionId, Integer lockVersion, List<String> topicIds) {}
 }

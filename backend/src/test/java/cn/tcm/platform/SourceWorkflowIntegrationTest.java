@@ -43,6 +43,29 @@ class SourceWorkflowIntegrationTest {
     private JsonNode upload(User u,String value) throws Exception {return call(as(u,multipart("/api/v1/files").file(new MockMultipartFile("file","source.txt","text/plain",value.getBytes(StandardCharsets.UTF_8)))),200);}
     private Map<String,Object> rights(){return Map.of("licenseType","AUTHORIZED","copyrightSource","来源测试作者","authorizationScope","阅读、下载与引用测试授权","publicReadingAllowed",true,"publicDownloadAllowed",true,"quoteDisplayAllowed",true,"ragUseAllowed",false);}
     private JsonNode create(User u,String file) throws Exception {return body(u,"POST","/api/v1/source-documents",Map.of("title","中医资料","sourceType","BOOK","fileId",file,"rights",rights()),200);}
+    @Test void catalogTypesFilterBeforePaginationWithoutExposingPrivateOrSuspendedSources() throws Exception {
+        User owner=user("CONTRIBUTOR"),reader=user("LEARNER");
+        String prefix="catalog_"+UUID.randomUUID();
+        for(String type:List.of("BOOK","PAPER","WEB","OTHER")){
+            String id=body(owner,"POST","/api/v1/source-documents",Map.of("title",prefix+type,"sourceType",type,"sourceUrl","https://example.org/catalog"),200).path("id").asText();
+            db.update("UPDATE source_documents SET review_state='APPROVED' WHERE id=?",id);
+        }
+        String privateId=body(owner,"POST","/api/v1/source-documents",Map.of("title",prefix+"private","sourceType","BOOK","sourceUrl","https://example.org/private"),200).path("id").asText();
+        String suspended=create(owner,upload(owner,prefix).path("id").asText()).path("id").asText();
+        db.update("UPDATE source_documents SET title=?,review_state='APPROVED',availability='SUSPENDED' WHERE id=?",prefix+"suspended",suspended);
+        JsonNode books=call(as(reader,get("/api/v1/source-documents").param("approved","true").param("q",prefix).param("sourceTypes","BOOK").param("pageSize","1")),200);
+        assertThat(books.path("total").asInt()).isEqualTo(1);
+        assertThat(books.path("items").get(0).path("sourceType").asText()).isEqualTo("BOOK");
+        JsonNode docs=call(as(reader,get("/api/v1/source-documents").param("approved","true").param("q",prefix).param("sourceTypes","PAPER,WEB,COMMUNITY,OTHER").param("pageSize","1").param("page","2")),200);
+        assertThat(docs.path("total").asInt()).isEqualTo(3);
+        assertThat(docs.path("items").size()).isEqualTo(1);
+        assertThat(docs.path("items").get(0).path("sourceType").asText()).isNotEqualTo("BOOK");
+        assertThat(call(as(reader,get("/api/v1/source-documents").param("q",prefix).param("sourceTypes","BOOK")),200).path("total").asInt()).isZero();
+        assertThat(call(as(owner,get("/api/v1/source-documents").param("q",prefix).param("sourceTypes","BOOK").param("state","DRAFT")),200).path("items").get(0).path("id").asText()).isEqualTo(privateId);
+        call(as(reader,get("/api/v1/source-documents").param("sourceTypes","BOOK,INVALID")),400);
+        call(as(reader,get("/api/v1/source-documents").param("sourceTypes","BOOK,,PAPER")),400);
+        mvc.perform(get("/api/v1/source-documents").param("approved","true").param("sourceTypes","BOOK")).andExpect(status().isUnauthorized());
+    }
     @Test void actualUploadDeduplicatesAcrossUsersWithoutGrantingGuessersAccess() throws Exception {
         User a=user("CONTRIBUTOR"),b=user("CONTRIBUTOR"),c=user("LEARNER");
         JsonNode one=upload(a,"药材来源 "+UUID.randomUUID()); String id=one.path("id").asText();

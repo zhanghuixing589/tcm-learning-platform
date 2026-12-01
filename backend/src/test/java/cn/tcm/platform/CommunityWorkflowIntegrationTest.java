@@ -58,7 +58,7 @@ class CommunityWorkflowIntegrationTest {
     }
 
     String section() {
-        return db.queryForObject("SELECT id FROM community_sections WHERE code='study'", String.class);
+        return db.queryForObject("SELECT id FROM community_sections WHERE code='purpose-discussion'", String.class);
     }
 
     JsonNode postIn(long actor, String section, String title, String key) throws Exception {
@@ -104,7 +104,7 @@ class CommunityWorkflowIntegrationTest {
         var joined = call(member, put(path + "/membership"), 200);
         assertThat(joined.path("joined").asBoolean()).isTrue();
         assertThat(call(member, put(path + "/membership"), 200)).isEqualTo(joined);
-        assertThat(call(member, get("/api/v1/community/sections").param("joinedOnly", "true"), 200).toString()).contains(root);
+        assertThat(call(member, get("/api/v1/community/sections").param("joinedOnly", "true"), 200).toString()).doesNotContain(root);
         var left = call(member, delete(path + "/membership"), 200);
         assertThat(left.path("joined").asBoolean()).isFalse();
         assertThat(call(member, delete(path + "/membership"), 200)).isEqualTo(left);

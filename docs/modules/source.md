@@ -1,5 +1,11 @@
 # 来源文件与解析
 
+## 科普中心阅读目录（2026-11-30，D25）
+
+前端ScienceCenterView.vue/science-center.css独立/science，读取stageApi.sources({approved:true,...})，支持标题、书籍/文档分类及分页；PortalLayout新增导航。BOOK为书籍，其余四个既有类型为文档，不增加来源类型。阅读入口只在公开阅读授权及readingEditionId存在时展示，其余查看书目；原SourceOverviewView/SourceReaderView及SourceRights服务继续逐次校验，无权限扩展。
+
+SourceController/SourceService.list新增可选sourceTypes（逗号分隔BOOK/PAPER/WEB/COMMUNITY/OTHER），COUNT和items使用相同参数化条件，原调用保持兼容。ScienceCenterView.test.ts覆盖搜索/分类/分页/地址恢复/晚到响应/错误重试/空态/阅读授权呈现；SourceWorkflowIntegrationTest新增类型分页与私有、停用、匿名拒绝回归。既有Test-Policy source共享链、knowledge前端和router/app路径规则已覆盖，不另加例外。准确命令与限制见../workflow/tasks/2026-11-30-science-design.md。
+
 ## 2026-11-27：第二版实施与业务验收完成
 
 用户已按D18完成第二版实施，依据[第二版设计](../superpowers/specs/2026-11-26-source-reading-design.md)及[统一契约](../../contracts/source-reading-v2.md)。V11/V12/V13已执行；流式MinIO、租约输入、V2产物接收、不可变阅读单元/目录、四项授权、选文/个人摘录、引用预览、独立提案及审核覆盖已实现。真实EPUB/实际书、DOC/PDF/DOCX/TXT及三条浏览器业务验收通过范围见[交付验收](../workflow/tasks/2026-11-26-source-reading/acceptance.md)，不把局部通过合计成未运行的全量命令。

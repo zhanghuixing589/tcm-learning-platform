@@ -11,6 +11,8 @@ import ReferenceEditor from "../community/ReferenceEditor.vue";
 import ReferenceOrder from "../community/ReferenceOrder.vue";
 import QuotaPanel from "../community/QuotaPanel.vue";
 import SectionSelect from "../community/SectionSelect.vue";
+import TopicSelector from "../community/TopicSelector.vue";
+import { topicApi, type TopicRef } from "../community/topicApi";
 import MarkdownEditor from "../community/MarkdownEditor.vue";
 import { useUnsavedEditor } from "../community/useUnsavedEditor";
 import "./account.css";
@@ -24,7 +26,7 @@ const session = useSessionStore();
 const article = ref<Article | null>(null);
 const policy = ref<TextPolicy | null>(null);
 const groups = ref<SectionGroup[]>([]);
-const form = reactive({ title: "", body: "", sectionId: "", sourceFormat: "MARKDOWN" as SourceFormat, references: [] as Reference[] });
+const form = reactive({ title: "", body: "", sectionId: "", sourceFormat: "MARKDOWN" as SourceFormat, references: [] as Reference[], topics: [] as TopicRef[] });
 const saved = ref({ ...form });
 const loading = ref(false);
 const busy = ref(false);
@@ -56,7 +58,7 @@ const editable = computed(() => !mustRefresh.value && canWrite.value &&
   (isNew.value || !!article.value?.capabilities.canEdit));
 const referencesChanged = computed(() => JSON.stringify(form.references) !== JSON.stringify(saved.value.references));
 const dirty = computed(() => form.title !== saved.value.title || form.body !== saved.value.body
-  || form.sectionId !== saved.value.sectionId || form.sourceFormat !== saved.value.sourceFormat || referencesChanged.value);
+  || form.sectionId !== saved.value.sectionId || form.sourceFormat !== saved.value.sourceFormat || referencesChanged.value || JSON.stringify(form.topics) !== JSON.stringify(saved.value.topics));
 const draftSaveLabel = computed(() => mustRefresh.value ? '请核对服务器最新稿件'
   : draftSaveState.value === 'saving' ? '正在保存到服务器…'
   : draftSaveState.value === 'failed' ? '保存失败，修改仍保留在编辑器中'
@@ -86,7 +88,7 @@ function snapshot(value: Article) {
   const sectionId = latest.sectionId ?? value.sectionId;
   return {
     title: latest.title, body: latest.body, sectionId: sectionId && allSections.value.some((item) => item.id === sectionId) ? sectionId : "",
-    sourceFormat: latest.sourceFormat, references: latest.references.map((item) => ({ ...item })),
+    sourceFormat: latest.sourceFormat, references: latest.references.map((item) => ({ ...item })), topics: [...(latest.topics || [])],
   };
 }
 function assign(value: Article) {
@@ -110,7 +112,7 @@ async function load() {
   writeConflict.value = false;
   busy.value = false;
   article.value = null;
-  Object.assign(form, { title: "", body: "", sectionId: "", sourceFormat: "MARKDOWN", references: [] });
+  Object.assign(form, { title: "", body: "", sectionId: "", sourceFormat: "MARKDOWN", references: [], topics: [] });
   saved.value = { ...form };
   loading.value = true;
   const [policyResult, sectionsResult, value] = await Promise.allSettled([
@@ -130,7 +132,13 @@ async function load() {
     form.sectionId = route.query.section;
     saved.value = { ...form };
   }
-  loading.value = false;
+  if (id === "new" && typeof route.query.topic === "string") {
+    try {
+      const topic = await topicApi.detail(route.query.topic);
+      if (requests.isCurrent(ticket) && topic.active) { form.topics = [topic]; saved.value = { ...form }; }
+    } catch (cause) { if (requests.isCurrent(ticket)) setupError.value = communityError(cause); }
+  }
+  if (requests.isCurrent(ticket)) loading.value = false;
 }
 async function attachIdentity(value: Article, result: "saved" | "identity" | "stale") {
   if (result === "saved") {
@@ -195,7 +203,7 @@ async function save() {
   const current = article.value;
   const context = contextVersion;
   const input: ArticleInput = {
-    title: form.title, body: form.body, sourceFormat: form.sourceFormat,
+    title: form.title, body: form.body, sourceFormat: form.sourceFormat, topicIds: form.topics.map(topic => topic.id),
     ...(form.sectionId && canSelectSection.value ? { sectionId: form.sectionId } : {}),
     ...(!current || referencesChanged.value ? { references: form.references } : {}),
   };
@@ -357,6 +365,7 @@ onBeforeUnmount(() => { contextVersion++; requests.invalidate(); });
         </div>
         <p v-if="legacy && canSelectSection" class="muted">可为历史文章选择正式分区。候选稿审核通过后，公开文章才会移入该分区。</p>
         <p class="muted">标题 {{ characterCount(form.title) }}<template v-if="policy"> / {{ policy.config.maxTitleChars }}</template> 字符。文章草稿保存到服务器，离开前请点击“保存草稿”。</p>
+        <TopicSelector v-model="form.topics" :disabled="!editable || busy" />
         <MarkdownEditor id="article-body" v-model="form.body" :source-format="form.sourceFormat" :references="form.references" :policy="policy" :context="String(route.params.articleId)" :readonly="!editable || busy" describedby="article-count" :invalid="overLimit" />
         <p id="article-count" :class="overLimit ? 'community-over-limit' : 'muted'">
           {{ count }}<template v-if="quota"> / {{ quota.bodyCharLimit }}</template> 字符

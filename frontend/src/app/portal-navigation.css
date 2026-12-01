@@ -1,0 +1,66 @@
+/* One shared header for all portal routes. Page styles must not override it. */
+.site-header.portal-header { display: flex; align-items: center; justify-content: flex-start; gap: 30px; min-height: 82px; padding: 10px max(var(--page-gutter), calc((100vw - var(--content-width)) / 2)); background: #fffefa; border-bottom: 1px solid var(--line); }
+.portal-header .brand { gap: 9px; font-size: 21px; font-weight: 700; color: #176b45; flex-shrink: 0; margin-right: 12px; }
+.portal-header .brand-mark { width: 28px; height: 36px; border: 0; border-radius: 0; }
+.portal-header .brand-mark svg { width: 30px; height: 30px; }
+.portal-header .brand-subtitle { display: none; }
+.site-header.portal-header nav.portal-navigation { display: flex; align-items: center; justify-content: flex-start; flex-shrink: 0; gap: 28px; margin-left: 0; font-size: 15px; }
+.portal-header .portal-navigation > a, .portal-header .nav-workspace > summary { min-height: 46px; color: #303c32; }
+.portal-header .portal-navigation > a[aria-current=page] { color: var(--primary); }
+.portal-header .nav-workspace > summary { gap: 7px; }
+.portal-header .workspace-links { top: calc(100% + 7px); left: 0; right: auto; width: 192px; }
+.portal-header-search { display: flex; align-items: center; gap: 8px; flex: 1 1 240px; min-width: 150px; max-width: 270px; min-height: 42px; padding: 0 12px; margin-left: auto; border: 1px solid #dce2d9; border-radius: 24px; background: #fbfcf8; }
+.portal-header-search:focus-within { outline: 2px solid var(--primary); outline-offset: 3px; }
+.portal-header-search input { width: 100%; min-width: 0; padding: 8px 0; background: transparent; border: 0; box-shadow: none; font-size: 13px; border-radius: 0; color: var(--ink); }
+.portal-header-search input:focus { outline: 0; box-shadow: none; }
+.portal-header-search input::placeholder { color: #71796d; opacity: 1; }
+.portal-header-search button { display: grid; place-items: center; flex-shrink: 0; width: 24px; min-height: 40px; padding: 0; color: #66745e; border: 0; background: transparent; cursor: pointer; }
+.portal-tools { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
+.portal-capability { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 34px; min-height: 54px; padding: 0; border: 0; background: transparent; color: #42533d; font-size: 11px; line-height: 1.3; }
+.portal-capability:disabled { cursor: default; opacity: .65; }
+.portal-capability small { display: block; font-size: 8px; line-height: 1.1; color: #788272; }
+.portal-header .account-menu-toggle { display: flex; flex-direction: column; gap: 3px; width: 44px; height: 57px; min-height: 57px; padding: 2px 0; border-radius: 8px; }
+.portal-header .account-menu .user-avatar { width: 32px; height: 32px; font-size: 16px; }
+.account-menu-label { color: #3d4c36; font-size: 11px; line-height: 1.3; }
+.portal-header .account-menu-panel { top: calc(100% + 10px); }
+.portal-auth { display: flex; gap: 10px; align-items: center; font-size: 12px; white-space: nowrap; }
+.portal-auth a { min-height: 40px; display: inline-flex; align-items: center; }
+.portal-auth a:last-child { padding: 6px 10px; background: var(--primary); color: white; border-radius: 6px; }
+.portal-header .nav-toggle { display: none; }
+@media (max-width: 1200px) and (min-width: 1024px) {
+  .site-header.portal-header { gap: 18px; }
+  .portal-header .brand { font-size: 19px; margin-right: 0; }
+  .site-header.portal-header nav.portal-navigation { gap: 19px; font-size: 14px; }
+  .portal-tools { gap: 9px; }
+  .portal-header-search { flex-basis: 180px; }
+}
+@media (max-width: 1023px) {
+  .site-header.portal-header { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 8px 12px; min-height: 0; padding-block: 10px; }
+  .portal-header .brand { grid-column: 1; grid-row: 1; justify-self: start; margin-right: 0; font-size: 20px; }
+  .portal-header .portal-tools { grid-column: 2; grid-row: 1; gap: 9px; }
+  .portal-header .nav-toggle { grid-column: 3; grid-row: 1; display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 44px; min-height: 44px; padding: 6px 9px; margin: 0; font-size: 12px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--primary); }
+  .portal-header .portal-header-search { grid-row: 2; grid-column: 1/-1; width: 100%; min-width: 0; max-width: none; margin: 0; }
+  .site-header.portal-header nav.portal-navigation { display: none; position: static; grid-row: 3; grid-column: 1/-1; margin: 0; padding: 10px 0 0; background: transparent; border: 0; width: 100%; }
+  .site-header.portal-header nav.portal-navigation.is-open { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 4px 16px; }
+  .portal-header .portal-navigation > a { justify-content: center; min-height: 44px; font-size: 14px; padding-inline: 0; white-space: nowrap; }
+  .portal-header .nav-workspace { grid-column: 1/-1; }
+  .portal-header .nav-workspace > summary { justify-content: center; }
+  .portal-header .workspace-links { position: static; width: 100%; margin: 4px 0 0; padding: 8px; display: grid; grid-template-columns: 1fr 1fr; border: 0; box-shadow: none; background: var(--surface); }
+  .portal-header .workspace-links a { justify-content: center; }
+}
+@media (max-width: 600px) {
+  .site-header.portal-header { gap: 6px 8px; }
+  .portal-header .brand { font-size: 18px; gap: 5px; }
+  .portal-header .brand-mark { width: 24px; }
+  .portal-header .brand-mark svg { width: 26px; height: 26px; }
+  .portal-header .portal-tools { gap: 5px; }
+  .portal-header .portal-capability { min-width: 26px; font-size: 9px; }
+  .portal-header .portal-capability svg { width: 18px; height: 18px; }
+  .portal-header .portal-capability small { font-size: 7px; }
+  .portal-header .account-menu-toggle { width: 44px; }
+  .portal-header .nav-toggle { padding: 6px; min-width: 44px; }
+  .portal-header .nav-toggle-label { display: none; }
+  .portal-header .portal-auth { gap: 7px; font-size: 11px; }
+  .portal-header .portal-auth a:last-child { padding: 5px 7px; }
+  .portal-header .portal-header-search input { font-size: 14px; }
+}

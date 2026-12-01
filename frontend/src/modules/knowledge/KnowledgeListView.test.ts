@@ -7,6 +7,27 @@ import KnowledgeListView from './KnowledgeListView.vue';
 import {libraryItem} from './libraryTestFixtures';
 beforeEach(()=>{vi.spyOn(stageApi,'tags').mockResolvedValue([]);});
 afterEach(()=>vi.restoreAllMocks());
+it('keeps search and cross-type tags when switching through the design quick entries',async()=>{
+ vi.spyOn(stageApi,'categories').mockResolvedValue([]);
+ vi.spyOn(stageApi,'knowledge').mockResolvedValue({items:[libraryItem('1')],total:1,page:1,pageSize:12});
+ const {wrapper,router}=await setup('/knowledge?q=本草&tagId=t&page=2');
+ expect(wrapper.findAll('.catalog-type-shortcuts a')).toHaveLength(6);
+ await wrapper.get('.catalog-type-shortcuts a[href*="type=FORMULA"]').trigger('click');await flushPromises();
+ expect(router.currentRoute.value.query).toMatchObject({type:'FORMULA',q:'本草',tagId:'t'});
+ expect(router.currentRoute.value.query.page).toBeUndefined();
+ expect(wrapper.get('.library-type-nav a[aria-current="page"]').attributes('href')).toContain('type=FORMULA');
+ expect(wrapper.get('.catalog-reading-rail').text()).not.toContain('热门阅读');
+ wrapper.unmount();
+});
+it('preserves type, keyword and cross-type tag on pagination through the compact list',async()=>{
+ vi.spyOn(stageApi,'categories').mockResolvedValue([]);
+ vi.spyOn(stageApi,'knowledge').mockResolvedValueOnce({items:[libraryItem('first')],total:13,page:1,pageSize:12})
+  .mockResolvedValueOnce({items:[libraryItem('second')],total:13,page:2,pageSize:12});
+ const {wrapper,router}=await setup('/knowledge?type=CONCEPT&q=概念&tagId=t');
+ await wrapper.findAll('button').find(button=>button.text()==='下一页')!.trigger('click');await flushPromises();
+ expect(router.currentRoute.value.query).toMatchObject({type:'CONCEPT',q:'概念',tagId:'t',page:'2'});
+ expect(wrapper.text()).toContain('验收名称second');expect(wrapper.text()).not.toContain('验收名称first');wrapper.unmount();
+});
 it('loads only the selected type directories and clears category and page while keeping cross-type tags',async()=>{
  const categories=vi.spyOn(stageApi,'categories').mockImplementation(async type=>[{id:type==='HERB'?'h':'f',type:type as 'HERB'|'FORMULA',name:type==='HERB'?'解表药':'解表剂',code:'test'}]);
  vi.spyOn(stageApi,'tags').mockResolvedValue([{id:'t',name:'跨类型',active:true}]);

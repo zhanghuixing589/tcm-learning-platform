@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TopicLinks from '../community/TopicLinks.vue';
 import { computed, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useSessionStore } from "../../shared/stores/session";
@@ -232,6 +233,7 @@ watch(() => route.params.id, refresh, { immediate: true });
         <section v-if="item.article" class="stage-section">
           <h2>待审核文章</h2>
           <h3>{{ item.article.title }}</h3>
+          <TopicLinks :topics="item.article.topics" />
           <p v-if="item.article.section" class="muted">
             投稿分区 {{ item.article.section.name }}
           </p>

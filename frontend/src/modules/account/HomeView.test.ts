@@ -22,12 +22,9 @@ it('submits a trimmed knowledge query through the existing catalog route', async
   expect(router.currentRoute.value.path).toBe('/knowledge');
   expect(router.currentRoute.value.query).toEqual({q: '菊花'}); wrapper.unmount();
 });
-it.each([
-  [null, '/login?redirect=/applications', '登录，了解贡献资格'],
-  [[], '/applications', '查看贡献资格'],
-  [['contribution:submit'], '/contribute', '参与知识共建'],
-] as const)('routes the contribution action according to actual permission %j', async (permissions, href, label) => {
+it.each([null, [], ['contribution:submit']])('keeps qualification management out of the browsing homepage for %j', async (permissions) => {
   const {wrapper} = await setup(permissions === null ? null : [...permissions]);
-  const action = wrapper.get('.home-contribute a');
-  expect(action.attributes('href')).toBe(href); expect(action.text()).toContain(label); wrapper.unmount();
+  expect(wrapper.find('.home-contribute').exists()).toBe(false);
+  expect(wrapper.find('a[href*="applications"]').exists()).toBe(false);
+  expect(wrapper.text()).not.toContain('查看贡献资格'); wrapper.unmount();
 });

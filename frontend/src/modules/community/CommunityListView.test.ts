@@ -1,0 +1,20 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { flushPromises, mount } from '@vue/test-utils';
+import { createPinia } from 'pinia';
+import { useSessionStore } from '../../shared/stores/session';
+import type { User } from '../../shared/api/types';
+import CommunityListView from './CommunityListView.vue';
+vi.mock('./api', () => ({ sectionTree: vi.fn(async()=>[]) }));
+afterEach(()=>vi.clearAllMocks());
+it.each([false,true])('keeps the community browse page free of standing qualification applications: %s',async qualified=>{
+ const pinia=createPinia();useSessionStore(pinia).user={id:'1',roles:[],permissions:['community:post',...(qualified?['community:article:submit']:[])]} as unknown as User;
+ const wrapper=mount(CommunityListView,{global:{plugins:[pinia],stubs:{RouterLink:{props:['to'],template:'<a :href="to"><slot/></a>'},PostFeed:{name:'PostFeed',props:{compact:Boolean},template:'<div><slot name="actions" /></div>'},SectionNavigation:true,CommunityCompanion:true,TopicExplore:true}}});
+ await flushPromises();
+ expect(wrapper.find('a[href="/applications"]').exists()).toBe(false);
+ expect(wrapper.find('a[href="/community/posts/new"]').exists()).toBe(true);
+ expect(wrapper.find('a[href="/contribute"]').exists()).toBe(false);
+ expect(wrapper.find('h1').text()).toBe('科普社区');
+ expect(wrapper.find('.community-welcome').exists()).toBe(false);
+ expect(wrapper.getComponent({name:'PostFeed'}).props('compact')).toBe(true);
+ wrapper.unmount();
+});

@@ -1,5 +1,15 @@
 # 知识中心、药材与方剂
 
+社区文章冻结审核视图现带topics，ReviewView通过TopicLinks显示待审版本的Tag；知识条目/专业审核规则不变。版本关联与公开隔离归社区模块，见community.md和contracts/community-topics.md；新增字段没有自动授予ADMIN社区审核权。
+
+## 当前目录视觉方案（2026-11-30，D23，待用户确认）
+
+仅/knowledge目录页按认可设计重构为类型侧栏、独立古籍横幅、六类快捷入口、紧凑知识列表与阅读辅助栏。KnowledgeListView复用原search/typeQuery/refresh和真实列表/目录/标签API；快捷入口与侧栏同步查询参数，关键词/跨类型标签保留，切类型清目录/分页。最近更新仍由后端固定，不假造热门/推荐筛选。
+
+KnowledgeCatalogCard新增可选compact/illustration参数，保留全部原名称、别名、目录、版本、药性药味、组成、出处、标签、关联、依据和比较操作；准确药材图优先，主题插画标明性质，失败不影响阅读或比较。右栏只复用items和已提供的evidence，不额外请求详情、不制造浏览记录。正文、来源、权限、数据库和审核规则未改；详情与比较工作台仅做消费者回归，不做视觉重构。
+
+样式入口knowledge-center.css只作用于本页；既有library.css/stage.css保留。最终素材knowledge-library-hero-v2.webp，来源与差异见docs/workflow/tasks/2026-11-30-knowledge-design.md。完整前端51文件236项通过，后补分页/最终调整专项5文件21项及最终构建通过；不将两次结果合称最终全量237项通过。
+
 第二版验收更新（2026-11-27）：六类型真实草稿、跨资料多引文、手机选文直接整理、知识审核、他人独立提案审核发布及固定版本引用定位已通过浏览器验收；新建提案保存跳转后busy释放与审核通知提案路径已修复。准确命令及分次结果见[交付验收](../workflow/tasks/2026-11-26-source-reading/acceptance.md)。
 
 来源阅读V2集成（2026-11-26）：KnowledgeReading提供真实条目匹配、个人摘录追加与授权引文预览；KnowledgeProposals保存独立提案，所有贡献者可建议修订，审核前不改原作者草稿/正式资源，批准时检查当前正式基线及作者是否已有待审/草稿，并保留资源owner。KnowledgeDtos.Evidence补充parseRunId/readingEditionId/locator/quoteHash/excerptId，服务端按规范原文重建引用；新增草稿更新expectedVersion，复制修订保留历史锚点。既有六类型结构化字段、目录/标签规则继续复用。实际通过与未验证范围见DEVELOPMENT_STATE。

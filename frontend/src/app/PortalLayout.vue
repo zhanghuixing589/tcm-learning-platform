@@ -1,9 +1,18 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { useSessionStore } from "../shared/stores/session";
+import AccountMenu from "./AccountMenu.vue";
+import AccountIcon from "../modules/account/AccountIcon.vue";
+import './portal-navigation.css';
 const session = useSessionStore();
 const route = useRoute();
+const router = useRouter();
+const headerQuery = ref("");
+function searchFromHeader() {
+  const q = headerQuery.value.trim();
+  void router.push({ path: "/knowledge", query: q ? { q } : {} });
+}
 const menuOpen = ref(false);
 const workspaceMenu = ref<HTMLDetailsElement>();
 const menuToggle = ref<HTMLButtonElement>();
@@ -29,25 +38,28 @@ onMounted(() => {
 });
 onBeforeUnmount(() => { document.removeEventListener("pointerdown", onPointerDown); headerSize?.disconnect(); document.documentElement.style.removeProperty('--portal-header-height'); });
 watch(() => route.fullPath, closeMenus);
+watch(() => [route.path, route.query.q], () => {
+  if (route.path === '/knowledge') headerQuery.value = String(route.query.q || '');
+}, { immediate: true });
 </script>
 <template>
   <a class="skip-link" href="#main">跳到主要内容</a>
-  <header ref="header" class="site-header">
+  <header ref="header" class="site-header portal-header">
     <RouterLink to="/" class="brand"
       ><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M16 27V13M16 21C6 21 5 12 5 12s11-1 11 9ZM16 15C16 5 27 5 27 5s1 11-11 10Z"/></svg></span
       ><span
         >中医科普<span class="brand-subtitle">本草有知 · 学习有据</span></span
       ></RouterLink
     >
-    <button ref="menuToggle" class="nav-toggle" type="button" aria-controls="portal-navigation" :aria-expanded="menuOpen"
-      @click="menuOpen = !menuOpen" @keydown.esc="menuOpen = false">{{ menuOpen ? '收起导航' : '浏览导航' }} <span aria-hidden="true">{{ menuOpen ? '−' : '☰' }}</span></button>
-    <nav id="portal-navigation" aria-label="主要导航" :class="{ 'is-open': menuOpen }" @keydown.esc.prevent="dismissMenus">
-      <RouterLink to="/">学习门户</RouterLink>
+    <button ref="menuToggle" class="nav-toggle" type="button" aria-controls="portal-navigation" :aria-expanded="menuOpen" :aria-label="menuOpen ? '收起导航' : '浏览导航'"
+      @click="menuOpen = !menuOpen" @keydown.esc="menuOpen = false"><AccountIcon name="menu"/><span class="nav-toggle-label">导航</span></button>
+    <nav id="portal-navigation" class="portal-navigation" aria-label="主要导航" :class="{ 'is-open': menuOpen }" @keydown.esc.prevent="dismissMenus">
+      <RouterLink to="/">首页</RouterLink>
       <RouterLink to="/knowledge">知识中心</RouterLink>
+      <RouterLink to="/science">科普中心</RouterLink>
       <RouterLink to="/community">科普社区</RouterLink>
       <template v-if="session.user"
-        ><details ref="workspaceMenu" class="nav-workspace"><summary>工作空间</summary><div class="workspace-links"><RouterLink to="/applications">贡献资格</RouterLink
-        ><RouterLink to="/contribute">贡献工作台</RouterLink
+        ><details ref="workspaceMenu" class="nav-workspace"><summary>工作空间</summary><div class="workspace-links"><RouterLink to="/contribute">贡献工作台</RouterLink
         ><RouterLink
           v-if="
             session.user.permissions.some((p) =>
@@ -62,21 +74,22 @@ watch(() => route.fullPath, closeMenus);
           >技术任务</RouterLink
         ><RouterLink
           v-if="session.user.permissions.some((permission) =>
-            ['knowledge:taxonomy:manage', 'system:user:manage', 'community:section:manage', 'community:quota:manage'].includes(permission))"
+            ['knowledge:taxonomy:manage', 'system:user:manage', 'community:section:manage', 'community:quota:manage', 'community:topic:manage'].includes(permission))"
           to="/admin"
           >管理后台</RouterLink
-        ></div></details><RouterLink to="/account" class="nav-profile"><span class="nav-avatar" aria-hidden="true">{{ Array.from(session.user.nickname || '学')[0] }}</span>个人中心</RouterLink></template
-      >
-      <template v-else
-        ><RouterLink to="/login">登录</RouterLink
-        ><RouterLink to="/register" class="nav-action"
-          >创建账号</RouterLink
-        ></template
+        ></div></details></template
       >
     </nav>
+    <form class="portal-header-search" role="search" aria-label="全站知识搜索" @submit.prevent="searchFromHeader"><button aria-label="提交知识搜索" type="submit"><AccountIcon name="search" :size="19"/></button><input v-model="headerQuery" aria-label="全站搜索知识" type="search" maxlength="100" placeholder="搜索知识…" /></form>
+    <div class="portal-tools">
+      <button type="button" class="portal-capability" disabled aria-label="消息，尚未开放" title="消息尚未开放"><AccountIcon name="bell" :size="21"/><span>消息<small>待开放</small></span></button>
+      <button type="button" class="portal-capability" disabled aria-label="私信，尚未开放" title="私信尚未开放"><AccountIcon name="message" :size="21"/><span>私信<small>待开放</small></span></button>
+      <AccountMenu v-if="session.user" @opened="closeMenus" />
+      <div v-else class="portal-auth"><RouterLink to="/login">登录</RouterLink><RouterLink to="/register">创建账号</RouterLink></div>
+    </div>
   </header>
   <main id="main" class="portal-main" tabindex="-1" @focusin="closeMenus"><RouterView /></main>
   <footer class="site-footer">
-    <RouterLink class="footer-brand" to="/">中医科普学习平台</RouterLink><span>一草一木，皆有学问。以可信知识，支持持续学习。</span><RouterLink to="/contribute">参与知识共建 ↗</RouterLink>
+    <RouterLink class="footer-brand" to="/">中医科普学习平台</RouterLink><span>一草一木，皆有学问。以可信知识，支持持续学习。</span>
   </footer>
 </template>

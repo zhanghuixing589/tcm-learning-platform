@@ -82,7 +82,9 @@ export interface PostCapabilities {
   canComment: boolean;
   canPin: boolean;
 }
+import type { TopicRef } from './topicApi';
 export interface Post {
+  topics?: TopicRef[];
   id: string;
   resourceType: PostType;
   section: SectionRef;
@@ -109,6 +111,7 @@ export interface Post {
   capabilities: PostCapabilities;
 }
 export interface PostQuery {
+  topicId?: string;
   sectionId?: string;
   includeChildren?: boolean;
   type?: PostFilter;
@@ -118,6 +121,7 @@ export interface PostQuery {
   pageSize?: number;
 }
 export interface PostCreate {
+  topicIds?: string[];
   title: string;
   body: string;
   sourceFormat: SourceFormat;
@@ -128,6 +132,7 @@ export interface RevisionLock {
   lockVersion: number;
 }
 export interface PostEdit extends RevisionLock {
+  topicIds?: string[];
   title: string;
   body: string;
   changeNote: string | null;
@@ -143,6 +148,7 @@ export interface RevisionHeader {
   createdAt: string;
 }
 export interface RevisionSource {
+  topics?: TopicRef[];
   revisionId: string;
   versionNo: number;
   state: string;
@@ -269,6 +275,7 @@ export interface Article {
   };
 }
 export interface ArticleInput {
+  topicIds?: string[];
   title: string;
   body: string;
   sectionId?: string;

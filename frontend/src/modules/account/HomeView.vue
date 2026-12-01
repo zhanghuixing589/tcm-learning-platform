@@ -1,21 +1,17 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { ref } from "vue";
 import { useRouter } from "vue-router";
 import { useSessionStore } from "../../shared/stores/session";
-import BotanicalPlate from "../../app/ui/BotanicalPlate.vue";
 import ContentGlyph from "../../app/ui/ContentGlyph.vue";
+import AccountIcon from "./AccountIcon.vue";
 import HomeContent from "./HomeContent.vue";
 import "./home.css";
+import "./home-design.css";
 const router = useRouter(), session = useSessionStore();
 const query = ref("");
 function search() {
   void router.push({ path: "/knowledge", query: query.value.trim() ? { q: query.value.trim() } : {} });
 }
-const contribution = computed(() => !session.user
-  ? { to: "/login?redirect=/applications", label: "登录，了解贡献资格", hint: "登录后查看贡献资格与申请进度。" }
-  : session.user.permissions.includes("contribution:submit")
-    ? { to: "/contribute", label: "参与知识共建", hint: "进入工作台，整理来源与知识草稿。" }
-    : { to: "/applications", label: "查看贡献资格", hint: "提交知识需要贡献资格，可查看资格与申请进度。" });
 const paths = [
   { kind: "HERB", label: "中药材知识", title: "认识一味本草", text: "从名称、药性到来源，建立清晰的知识脉络。", to: "/knowledge?type=HERB" },
   { kind: "FORMULA", label: "方剂知识", title: "读懂一张方剂", text: "对照组成与出处，理解方剂之间的联系。", to: "/knowledge?type=FORMULA" },
@@ -24,30 +20,33 @@ const paths = [
 ];
 </script>
 <template>
-  <div class="home-page">
+  <div class="home-page home-design-v3">
     <section class="home-hero" aria-labelledby="home-title">
       <div class="hero-copy">
-        <p class="eyebrow"><span></span>中医药知识 · 有据可循</p>
-        <h1 id="home-title">走近本草，<br />让知识<span>生根。</span></h1>
-        <p class="hero-lead">从理解一味药，到读懂一张方。<br />在可追溯的知识与真诚的交流中，慢慢建立自己的知识体系。</p>
+        <h1 id="home-title">探索中医，认识本草</h1>
+        <p class="hero-lead">从中医基础理论到本草经典，发现感兴趣的知识</p>
         <form class="home-search" role="search" aria-label="知识搜索" @submit.prevent="search">
           <label class="home-search-label" for="home-knowledge-query">搜索知识</label>
-          <div class="home-search-control"><input id="home-knowledge-query" v-model="query" type="search" maxlength="100" placeholder="搜索规范名称、别名或标题" /><button type="submit">搜索 <span aria-hidden="true">→</span></button></div>
+          <div class="home-search-control"><input id="home-knowledge-query" v-model="query" type="search" maxlength="100" placeholder="搜索中药材、方剂、中医知识…" /><button type="submit" aria-label="搜索"><AccountIcon name="search" /></button></div>
         </form>
-        <div class="hero-actions"><RouterLink to="/knowledge" class="secondary-link hero-catalog-link">探索知识中心 <span aria-hidden="true">↗</span></RouterLink><RouterLink to="/community" class="secondary-link">逛逛科普社区 <span aria-hidden="true">→</span></RouterLink></div>
-        <div class="hero-proof"><span>审核后发布</span><span>原文可追溯</span><span>持续共建</span></div>
+        <nav class="hero-topics" aria-label="知识分类"><span>探索：</span><RouterLink to="/knowledge?type=HERB">中药材</RouterLink><RouterLink to="/knowledge?type=FORMULA">方剂</RouterLink><RouterLink to="/knowledge?type=CONCEPT">中医概念</RouterLink><RouterLink to="/knowledge?type=MERIDIAN">经络</RouterLink></nav>
       </div>
-      <BotanicalPlate />
+      <img class="home-hero-art" src="/images/home-herbal-landscape.webp" alt="水墨远山、草本枝叶、古籍与研钵的原创本草意象插画" fetchpriority="high" width="2172" height="724" />
     </section>
-    <section class="home-paths" aria-labelledby="paths-title">
-      <div class="section-heading"><div><p class="eyebrow">从好奇开始</p><h2 id="paths-title">循着兴趣，找到学习的起点</h2></div><RouterLink to="/knowledge">全部知识 →</RouterLink></div>
-      <nav class="path-grid" aria-label="学习入口"><RouterLink v-for="path in paths" :key="path.kind" :to="path.to" class="learning-path">
-        <div class="path-top"><ContentGlyph :kind="path.kind" /><span class="path-label">{{ path.label }} <span aria-hidden="true">↗</span></span></div>
-        <h3>{{ path.title }}</h3><p>{{ path.text }}</p>
-      </RouterLink></nav>
-    </section>
-    <HomeContent />
-    <section class="home-contribute"><div><p class="eyebrow">让理解，连接更多人</p><h2>每一份可靠的分享，都让知识更丰盈。</h2><p>上传来源、核对原文、整理知识。让你的学习积累，成为他人探索的起点。</p></div><div class="home-contribute-action"><RouterLink :to="contribution.to" class="primary-link">{{ contribution.label }} <span aria-hidden="true">↗</span></RouterLink><p>{{ contribution.hint }}</p></div></section>
+    <nav class="home-shortcuts" aria-label="快捷入口">
+      <RouterLink to="/knowledge"><AccountIcon name="book" :size="28" /><span><strong>知识百科</strong><small>学习中医药核心知识</small></span></RouterLink>
+      <RouterLink to="/knowledge?type=FORMULA"><AccountIcon name="file" :size="28" /><span><strong>方剂与经典</strong><small>理解组成，追溯来源</small></span></RouterLink>
+      <RouterLink to="/community"><AccountIcon name="users" :size="28" /><span><strong>科普社区</strong><small>交流见解，分享所学</small></span></RouterLink>
+      <div class="shortcut-upcoming"><AccountIcon name="search" :size="28" /><span><strong>AI 问答 <em>待开放</em></strong><small>基于知识溯源的智能问答</small></span></div>
+    </nav>
+    <HomeContent>
+      <template #sidebar>
+        <aside class="home-sidebar" aria-label="我的学习">
+          <section class="home-panel home-learning"><h2>我的学习</h2><div class="home-study-intro"><AccountIcon name="book" :size="30" /><div><strong>{{ session.user ? '欢迎回来，' + session.user.nickname : '开启你的本草之旅' }}</strong><p>{{ session.user ? '从收藏与阅读记录，继续探索。' : '登录后收藏知识，记录阅读足迹。' }}</p></div></div><RouterLink class="home-start-learning" :to="session.user ? '/account?section=history' : '/login?redirect=/account'">{{ session.user ? '继续阅读' : '登录，开始学习' }} <AccountIcon name="arrow" :size="16" /></RouterLink><RouterLink :to="session.user ? '/account?section=bookmarks' : '/login?redirect=/account?section=bookmarks'"><AccountIcon name="bookmark" />我的收藏<AccountIcon name="arrow" :size="16" /></RouterLink><RouterLink :to="session.user ? '/account?section=history' : '/login?redirect=/account?section=history'"><AccountIcon name="clock" />浏览历史<AccountIcon name="arrow" :size="16" /></RouterLink><div class="home-upcoming-row"><AccountIcon name="file" />个人知识库<span>尚未开放</span></div><div class="home-upcoming-row"><AccountIcon name="check" />学习与测验<span>尚未开放</span></div></section>
+          <section class="home-panel home-paths"><h2>循着兴趣学本草</h2><nav aria-label="学习入口"><RouterLink v-for="path in paths" :key="path.kind" :to="path.to" class="learning-path"><ContentGlyph :kind="path.kind" /><span><strong>{{ path.title }}</strong><small>{{ path.label }}</small></span><AccountIcon name="arrow" :size="16" /></RouterLink></nav></section>
+        </aside>
+      </template>
+    </HomeContent>
     <section class="home-future" aria-labelledby="future-title"><h2 id="future-title">更多学习方式，正在生长</h2><p>问答助手 · 学习与测验 · 个性化推荐 · 个人知识库 <span>尚未开放</span></p></section>
   </div>
 </template>

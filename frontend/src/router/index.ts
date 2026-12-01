@@ -35,7 +35,7 @@ export const router = createRouter({
         },
         {
           path: "account/settings",
-          component: () => import("../modules/account/AccountSettingsView.vue"),
+          redirect: { path: "/account", query: { section: "profile" } },
           meta: { requiresAuth: true, title: "编辑个人资料" },
         },
         {
@@ -66,6 +66,11 @@ export const router = createRouter({
           meta: { requiresAuth: true, title: "科普社区" },
         },
         {
+          path: "community/topics/:topicId",
+          component: () => import("../modules/community/CommunityTopicView.vue"),
+          meta: { requiresAuth: true, title: "社区话题" },
+        },
+        {
           path: "community/sections/:sectionId",
           component: () =>
             import("../modules/community/CommunitySectionView.vue"),
@@ -91,6 +96,11 @@ export const router = createRouter({
           path: "applications",
           component: () => import("../modules/account/ApplicationsView.vue"),
           meta: { requiresAuth: true, title: "贡献资格" },
+        },
+        {
+          path: "science",
+          component: () => import("../modules/knowledge/ScienceCenterView.vue"),
+          meta: { requiresAuth: true, title: "科普中心" },
         },
         {
           path: "knowledge",
@@ -207,6 +217,18 @@ export const router = createRouter({
           },
         },
         {
+          path: "personal-library",
+          component: () => import("../modules/account/StatusView.vue"),
+          props: { title: "个人知识库", message: "个人知识库暂未开放。这里将作为独立的个人知识空间。" },
+          meta: { requiresAuth: true, title: "个人知识库" },
+        },
+        {
+          path: "learning",
+          component: () => import("../modules/account/StatusView.vue"),
+          props: { title: "学习与测验", message: "学习与测验暂未开放。这里将作为独立的学习空间。" },
+          meta: { requiresAuth: true, title: "学习与测验" },
+        },
+        {
           path: "forbidden",
           component: () => import("../modules/account/StatusView.vue"),
           props: {
@@ -231,6 +253,11 @@ export const router = createRouter({
       component: AdminLayout,
       meta: { requiresAuth: true },
       children: [
+        {
+          path: "community/topics",
+          component: () => import("../modules/community/CommunityTopicsAdminView.vue"),
+          meta: { permission: "community:topic:manage", title: "社区话题管理" },
+        },
         {
           path: "knowledge/categories",
           component: () =>
@@ -298,6 +325,7 @@ router.beforeEach(async (to) => {
     if (permissions.includes("knowledge:taxonomy:manage"))
       return "/admin/knowledge/categories";
     if (permissions.includes("system:job:manage")) return "/admin/jobs";
+    if (permissions.includes("community:topic:manage")) return "/admin/community/topics";
     return "/forbidden";
   }
   return true;

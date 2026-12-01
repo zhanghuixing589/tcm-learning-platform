@@ -1,5 +1,11 @@
 # 公共设施、运行与内部服务
 
+2026-12-01 IDEA启动修正：本机ignored端口profile固定5177/8085/8004，避免8084 Docker/WSL冲突。dev.ps1可复用身份/端口/三端健康均匹配的既有服务；Windows AI允许时间匹配的已记录子进程监听。失效记录/错误端口仍拒绝，不杀其他程序或改网络。Dev-Ports.Test-DevServiceProcesses与workflow54断言、实际重复启动和浏览器访问通过，详见../workflow/tasks/2026-12-01-idea-startup.md。
+
+2026-12-01 D32：AccountMenu固定我的主页、个人中心、个人知识库、学习与测验、退出五入口，保留键盘/收起/退出重试。后两者新建独立requiresAuth占位路由，不宣称业务实现；旧/account/settings重定向个人资料，账户内部home/关系/资格锚点兼容见account模块。页头主体与其他模块不改。
+
+2026-11-30 D25：PortalLayout主导航新增真实/science科普中心（router.requiresAuth=true），保持全站知识搜索与账户菜单。ScienceCenterView使用现有来源目录和书目/阅读路由；源类型筛选的兼容扩展见source模块。本次共享导航须检查桌面/手机及站内往返，准确结果见../workflow/tasks/2026-11-30-science-design.md。
+
 状态：统一响应/追踪、Java/AI 健康和能力声明已实现；任务入口在 source 包，完整运维平台与后续索引服务未完成。依据：`docs/08-本地开发.md`、`contracts/README.md`、架构文档。
 
 ## 实际入口
@@ -10,6 +16,8 @@
 - 前端 shared/api/client.ts / types.ts、shared/stores/session.ts、router、app 布局是公共依赖。刷新并发与跨账号晚到响应处理是安全契约的一部分。
 
 ## 数据与任务
+
+全站导航（2026-11-30，D24）：PortalLayout.vue统一品牌、左侧主导航、常驻知识搜索和右侧账户工具；样式在app/portal-navigation.css，不由首页/知识页覆盖。查询复用/knowledge?q=及现有API，公开用户搜索、通知和私信尚未实现；后两项明确待开放并禁用。权限、资格入口与账户退出流程沿用，后端/API/数据表无变化。PortalLayout.test.ts验证跨页搜索/首页名称/未开放状态及权限入口，AccountMenu.test.ts覆盖账户生命周期。既有app路径规则选择完整前端，无需更改Test-Policy。
 
 sys_audit_logs 保存敏感操作审计；async_jobs / async_job_attempts 保存任务。user_notifications 表已预建不证明存在通知 API；索引任务排队不证明索引可用。Java 统一写业务 MySQL，Python 不直接维护业务表。
 

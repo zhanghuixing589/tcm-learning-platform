@@ -72,7 +72,7 @@ public class CommunitySectionRepository {
 
     public List<SectionRow> list(long actor, Long parent, boolean joinedOnly) {
         String condition = parent == null ? "s.parent_id IS NULL" : "s.parent_id=?";
-        String query = SELECT + " WHERE s.code<>'legacy-content' AND " + condition
+        String query = SELECT + " WHERE s.code<>'legacy-content' AND s.section_kind='PURPOSE' AND " + condition
                 + (joinedOnly ? " HAVING joined=1" : "") + " ORDER BY s.sort_order,s.id";
         return parent == null ? sql.db.query(query, CommunitySectionRepository::row, actor)
                 : sql.db.query(query, CommunitySectionRepository::row, actor, parent);

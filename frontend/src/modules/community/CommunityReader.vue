@@ -6,6 +6,7 @@ import { formatDate, latestRequest } from "../account/personalCenter";
 import UserAvatar from "../account/UserAvatar.vue";
 import { communityApi } from "./api";
 import { communityError } from "./editor";
+import TopicLinks from "./TopicLinks.vue";
 import type { Post, TextPolicy } from "./types";
 import CommentThread from "./CommentThread.vue";
 import CommunityMarkdown from "./CommunityMarkdown.vue";
@@ -112,7 +113,7 @@ onBeforeUnmount(() => { epoch++; policyRequests.invalidate(); commentCounts.inva
         </div>
         <h1>{{ item.title }}</h1>
         <div class="reader-author-line">
-          <UserAvatar :nickname="item.owner.nickname" :url="item.owner.avatarUrl" />
+          <RouterLink :to="'/users/' + item.owner.id" :aria-label="`查看${item.owner.nickname}的主页`"><UserAvatar :nickname="item.owner.nickname" :url="item.owner.avatarUrl" /></RouterLink>
           <div><RouterLink :to="'/users/' + item.owner.id">{{ item.owner.nickname }}</RouterLink><p><time :datetime="item.publishedAt">{{ formatDate(item.publishedAt) }}</time><span v-if="showUpdated"> · 更新于 {{ formatDate(item.publicEditedAt!) }}</span></p></div>
           <a class="reader-comment-jump" :href="'#community-comments-' + item.id">{{ commentCountError ? '评论数待更新' : item.commentCount + ' 条评论' }} ↘</a>
         </div>
@@ -122,6 +123,7 @@ onBeforeUnmount(() => { epoch++; policyRequests.invalidate(); commentCounts.inva
         <p role="alert" class="error-message">暂以源文本显示。{{ policyError }}</p>
         <button type="button" @click="loadPolicy">重新加载排版规则</button>
       </div>
+      <TopicLinks :topics="item.topics" />
       <div class="community-read-body">
         <CommunityMarkdown :body="item.body ?? ''" :source-format="item.sourceFormat" :references="item.references" :policy="policy" outline @outline="headings = $event" />
         <CommunityReferences :references="item.references" :policy="policy" />
@@ -138,7 +140,7 @@ onBeforeUnmount(() => { epoch++; policyRequests.invalidate(); commentCounts.inva
       <CommentThread :id="'community-comments-' + item.id" :key="item.id" :resource-id="item.id" :can-comment="item.capabilities.canComment" :comments-enabled="item.commentsEnabled" :policy="policy" @changed="refreshCommentCount" />
     </article>
     <aside class="community-reader-rail" aria-label="作者与延伸阅读">
-      <section class="reader-author-card"><p class="community-rail-eyebrow">{{ item.resourceType === 'ARTICLE' ? '这篇分享来自' : '讨论发起人' }}</p><UserAvatar :nickname="item.owner.nickname" :url="item.owner.avatarUrl" /><h2><RouterLink :to="'/users/' + item.owner.id">{{ item.owner.nickname }}</RouterLink></h2><RouterLink :to="'/users/' + item.owner.id">看看 TA 的公开分享 →</RouterLink></section>
+      <section class="reader-author-card"><p class="community-rail-eyebrow">{{ item.resourceType === 'ARTICLE' ? '这篇分享来自' : '讨论发起人' }}</p><RouterLink :to="'/users/' + item.owner.id" :aria-label="`查看${item.owner.nickname}的主页`"><UserAvatar :nickname="item.owner.nickname" :url="item.owner.avatarUrl" /></RouterLink><h2><RouterLink :to="'/users/' + item.owner.id">{{ item.owner.nickname }}</RouterLink></h2><RouterLink :to="'/users/' + item.owner.id">看看 TA 的公开分享 →</RouterLink></section>
       <CommunityOutline v-if="headings.length" :headings="headings" expanded class="reader-toc-desktop" />
       <SectionPanel v-if="item.section.code !== 'legacy-content'" :key="item.section.id" :section-id="item.section.id" />
       <CommunityRelated :resource-id="item.id" :section-id="item.section.code !== 'legacy-content' ? item.section.id : undefined" />

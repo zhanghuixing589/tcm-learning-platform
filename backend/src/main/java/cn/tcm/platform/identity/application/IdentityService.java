@@ -117,8 +117,18 @@ public class IdentityService {
 //    修改资料
     @Transactional public UserView profile(long id,Profile input) {mapper.profile(id,input.nickname().trim(),input.bio());return me(id);}
 //    用户列表
+    @Transactional(readOnly=true)
     public PageResult<UserView> users(int page,int size) {
-        int offset=PageResult.offset(page,size);return new PageResult<>(page,size,mapper.userCount(),mapper.users(size,offset).stream().map(this::view).toList());
+        return users(page,size,"",UserRoleFilter.ALL,UserStatusFilter.ALL);
+    }
+    @Transactional(readOnly=true)
+    public PageResult<UserView> users(int page,int size,String q,UserRoleFilter role,UserStatusFilter status) {
+        int offset=PageResult.offset(page,size);
+        if(q!=null && q.length()>100)throw ApiException.invalid("搜索词最多100字");
+        String term=q==null?"":q.trim();
+        String pattern=term.isEmpty()?null:"%"+term.replace("!","!!").replace("%","!%").replace("_","!_")+"%";
+        return new PageResult<>(page,size,mapper.userCount(pattern,role.name(),status.name()),
+                mapper.users(size,offset,pattern,role.name(),status.name()).stream().map(this::view).toList());
 //    状态修改
     }
     @Transactional public UserView status(long actor,long id,Status input) {

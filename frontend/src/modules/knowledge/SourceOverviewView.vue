@@ -87,7 +87,7 @@ onBeforeUnmount(() => {
 <template>
   <SourceView v-if="legacy" />
   <section v-else class="stage-page source-workflow">
-    <RouterLink to="/contribute?tab=sources">返回来源资料</RouterLink>
+    <RouterLink :to="route.path.startsWith('/contribute/') ? '/contribute?tab=sources' : '/science'">{{ route.path.startsWith('/contribute/') ? '返回来源资料' : '返回科普中心' }}</RouterLink>
     <p v-if="error" role="alert" class="error-message">{{ error }}</p>
     <template v-if="item"
       ><header class="stage-heading">

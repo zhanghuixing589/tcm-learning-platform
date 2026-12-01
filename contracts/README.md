@@ -1,5 +1,21 @@
 # API与服务契约基线
 
+社区前台Tag发布、版本与聚合扩展见[社区话题契约](community-topics.md)的2026-11-30前台发布章节；普通元数据API和管理权限保持第一批约定。
+
+## 用户管理搜索与角色展示（2026-11-27）
+
+`GET /admin/users`新增可选q（用户名或昵称包含搜索，trim，最多100字符，%/_/!按字面转义）、role（ALL/LEARNER/CONTRIBUTOR/REVIEWER/ADMIN）、status（ALL/ACTIVE/DISABLED）。缺省q空、role/status为ALL，page默认1、pageSize默认20，沿PageResult校验，旧调用兼容。列表和count共用USER_WHERE，并在只读事务中读取；角色按实际授予关系匹配，EXISTS避免多角色重复行。LEARNER仍为基础角色，选择它也包含兼任其他角色的账号。排序仍ID倒序，UserView字段、字符串ID与UTC时间不变。未知枚举、超长q或非法分页400，未登录401，无system:user:manage权限403。
+
+2026-12-01职责调整：`GET /me/profile-summary`保留本人全部真实角色；`GET /users/{id}/profile`无论本人/他人访问，profile.roles均仅LEARNER/CONTRIBUTOR公开身份，不返回ADMIN/REVIEWER、username或permissions。此条取代11月27日本人公开接口可见内部角色的旧约定，不改变实际授权、CSRF/会话或写接口，无迁移。
+
+私人`/me/{bookmarks|history|publications|likes|received-likes}`及`PATCH /me`由Principal取得主体，不接受目标userId；稿件详情检查归属。公开发表始终读取有效正式版本，不返回最新私人草稿。我的圈子复用`GET /community/sections?joinedOnly=true`按当前主体过滤；没有新增改密/隐私开关/个人知识库/学习API。
+
+## 个人主页关系列表（2026-11-27）
+
+新增已登录可读 `GET /users/{userId}/following` 与 `GET /users/{userId}/followers`；旧 `/me/following`、`/me/followers` 兼容保留。参数为 page（默认1）、pageSize（默认20）、可选 q（昵称包含搜索，最多100字，SQL通配符按字面匹配），分页校验沿 PageResult。返回既有分页结构与 Relationship：id（字符串）、nickname、bio、avatarUrl、following、followsYou。列表成员归属 userId，双向关系始终相对于当前访问者，排序沿关系创建时间及ID倒序。
+
+未登录401，目标不存在或非ACTIVE为404，非法分页/超长搜索400；列表过滤非ACTIVE账号，不返回登录名、后台权限或私人记录。PUT/DELETE /users/{userId}/follow继续返回following/followsYou，禁止自关注、幂等计数和账号锁顺序不变。收藏、历史、点赞仍仅本人可读，无新增他人的同名接口，无迁移。
+
 ## 来源阅读第二版（2026-11-26，实施及验收中）
 
 本轮精确字段、权限、流式内部通道、容量候选和历史兼容以[source-reading-v2](source-reading-v2.md)为准，取代下方历史EPUB上传10MB/2000项/32MB的限制与默认片段阅读流程。V11/V12已执行；整体交付状态见DEVELOPMENT_STATE，不将设计或接口存在当作链路验收。
@@ -32,6 +48,8 @@
 
 Cookie：tcm_refresh，HttpOnly，SameSite=Strict，Path=/api/v1/auth。refresh/logout必须携带受信任Origin和X-CSRF-Token: 1，自定义头要求浏览器预检，配合精确Origin列表防止跨站调用。生产Cookie默认Secure。登录响应只返回短期accessToken、expiresIn和用户视图，刷新令牌仅通过Set-Cookie返回。重放旧刷新令牌撤销整个登录链，旧JWT随之失效；退出、禁用同样即时撤销。
 
+2026-11-30 D25：GET /source-documents新增可选sourceTypes字符串，逗号分隔BOOK/PAPER/WEB/COMMUNITY/OTHER，可组合且去重，项两侧空白裁剪；缺省或空白不加类型过滤，非法类型、空项或超过100字符返回400。与q、state、approved共同作用于计数和分页前；page/pageSize、响应Page<SourceDocument>、字符串ID和时间约定不变。身份必需；approved=true仍只返回APPROVED且ACTIVE，未传时原本人/审核者范围保持。只读查询无幂等或版本冲突要求，不改变详情/阅读/下载授权。前端/science恒传approved=true，书籍为BOOK、文档为其余四类；阅读器逐次校验实际授权。
+
 已实现Java健康：GET /actuator/health/liveness、/actuator/health/readiness，后者包含数据库检查。GET /api/v1/capabilities明确当前问答未实现。AI内部健康：GET /internal/v1/health/liveness、/health/readiness、/capabilities，请求带X-Internal-Token。
 
 | 领域 | 主要路由 | 规则 |
@@ -39,6 +57,7 @@ Cookie：tcm_refresh，HttpOnly，SameSite=Strict，Path=/api/v1/auth。refresh/
 | 账户 | POST /auth/register、/auth/login、/auth/refresh、/auth/logout；GET/PATCH /me | 注册分配LEARNER；刷新令牌轮换；注销撤销链 |
 | 角色 | POST /me/role-applications；GET/PATCH /admin/role-applications/{id} | 仅贡献资格可申请；审核、管理员需单独授权 |
 | 文件资料 | POST /files；POST/GET /source-documents；GET /source-documents/{id}/segments | 文件访问校验资料权限，禁止任意路径参数 |
+| 社区话题（第一批） | GET /community/purposes；GET /community/topics及/{id}；GET/POST /admin/community/topics；PATCH /admin/community/topics/{id} | [目的/话题第一批精确契约](community-topics.md)；仅平台维护，尚未接帖子标签与聚合页 |
 | 草稿版本 | POST /resources/{id}/revisions；PATCH /revisions/{id} | 仅本人DRAFT允许编辑；提交后冻结 |
 | 审核 | POST /revisions/{id}/submit；GET /reviews；POST /reviews/{id}/decisions | 携带lockVersion；自审拒绝；重复决策返回原结果或409 |
 | 知识 | GET /knowledge；GET /knowledge/{id}；GET /knowledge/{id}/relations | 公开请求只读取有效正式版本 |

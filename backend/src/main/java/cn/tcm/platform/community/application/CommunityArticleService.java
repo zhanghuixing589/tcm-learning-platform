@@ -38,11 +38,13 @@ public class CommunityArticleService {
     private final CommunityTextValidator validator;
     private final CommunityTextPolicy policies;
     private final CommunityWriteGuard writes;
+    private final CommunityTopicAssignments topics;
 
     public CommunityArticleService(ContentSupport sql, CommunityArticleRepository articles, CommunityPostRepository posts,
                                    CommunitySectionRepository sections, CommunityReferenceService references,
                                    CommunityQuotaService quotas, CommunityTextValidator validator,
-                                   CommunityTextPolicy policies, CommunityWriteGuard writes) {
+                                   CommunityTextPolicy policies, CommunityWriteGuard writes, CommunityTopicAssignments topics) {
+        this.topics = topics;
         this.sql = sql;
         this.articles = articles;
         this.posts = posts;
@@ -99,7 +101,7 @@ public class CommunityArticleService {
         return map("id", sid(resource), "resourceType", "ARTICLE", "title", latest.title(), "body", latest.body(),
                 "revisionId", latest.revisionId(), "revisionState", latest.state(), "visibilityStatus", row.get("visibility_status"),
                 "reviewNote", notes.isEmpty() ? null : notes.get(0).get("review_note"), "stateReason", row.get("suspended_reason"),
-                "sectionId", sid(sectionId), "sourceFormat", latest.sourceFormat(), "references", latest.references(),
+                "sectionId", sid(sectionId), "topics", latest.topics(), "sourceFormat", latest.sourceFormat(), "references", latest.references(),
                 "publishedRevisionId", sid(row.get("published_revision_id")), "published", publishedView, "latestRevision", latest,
                 "lockVersion", row.get("lock_version"), "quota", quota, "capabilities", capabilities,
                 "danglingReferenceNumbers", warnings);
@@ -110,20 +112,20 @@ public class CommunityArticleService {
         if (input.baseRevisionId() != null || input.lockVersion() != null)
             throw ApiException.invalid("新建草稿不接受版本锁");
         return create(actor, key, input.title(), input.body(), input.sourceFormat(), sectionId(input.sectionId()),
-                input.references() == null ? List.of() : input.references(), false);
+                input.references() == null ? List.of() : input.references(), false, input.topicIds());
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Map<String, Object> draftIdentity(long actor, String key, DraftIdentity input) {
-        return create(actor, key, input.title(), "", input.sourceFormat(), null, List.of(), true);
+        return create(actor, key, input.title(), "", input.sourceFormat(), null, List.of(), true, null);
     }
 
     private Map<String, Object> create(long actor, String key, String rawTitle, String rawBody, String rawFormat,
-                                       Long sectionId, List<CommunityReference> refs, boolean identityOnly) {
+                                       Long sectionId, List<CommunityReference> refs, boolean identityOnly, List<String> topicIds) {
         String body = CommunityTextValidator.lf(rawBody);
         String format = checkedFormat(rawFormat, "PLAIN_TEXT");
-        String hash = CommunitySourceHash.canonical(map("title", rawTitle == null ? null : rawTitle.strip(),
-                "body", body, "sourceFormat", format, "sectionId", sectionId, "references", ordered(refs)));
+        String hash = CommunitySourceHash.canonicalTopics(map("title", rawTitle == null ? null : rawTitle.strip(),
+                "body", body, "sourceFormat", format, "sectionId", sectionId, "references", ordered(refs)), topicIds);
         return writes.executeLocked(actor, List.of(), identityOnly ? "ARTICLE_DRAFT_IDENTITY" : "ARTICLE_CREATE",
                 key, hash, "DRAFT_SAVE", () -> sql.require(actor, ARTICLE), gate -> {
                     long section = sectionId == null ? articles.ensureLegacySection() : sectionId;
@@ -139,6 +141,7 @@ public class CommunityArticleService {
                     long revision = insertRevision(actor, resource, 1, null, title, body);
                     articles.setSection(resource, section, false);
                     saveSnapshot(resource, revision, section, title, body, format, policy, "NONE", refs);
+                    topics.replace(revision, topicIds, null);
                     sql.audit(actor, identityOnly ? "ARTICLE_DRAFT_IDENTITY" : "ARTICLE_DRAFT_CREATED", "ARTICLE", resource);
                     return new CommunityWriteGuard.Result("ARTICLE", resource, 201);
                 }, result -> own(actor, result.id()));
@@ -172,6 +175,7 @@ public class CommunityArticleService {
             if (target.resource().get("published_revision_id") == null
                     && !Objects.equals(target.publicSectionId(), section)) articles.setSection(resource, section, false);
             saveSnapshot(resource, revision, section, title, body, format, policy, "NONE", refs);
+            topics.replace(revision, input.topicIds(), revision);
             bump(resource);
             return view(actor, articles.own(actor, resource), policy);
         });
@@ -266,6 +270,7 @@ public class CommunityArticleService {
             long revision = insertRevision(actor, resource, saved.versionNo() + 1, revisionId(target), saved.title(), body);
             if (target.publicSectionId() == null) articles.setSection(resource, target.sectionId(), false);
             saveSnapshot(resource, revision, target.sectionId(), saved.title(), body, saved.sourceFormat(), policy, "NONE", saved.references());
+            topics.replace(revision, null, Long.parseLong(saved.revisionId()));
             bump(resource);
             return revision;
         });
@@ -309,7 +314,7 @@ public class CommunityArticleService {
         var notes = sql.db.queryForList("SELECT review_note FROM review_tasks WHERE revision_id=?", revision);
         current.putAll(map("staleResult", true, "resultRevision", original, "revisionId", original.revisionId(),
                 "revisionState", original.state(), "title", original.title(), "body", original.body(),
-                "sourceFormat", original.sourceFormat(), "sectionId", original.sectionId(), "references", original.references(),
+                "sourceFormat", original.sourceFormat(), "sectionId", original.sectionId(), "references", original.references(), "topics", original.topics(),
                 "reviewNote", notes.isEmpty() ? null : notes.get(0).get("review_note"),
                 "danglingReferenceNumbers", dangling(original.body(), original.sourceFormat(), original.references()),
                 "capabilities", new ArticleCapabilities(false, false, false, false, false, latestCapabilities.canRequestQuota())));
@@ -367,7 +372,7 @@ public class CommunityArticleService {
         return map("id", sid(resource), "revisionId", source.revisionId(), "title", source.title(), "body", source.body(),
                 "revisionState", source.state(), "section", sectionRef, "sectionId", source.sectionId(),
                 "sourceFormat", source.sourceFormat(), "formatPolicyId", source.formatPolicyId(),
-                "sourceHash", source.sourceHash(), "references", source.references(), "versionNo", source.versionNo());
+                "sourceHash", source.sourceHash(), "references", source.references(), "versionNo", source.versionNo(), "topics", source.topics());
     }
 
     private long insertRevision(long actor, long resource, int version, Long base, String title, String body) {

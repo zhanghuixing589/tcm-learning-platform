@@ -2,8 +2,8 @@
 import { onBeforeUnmount, reactive, ref } from "vue";
 import { latestRequest } from "../account/personalCenter";
 import { communityApi, sectionTree, type SectionGroup } from "./api";
-import { communityError, idempotencyKeys } from "./editor";
-import type { Section, SectionCreate, SectionUpdate } from "./types";
+import { communityError } from "./editor";
+import type { Section, SectionUpdate } from "./types";
 import "./community.css";
 
 const groups = ref<SectionGroup[]>([]);
@@ -13,10 +13,8 @@ const error = ref("");
 const loadError = ref("");
 const message = ref("");
 const selected = ref<Section | null>(null);
-const creating = ref(false);
-const form = reactive({ parentId: "", name: "", code: "", description: "", rulesText: "", ownerId: "", sortOrder: 0, active: true });
+const form = reactive({ description: "", rulesText: "", sortOrder: 0, active: true });
 const requests = latestRequest();
-const keys = idempotencyKeys();
 let mounted = true;
 
 async function load() {
@@ -32,18 +30,16 @@ async function load() {
     if (requests.isCurrent(ticket)) loading.value = false;
   }
 }
-function begin(item?: Section) {
-  selected.value = item ?? null;
-  creating.value = !item;
+function begin(item: Section) {
+  selected.value = item;
   error.value = message.value = "";
   Object.assign(form, {
-    parentId: item?.parentId ?? "", name: item?.name ?? "", code: item?.code ?? "",
     description: item?.description ?? "", rulesText: item?.rulesText ?? "",
-    ownerId: item?.ownerId ?? "", sortOrder: item?.sortOrder ?? 0, active: item?.active ?? true,
+    sortOrder: item.sortOrder, active: item.active,
   });
 }
 async function save() {
-  if (busy.value || (!creating.value && !selected.value)) return;
+  if (busy.value || !selected.value) return;
   const edit = selected.value;
   const common = { description: form.description, rulesText: form.rulesText, sortOrder: Number(form.sortOrder) };
   error.value = message.value = "";
@@ -53,19 +49,11 @@ async function save() {
   }
   busy.value = true;
   try {
-    let value: Section;
-    if (edit) {
-      const input: SectionUpdate = { ...common, lockVersion: edit.lockVersion, active: form.active };
-      value = await communityApi.updateSection(edit.id, input);
-    } else {
-      const input: SectionCreate = { ...common, parentId: form.parentId || null, name: form.name,
-        code: form.code, ownerId: form.ownerId || null };
-      value = await communityApi.createSection(input, keys.for("create", input));
-    }
+    const input: SectionUpdate = { ...common, lockVersion: edit.lockVersion, active: form.active };
+    const value = await communityApi.updateSection(edit.id, input);
     if (!mounted) return;
-    if (!edit) keys.forget("create");
     begin(value);
-    message.value = edit ? "分区配置已更新。" : "分区已创建。";
+    message.value = "分区配置已更新。";
     await load();
   } catch (cause) {
     if (mounted) error.value = communityError(cause);
@@ -80,9 +68,8 @@ onBeforeUnmount(() => { mounted = false; requests.invalidate(); });
 <template>
   <div class="community-page">
     <header class="community-heading">
-      <div><h1>分区管理</h1><p>配置一级和二级社区分区。</p></div>
+      <div><h1>分区管理</h1><p>社区按五类发布目的划分；中医知识领域由话题标签管理。</p></div>
       <div class="community-actions">
-        <button class="community-primary" type="button" :disabled="busy" @click="begin()">新建分区</button>
         <button type="button" :disabled="busy || loading" @click="load">刷新分区</button>
       </div>
     </header>
@@ -107,32 +94,17 @@ onBeforeUnmount(() => { mounted = false; requests.invalidate(); });
           </li>
         </ul>
       </section>
-      <form v-if="creating || selected" class="community-panel community-editor" @submit.prevent="save">
-        <h2>{{ creating ? '新建分区' : '配置 ' + selected?.name }}</h2>
+      <form v-if="selected" class="community-panel community-editor" @submit.prevent="save">
+        <h2>配置 {{ selected?.name }}</h2>
         <p v-if="error" role="alert" class="error-message">{{ error }}</p>
         <fieldset :disabled="busy">
           <legend>分区设置</legend>
-          <template v-if="creating">
-            <div class="community-form-grid">
-              <label class="community-field">上级分区
-                <select v-model="form.parentId">
-                  <option value="">建立一级分区</option>
-                  <option v-for="{ section } in groups.filter((group) => group.section.writable)" :key="section.id" :value="section.id">{{ section.name }}</option>
-                </select>
-              </label>
-              <label class="community-field">名称<input v-model="form.name" required /></label>
-              <label class="community-field">编码<input v-model="form.code" required pattern="[a-z0-9][a-z0-9_-]{0,63}" /></label>
-              <label class="community-field">初始负责人账号 ID（选填）
-                <input v-model="form.ownerId" inputmode="numeric" pattern="[1-9][0-9]*" />
-              </label>
-            </div>
-          </template>
-          <p v-else class="muted">编码 {{ selected?.code }} · 负责人账号 ID {{ selected?.ownerId || '未指定' }}</p>
+          <p class="muted">编码 {{ selected?.code }} · 负责人账号 ID {{ selected?.ownerId || '未指定' }}</p>
           <label class="community-field">排序值<input v-model.number="form.sortOrder" type="number" step="1" required /></label>
           <label v-if="selected" class="community-check"><input v-model="form.active" type="checkbox" /> 启用分区</label>
           <label class="community-field">分区介绍<textarea v-model="form.description" rows="3"></textarea></label>
           <label class="community-field">分区规则<textarea v-model="form.rulesText" rows="5"></textarea></label>
-          <button class="community-primary" type="submit">{{ creating ? '创建分区' : '保存配置' }}</button>
+          <button class="community-primary" type="submit">保存配置</button>
         </fieldset>
       </form>
     </div>

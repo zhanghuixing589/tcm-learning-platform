@@ -27,20 +27,22 @@ test("personal center presents identity and real empty collections before settin
   ).toBe(200);
   await page.goto("/account");
   await expect(
-    page.getByRole("heading", { name: "本草学习者", exact: true }),
+    page.locator(".account-private-identity").getByText("本草学习者", { exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("tab", { name: "我的收藏", exact: true }),
   ).toBeVisible();
+  await expect(page.getByRole("tab", { name: "我的收藏", exact: true })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "我的收藏", exact: true }).click();
   await expect(
     page.getByText("还没有收藏的内容", { exact: true }),
   ).toBeVisible();
   await expect(page.getByLabel("昵称", { exact: true })).toHaveCount(0);
   await page
-    .getByRole("link", { name: "编辑资料", exact: true })
+    .getByRole("link", { name: "个人资料", exact: true })
     .first()
     .click();
-  await expect(page).toHaveURL(/\/account\/settings$/);
+  await expect(page).toHaveURL(/\/account\?section=profile$/);
   await page.getByLabel("昵称", { exact: true }).fill(longNickname);
   await page.getByRole("button", { name: "保存资料", exact: true }).click();
   await expect(
@@ -66,9 +68,9 @@ test("personal center presents identity and real empty collections before settin
     page.getByRole("status").filter({ hasText: "头像已更新" }),
   ).toBeVisible();
   await expect(page.locator(".user-avatar img")).toBeVisible();
-  await page.getByRole("link", { name: "返回个人中心", exact: true }).click();
+  await page.getByRole("tab", { name: "我的收藏", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: longNickname, exact: true }),
+    page.locator(".account-private-identity").getByText(longNickname, { exact: true }),
   ).toBeVisible();
   await page.getByRole("tab", { name: "浏览历史", exact: true }).click();
   await expect(page).toHaveURL(/section=history/);
@@ -114,7 +116,7 @@ test("real collection pagination, resource interactions and article revisions wo
   ).toBe(200);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/account");
+  await page.goto("/account?section=bookmarks");
   await expect(page.getByText("共 24 项", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("heading", {
@@ -148,6 +150,8 @@ test("real collection pagination, resource interactions and article revisions wo
     "true",
   );
   await page.getByRole("link", { name: "返回个人中心", exact: true }).click();
+  await expect(page.getByRole("tab", { name: "我的收藏", exact: true })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "我的收藏", exact: true }).click();
   await page
     .locator(".content-entry")
     .first()
@@ -166,19 +170,21 @@ test("real collection pagination, resource interactions and article revisions wo
   await expect(page.getByText("还没有浏览记录", { exact: true })).toBeVisible();
   await page.getByRole("tab", { name: "我的发表", exact: true }).click();
   await page.getByRole("link", { name: "发表内容", exact: true }).click();
-  await page.getByLabel("标题", { exact: true }).fill("我的第一篇学习分享");
+  await expect(page).toHaveURL(/\/contribute$/);
+  await page.getByRole("link", { name: "写科普文章", exact: true }).click();
+  await page.locator("#article-title").fill("我的第一篇学习分享");
   await page
-    .getByLabel("正文", { exact: true })
+    .locator("#article-body")
     .fill("浏览器验收草稿，来源为本人的学习记录，不作为医学建议。");
   await page.getByRole("button", { name: "保存草稿", exact: true }).click();
-  await expect(page.getByRole("status")).toHaveText("草稿已保存");
+  await expect(page.getByRole("status").filter({ hasText: "草稿已保存" })).toBeVisible();
   await expect(page.getByText("提交审核前，请选择可投稿的分区并保存。")).toBeVisible();
   await page.locator("#article-section").selectOption({ label: `浏览器验收科普分区 ${reader}` });
   await page.getByRole("button", { name: "保存草稿", exact: true }).click();
-  await expect(page.getByRole("status")).toHaveText("草稿已保存");
+  await expect(page.getByRole("status").filter({ hasText: "草稿已保存" })).toBeVisible();
   await page.getByRole("button", { name: "提交审核", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText("已提交审核");
-  await expect(page.getByLabel("正文", { exact: true })).toHaveAttribute(
+  await expect(page.getByRole("status").filter({ hasText: "已提交审核" })).toBeVisible();
+  await expect(page.locator("#article-body")).toHaveAttribute(
     "readonly",
     "",
   );
@@ -187,52 +193,22 @@ test("real collection pagination, resource interactions and article revisions wo
   await expect(
     page.getByRole("button", { name: "保存草稿", exact: true }),
   ).toBeVisible();
-  await expect(page.getByLabel("正文", { exact: true })).not.toHaveAttribute(
+  await expect(page.locator("#article-body")).not.toHaveAttribute(
     "readonly",
     "",
   );
+  await page.goto("/account");
+  await expect(page.getByRole("tab", { name: "我的收藏", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("heading", { name: "我的第一篇学习分享", exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
-test("unavailable statistics remain unknown and recover through retry", async ({
-  page,
-  context,
-}) => {
-  const username = `stats_${Date.now()}`;
-  await context.request.post("/api/v1/auth/register", {
-    data: { username, password: "Profile123!", nickname: "认真学习者" },
-  });
-  await context.request.post("/api/v1/auth/login", {
-    data: { username, password: "Profile123!" },
-  });
-  await page.route("**/api/v1/me/profile-summary", (route) =>
-    route.fulfill({
-      status: 503,
-      contentType: "application/json",
-      body: JSON.stringify({
-        code: "TEMPORARY_ERROR",
-        message: "互动数据暂不可用",
-        data: null,
-      }),
-    }),
-  );
-  await page.goto("/account");
-  await expect(
-    page.getByRole("button", { name: "未加载 获赞", exact: true }),
-  ).toBeDisabled();
-  await expect(
-    page.getByRole("button", { name: "0 获赞", exact: true }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByText("还没有收藏的内容", { exact: true }),
-  ).toBeVisible();
-  await page.unroute("**/api/v1/me/profile-summary");
-  await page.getByRole("button", { name: "重试", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "0 获赞", exact: true }),
-  ).toBeEnabled();
+test("public profile errors retry without blocking private collections", async ({page,context})=>{
+ const username=`stats_${Date.now()}`,password='Profile123!';const created=await context.request.post('/api/v1/auth/register',{data:{username,password,nickname:'认真学习者'}});const user=(await created.json()).data;await context.request.post('/api/v1/auth/login',{data:{username,password}});
+ await page.route(`**/api/v1/users/${user.id}/profile`,route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({code:'TEMPORARY_ERROR',message:'资料暂不可用',data:null})}));
+ await page.goto('/users/'+user.id);await expect(page.getByRole('heading',{name:'暂时无法查看这个主页',exact:true})).toBeVisible();await expect(page.locator('.profile-stats')).toHaveCount(0);
+ await page.unroute(`**/api/v1/users/${user.id}/profile`);await page.getByRole('button',{name:'重新加载主页',exact:true}).click();await expect(page.getByRole('heading',{name:'认真学习者',exact:true})).toBeVisible();await page.goto('/account');await expect(page.getByRole('tab',{name:'我的收藏',exact:true})).toHaveAttribute('aria-selected','true');await expect(page.locator('.profile-stats')).toHaveCount(0);
 });
-
 test("public profile survives list failures and retries independently", async ({
   page,
   context,
@@ -295,9 +271,9 @@ test("following is reflected in the public profile and own following list", asyn
   await expect(
     page.getByRole("heading", { name: "方剂分享者", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "关注", exact: true }).click();
+  await page.getByRole("button", { name: "关注 方剂分享者", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "取消关注", exact: true }),
+    page.getByRole("button", { name: "取消关注 方剂分享者", exact: true }),
   ).toHaveText("已关注");
   await page.goto("/account?section=following");
   await expect(

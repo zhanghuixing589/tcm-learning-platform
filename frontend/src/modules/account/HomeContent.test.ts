@@ -24,6 +24,38 @@ it("does not request protected content for a guest", async () => {
   expect(knowledge).not.toHaveBeenCalled(); expect(posts).not.toHaveBeenCalled();
   expect(wrapper.text()).toContain("登录后阅读"); wrapper.unmount();
 });
+it("filters knowledge through the real API and discards an older category response", async () => {
+  let old!: (value: Page<KnowledgeSummary>) => void;
+  const request = vi.spyOn(stageApi, "knowledge").mockImplementationOnce(() => new Promise(done => { old = done; })).mockResolvedValue({ items: [{ id: "22", title: "方剂筛选结果", type: "FORMULA", versionNo: 1 }] } as Page<KnowledgeSummary>);
+  vi.spyOn(communityApi, "posts").mockResolvedValue({ items: [] } as never);
+  const { wrapper } = setup();
+  await wrapper.get('button[data-type="FORMULA"]').trigger('click'); await flushPromises();
+  expect(request).toHaveBeenLastCalledWith({ page: 1, type: "FORMULA" });
+  old({ items: [{ id: "11", title: "旧分类结果", type: "HERB" }] } as Page<KnowledgeSummary>); await flushPromises();
+  expect(wrapper.text()).toContain("方剂筛选结果"); expect(wrapper.text()).not.toContain("旧分类结果"); wrapper.unmount();
+});
+it('renders distinct theme covers for same-type knowledge from the real list response',async()=>{
+  vi.spyOn(stageApi,'knowledge').mockResolvedValue({items:['682','675','668'].map(id=>({id,type:'CONCEPT',canonicalName:'概念'+id,title:'条目'+id,versionNo:1}))} as Page<KnowledgeSummary>);
+  vi.spyOn(communityApi,'posts').mockResolvedValue({items:[]} as never);
+  const {wrapper}=setup();await flushPromises();
+  const images=wrapper.findAll('.home-entry-art img');
+  expect(images).toHaveLength(3);expect(new Set(images.map(img=>img.attributes('src'))).size).toBe(3);
+  expect(wrapper.findAll('.home-cover-label').every(label=>label.text()==='主题配图')).toBe(true);
+  wrapper.unmount();
+});
+it('keeps knowledge readable when a cover fails and recovers when the image changes',async()=>{
+  vi.spyOn(stageApi,'knowledge').mockResolvedValueOnce({items:[{id:'1',type:'CONCEPT',title:'可阅读的知识',versionNo:1}]} as Page<KnowledgeSummary>)
+    .mockResolvedValueOnce({items:[{id:'1',type:'HERB',canonicalName:'未知药材',title:'可阅读的知识',versionNo:1}]} as Page<KnowledgeSummary>);
+  vi.spyOn(communityApi,'posts').mockResolvedValue({items:[]} as never);
+  const {wrapper}=setup();await flushPromises();
+  await wrapper.get('.home-entry-art img').trigger('error');
+  expect(wrapper.get('.home-entry-art-failed').text()).toContain('图片暂不可用');
+  expect(wrapper.find('a[href="/knowledge/1"]').exists()).toBe(true);
+  await wrapper.get('button[data-type="HERB"]').trigger('click');await flushPromises();
+  expect(wrapper.find('.home-entry-art img').exists()).toBe(true);
+  expect(wrapper.find('.home-entry-art-failed').exists()).toBe(false);
+  wrapper.unmount();
+});
 it("retains knowledge when the independent community preview fails", async () => {
   vi.spyOn(stageApi, "knowledge").mockResolvedValue({ items: [{ id: "11", title: "公开知识", type: "HERB", versionNo: 2, summary: "可核对的内容" }] } as Page<KnowledgeSummary>);
   vi.spyOn(communityApi, "posts").mockRejectedValue(new Error("offline"));
@@ -59,7 +91,7 @@ it("retries knowledge without clearing or reloading the successful community", a
   vi.spyOn(stageApi, "knowledge").mockRejectedValueOnce(new Error('offline')).mockResolvedValue({items: []} as never);
   const posts = vi.spyOn(communityApi, "posts").mockResolvedValue({items: []} as never);
   const {wrapper} = setup(); await flushPromises();
-  await wrapper.get('.discovery-knowledge button').trigger('click'); await flushPromises();
+  await wrapper.get('.discovery-knowledge .text-button').trigger('click'); await flushPromises();
   expect(posts).toHaveBeenCalledTimes(1);
   expect(wrapper.text()).toContain("知识目录正在积累"); wrapper.unmount();
 });

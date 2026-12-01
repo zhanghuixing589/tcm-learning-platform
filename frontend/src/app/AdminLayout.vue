@@ -10,6 +10,7 @@ const route = useRoute();
     <aside class="admin-sidebar">
       <RouterLink to="/" class="brand">中医科普 · 管理</RouterLink>
       <nav aria-label="后台导航"><RouterLink v-if="session.user?.permissions.includes('knowledge:taxonomy:manage')" to="/admin/knowledge/categories">知识目录与标签</RouterLink>
+        <RouterLink v-if="session.user?.permissions.includes('community:topic:manage')" to="/admin/community/topics">社区话题</RouterLink>
         <RouterLink
           v-if="session.user?.permissions.includes('system:user:manage')"
           to="/admin/applications"

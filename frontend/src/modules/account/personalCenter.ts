@@ -2,6 +2,7 @@ import type { LocationQuery } from "vue-router";
 import type { Post, Reference, SectionRef, SourceFormat } from "../community/types";
 
 export const sections = [
+  "home",
   "bookmarks",
   "history",
   "publications",
@@ -71,6 +72,7 @@ export const typeLabels: Record<string, string> = {
   ARTICLE: "科普文章",
 };
 export const sectionLabels: Record<LibrarySection, string> = {
+  home: "我的主页",
   bookmarks: "我的收藏",
   history: "浏览历史",
   publications: "我的发表",

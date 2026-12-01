@@ -1,5 +1,174 @@
 # 开发状态
 
+## 科普社区四标签与帖子边界已完成（2026-12-01，D33）
+
+- 用户确认现有视觉，要求社区只做帖子社交、导航换推荐/关注/最新/热门，算法后续。共享PostFeed在首页/分区/话题固定POST；推荐复用现有排序，最新固定NEWEST，关注/热门为可切换待开放空态，不混用其他列表；保留搜索/分页/重试/分区与话题条件。首页文章工作空间入口移除，文章数据、阅读、审核和私人管理保留，不声称迁移科普中心。
+- 定向3文件16项通过；首次完整前端并行6项超时，限制maxWorkers=2后62文件273项全通过（75.76秒），未扩大超时。vue-tsc/Vite通过（Vite27.18秒）；真实Edge专项1项通过（总58.7秒），请求全部POST、占位不请求、搜索/排序/分区通过，五宽度320–1440无整页溢出、pageerror为空。当前本地帖子查询为空，截图如实展示，无创建或删除展示内容。
+- PRODUCT/DESIGN/D33决策、模块/索引、旧D26任务、design-qa及原E2E发现页断言同步。见[任务与完整失败历史](docs/workflow/tasks/2026-12-01-community-social-tabs.md)与runtime/community-social-tabs。自审和差异空白检查通过；无后端/API/权限/迁移/依赖变化，未重跑后端/AI/完整发布审核E2E，未提交推送，保留全部既有修改。后续按用户要求再完善推荐、关注流与热门算法。
+
+## 头像同步与公开主页留白已修正（2026-12-01）
+
+- 私人侧栏原仅传昵称，遗漏头像URL；上传后也无共享更新。新增avatarState供侧栏/全局菜单共用，上传成功更新版本，同URL重新取图；换号与旧请求隔离。
+- 公开页封面88px、头像72px、统计同行与本人操作横排；作者栏240px并为单卡；手机72px封面/56px头像、独占按钮行，空态高度收紧。原功能/入口保留，未改后端/API/权限/数据库/依赖。
+- 完整前端62文件272项通过（265.75秒）；最终CSS后vue-tsc/Vite通过（Vite25.71秒），2项浏览器专项通过（55.7秒）。独立合成账号连续两次上传，像素核对顶部/侧栏/预览同步、刷新与公开页正确；桌面资料区约224px，320–1440宽度无整页溢出，页面错误为空。
+- 产品/设计/模块/索引与历史草案已同步；见[任务记录](docs/workflow/tasks/2026-12-01-avatar-profile-polish.md)。保留既有修改，未提交推送；未重复后端/AI/全业务E2E。下一步按用户反馈定向调整。
+
+## IDEA三端启动已修正并恢复（2026-12-01）
+
+- 本机ignored runtime/dev-ports.json已保存5177/8085/8004，保留原Docker/WSL8084与原53793数据库。无参数dev.ps1 start已启动成功，重复start现核对PID/时间、核心或已记录子进程监听和三端健康后安全复用；未就绪/错误端口仍拒绝。
+- workflow自检最终54断言通过；真实复用前后进程记录一致，指定8084被安全拒绝。Edge私人/公开职责专项1项通过（16.0秒/总18.8秒），浏览器和真实API均可访问。网址http://127.0.0.1:5177；文档和索引已同步，未提交推送。
+- IDEA旧MySQL2038截图当前未复现，项目数据库探活与TCP查询正常；未清库或改系统MySQL。窗口有持续用户输入，未强制代输；已在同项目PowerShell实际验证命令，不声称IDEA中已手动运行。完整证据与步骤见[启动排查](docs/workflow/tasks/2026-12-01-idea-startup.md)。
+
+## 公开主页与私人中心职责已按D32调整（2026-12-01）
+
+- 同日菜单精修：按用户要求删除“我的主页／个人中心”右侧“公开展示／私人管理”文字及其闲置样式，保留五项入口和原操作；仅局部文案呈现，验证见runtime/account-boundaries/menu-label-*.log。
+
+- 用户十五条新要求覆盖D31中间仪表盘：/account默认私人收藏，移除重复名片/公开流/统计/快捷卡/学习进度，保留原私人列表与稿件状态；圈子/资格/资料/安全/隐私有独立栏目。关注/粉丝/home旧链接转统一用户主页，设置与资格锚点兼容；公开页本人编辑/管理指向私人profile/publications。
+- 头像菜单五入口，知识库/学习是独立授权占位。原编辑/头像与未保存保护复用，安全/隐私没有API的部分明确说明。公开profile服务端对本人/他人都只返回公开角色，完整角色留在/me/profile-summary；不是仅前端隐藏。新JAR已打包并由dev.ps1恢复5177/8085/8004。
+- 最终前端61文件269项通过（233.97秒），后端个人中心26项通过（66.53秒/Maven1:54），最终vue-tsc/Vite通过（23.38秒）。新服务浏览器最后2专项通过（33.8秒），真实确认管理员公开/私人角色分离、5个私人接口匿名401、4项他人私人对象404、3页匿名重定向、未保存query拦截和新入口；见[任务记录](docs/workflow/tasks/2026-12-01-account-boundaries.md)与runtime/account-boundaries/browser-auth-final.log。
+- PRODUCT/DESIGN/相关模块/契约/索引及之前公开页、旧主页标签/头像菜单文档已同步当前规则；旧D31只是中间历史，不据其268测试宣称当前版本。截图已目视检查；保留所有原修改，未提交推送。下一步仅按用户反馈定向完善，不自动开发改密、隐私配置、学习、私信或视频服务。
+
+## 用户公开主页已实现并验收（2026-12-01，D30）
+
+- 同日补齐图05视频栏目：讨论后增加可切换“视频”，暂未开放空态、刷新保留。VIDEO仅本页展示状态，不发API请求、不伪造计数或内容；切换时废弃旧列表响应。定向3文件15项通过（9.01秒），Edge专项1项通过（场景9.9秒/总16.2秒，video-browser.log），7种宽度无溢出、页错误为空；视频导航的新390px截图已目视确认。详细结果见任务记录video-*日志。
+
+- 私信追加后的手机排版修正：操作区取消78px缩进，独占资料卡内宽，关注/私信两列等宽对齐。既有Edge专项增加320/360/450宽度和按钮边界/等宽/同高断言，7种宽度通过（场景8.4秒/总14.6秒，buttons-browser.log），390px新截图已目视确认；仅局部CSS和浏览器断言，无业务/API变更。
+
+- 同日追加：按用户新要求，在他人主页关注旁展示描边“私信”占位按钮，原生禁用并常显“暂未开放”；本人不显示、不发接口请求。此项替代原设计隐藏私信的约定。桌面/手机新截图已目视检查；追加验收日志见任务记录及runtime/public-profile-design/message-*.log。
+
+- 用户明确要求按[完整草案](docs/superpowers/specs/2026-11-30-public-profile-design.md)实现图05。公开页完成山水封面、白色人物资料、全部分享/文章/讨论服务端筛选、作者栏及本人编辑/管理入口。独立CSS与本地向量素材限定本页；共享ProfileHero、AccountView、account.css本轮哈希未变。无后端/API/依赖/迁移变更，无私信/访客/兴趣/最近活跃假数据。
+- 前端完整59文件262项通过（189.77秒）；最终仅CSS调整后的vue-tsc/Vite通过（Vite14.71秒），Edge专项1项通过（场景10.6秒/总13.9秒）。真实公开24项跨页、筛选/搜索/刷新/空态、关系与本人入口、私人标签往返通过；1440/1024/768/390无整页溢出且pageerror为空。最终截图已目视检查，手机昵称挤压已修。
+- 环境跨日已停止：最初5177拒绝连接；dev_mysql旧PID11944被ChatGPT.exe复用，确认无53793监听后仅修复runtime PID元数据，保留原副本，未停止该进程。dev.ps1恢复5177/8085/8004（8084原Docker/WSL转发不动），readiness与真实业务通过。没有变更数据库内容或修复启动脚本本身。
+- 失败历史、命令、范围与限制见[任务记录](docs/workflow/tasks/2026-11-30-public-profile-design.md)，截图runtime/public-profile-design/profile-{desktop,mobile}.png。保留全部既有修改，未提交推送；未重复后端/AI/全量业务E2E。下一步按用户对此页反馈定向调整，不自动进入图06个人中心或其他模块。
+
+## 社区Tag前台已完成并验收（2026-11-30，D29）
+
+- 用户“把前端的做了”，并明确选填、最多5个。TopicSelector、TopicLinks、TopicExplore、CommunityTopicView和topic-front.css已实现，发布/卡片/阅读/冻结审核可见Tag，稳定话题路由复用PostFeed.topicId与五目的筛选；讨论本地草稿、文章服务器草稿及从话题页预选均接入。
+- 必要后端V17版本关联与CommunityTopicAssignments，公开列表/统计只按当前有效发布版本；文章修订继承，省略保持、[]清空；归档不允许新选。旧请求哈希兼容；没有正式知识映射时保持空态，不按同名猜关联。契约/索引/模块/D29已同步。
+- RED未知topicIds返回400；首轮27项通过。扩展6类83项82通过/1新增测试失败（ADMIN无审核权）；修正为独立审核夹具后话题7项全部通过，生产权限未扩大，不合并冒称单次83全通过。完整前端58文件257项通过（650.56秒），最终vue-tsc/Vite通过（30.42秒）。新JAR打包55.354秒，dev.ps1恢复5177/8084/8004、readiness UP。
+- 按用户参考新增15个常用目录话题，不改已有话题状态。独立Edge专项1项通过（场景21.3秒/含启动1.1分钟）：实际讨论发布/刷新/Tag跳转/目的过滤、文章草稿保存刷新、话题预选、390px无溢出、pageerror为空。首次脚本精确label匹配数0导致超时，改可访问combobox定位后通过；没有加长超时掩盖故障。
+- topic-desktop/mobile及editor-desktop截图已目视检查；合成讨论仅1条已SUSPENDED，测试草稿已删，原187资源/198修订/153档案与10旧分区的已有范围指纹保持。准确日志、版本指纹与限制见runtime/community-tags/final-manifest.json及任务docs/workflow/tasks/2026-11-30-community-tags-frontend.md。未提交推送，保留全部前轮修改。
+- 后续：正式知识显式映射维护、话题别名与可审核历史内容归类；当前无映射时显示空态，不伪造关系。未重复全后端/AI/全量空库建表，之前Windows默认表文件占用不宣称修复。
+
+## 五目的分区已切换并验收（2026-11-30，D28）
+
+- 用户明确只保留知识讨论/学习心得/资源分享/学习求助/文化随谈。列表只返回PURPOSE；V15归档其他九个旧分区，旧帖/修订/成员不删且仍可按旧链接阅读。V16保持隐藏legacy-content文章容器的FORMAL/active=0身份，避免旧文章草稿冲突。两迁移均追加，未改已执行迁移。
+- 社区首页、讨论及文章选择器共用五区；管理页去掉新建界面，分区概览不再伪装成Tag。旧管理员创建API保留兼容但结果不进入前台目录。话题Tag与独立聚合页仍属下一批。
+- V15首轮扩展59项52通过/7失败，定位内部容器冲突；V16后六类64项全部通过（4分58秒）。前端初轮4文件30项，最终2文件3项及vue-tsc/Vite构建通过。187资源/198修订/153档案既有范围指纹保持，分区状态按需求变化。
+- 未提交推送，保留全部前轮修改；任务docs/workflow/tasks/2026-11-30-community-five-sections.md。打包和dev.ps1恢复5177/8084/8004成功；独立Edge专项1项通过，真实导航/发布下拉精确五区、分区跳转/选择、1440/390无溢出且pageerror为空。用户IAB停在登录页，未代输凭据。未跑全量后端/AI/全量空库迁移。下一步仍是版本化Tag和独立话题聚合。
+
+## 已调整：发布页分区下拉框（2026-11-30）
+
+- 用户要求去掉“选择分区”的初始样式。仅SectionSelect.vue增加局部草本绿/暖白背景、10px圆角、自绘箭头、占位/悬停/聚焦/禁用与减少动画状态；讨论发布和文章编辑共享生效，原生select、分组、权限过滤、必填和数据绑定保留。未提交推送。
+- test-changed -PlanOnly证据runtime/community-select-plan.log；仅局部呈现无业务变更，未重复后端/AI/全前端。vue-tsc/Vite构建通过，runtime/community-select-build.log；差异检查通过。真实发布页502px宽目视通过、无页面横向溢出、原生菜单Alt+Down展开/Escape关闭通过，未修改用户输入或发布内容。
+- 社区目的/话题第一批状态仍如下；下一批发布Tag/独立话题聚合尚未实施。
+
+
+## 第一批已完成：社区目的目录与话题后台，下一步发布/聚合（2026-11-30，晚间session-resume）
+
+- 用户“根据设计草案开始吧，可以一步一步来”后，按草案推荐采用平台维护话题、五个官方目的目录；旧分区/资源不猜分类。实施计划docs/superpowers/plans/2026-11-30-community-purpose-topics.md，任务docs/workflow/tasks/2026-11-30-community-purpose-topics.md。当前main/c7ae7079，保留全部既有修改，不提交推送。
+- 已新增V14：section_kind与五目的、community_topics、仅ADMIN获得community:topic:manage。旧sections列表继续LEGACY，新/community/purposes只读目录供下一批接入。TopicService/Controller提供普通启用列表/归档详情、管理员列表/创建/更新、NFKC/空白/大小写重名、审计和乐观锁；不伪造帖子/参与统计，尚未添加帖子topicIds/前台聚合页。
+- 前端已完成并部署后台/admin/community/topics；表单保留输入，名称冲突可改名重试，过期版本需核对后显式采用版本号，旧核对结果不污染新表单。独立headless Edge专项1项通过，实际创建/并发更新/归档、普通账号403、五目的和四尺寸已验；用户现有浏览器登录态未替换。2条合成验收话题已归档，未物理删除。
+- 首轮完整后端222项219通过/2旧基线失败/1Windows文件占用；下午7项补验中身份基线、知识目录升级等5项通过，另有空库文件占用和测试角色代码过长错误。晚间修正夹具（不扩宽真实字段）后话题4项通过；改变临时新表表空间模式后空库1项通过，原配置已在finally恢复1、现有表Single布局未变。不能声称默认Windows独立表文件环境已永久修复或最终整套222同命令重跑通过。
+- 前端完整55文件250项通过，后补逻辑/用例后的最终3文件9项通过；AI62通过/10跳过；最终vue-tsc/Vite通过（31.34秒），新JAR打包通过并由dev.ps1恢复5177/8084/8004，实际readiness UP。准确命令、失败、环境差异、日志与限制见[任务记录](docs/workflow/tasks/2026-11-30-community-purpose-topics.md)。
+- 既有resourceId<=1085的187资源/198修订/153帖子档案与10旧分区，部署前后数量和SHA一致；只保存摘要，不扩称全库不变。最终admin-desktop/mobile截图已目视检查，diff --check通过；新索引/契约/模块/D27已同步，未提交推送。
+- 下一动作：第二批接讨论/文章版本化topicIds及审核，然后独立话题聚合页、真实统计与知识关联；旧内容目的仍待可审核整理。不把第一批后台与元数据API当完整新模型，前台仍是兼容的D26页面。
+
+## 设计阶段记录：社区目的分区与独立话题聚合（2026-11-30，已进入上方实施）
+
+- 用户本轮改变功能方向：分区按知识讨论/学习心得/资源分享/学习求助/文化随谈等发布目的，知识主题与具体对象改由Tag表达；话题要独立聚合页。当前运行代码仍是下方D26，不据其视觉验收宣称新业务模型完成。
+- 已核对当前无社区topic字段、版本化分区、知识标签权限耦合及原自建两级分区规则冲突，新增[完整设计草案](docs/superpowers/specs/2026-11-30-community-purpose-topics-design.md)与[任务检查点](docs/workflow/tasks/2026-11-30-community-purpose-topics.md)。不修改业务代码、迁移或146条既有资源；保留开始前所有修改，未提交推送。
+- 正在等待话题创建方式的产品选择：平台维护还是用户创建。随后确认固定五区与原自建分区/成员自治如何衔接；不能把建议默认为新业务规则。下一步沿设计第9节完成确认并形成契约/迁移方案，再实施。此次仅文档，未重跑业务测试/构建。
+
+## 已完成科普社区发现页重构，待用户确认（2026-11-30，D26）
+
+- 用户明确要求继续下一个科普社区；main/c7ae7079，保留全部开始前修改，未提交推送。本轮仅/community首页及共享组件可选compact呈现，不重构分区、阅读器、编辑器或治理。
+- 紧凑三栏、分区导航、类型/发布工具栏、搜索排序、连续白色内容流、真实分区话题/成员数和本页分享者已实现。原讨论与文章工作空间权限、D21资格归属、摘要/日期/互动/分页和晚到响应保护保持；无后端/API/依赖/迁移变化，无假推荐/热门/关注状态/封面。
+- 完整前端54文件248项通过（runtime/community-design/frontend-all.log，122.60秒）；后续仅修CSS，最终vue-tsc/Vite通过（build.log，17.50秒）。RED与测试stub Boolean类型修正历史保留；未跑后端/AI/全业务E2E。既有Test-Policy前端规则覆盖新增入口，无例外。
+- 真实库当前146条、9个根分区，与旧2条快照不同；保留数据，不清库。真实第1→2页、类型/搜索/排序/空态、分区搜索/我的分区、作者、分区、评论锚点、发布编辑入口及科普页往返已验。手机旧display:contents/栅格继承冲突已修，390/768/1024/1280/1440无整页横向溢出；最终error日志为空。
+- 截图runtime/community-design/community-{desktop,mobile}.jpg已目视对稿；默认尺寸恢复，独立验收标签保留/community，原用户分区标签未回退。D26、PRODUCT/DESIGN/MODULE_INDEX、community模块及design-qa同步；本轮差异审查与准确命令/限制见[社区重构记录](docs/workflow/tasks/2026-11-30-community-design.md)。下一步只按本页反馈定向调整，不自动改个人主页、编辑器或后续模块。
+
+## 已完成科普中心目录重构，待用户确认（2026-11-30，D25）
+
+- 用户已明确授权继续科普中心，本次/science任务取代旧状态“不能自动进入”的限制；main/c7ae7079，全部开始前修改保留，未提交推送。
+- /science实现左分类、植物横幅、书籍/视频/文档入口及真实书目卡片，搜索/分类/分页/旧响应/空态/重试接真实已审核有效来源。服务端可选sourceTypes在计数分页前过滤；无API权限/审核/迁移变化。视频明确待开放，不伪造封面、推荐或热度。公开书目返回科普中心，操作书目仍返回工作台；详情/阅读器主体未重构。
+- 后端6类70项通过（backend-tests.log）。完整前端52文件243项通过（frontend-final.log，112.02秒）；最后补书目返回链接及测试后6文件18项通过（frontend-last-fixed.log，38.02秒），最终vue-tsc/Vite通过（build-final.log，27.72秒）。不宣称最终53文件整套重跑。首次超时、分页RED、测试挂载断言修正均保留历史。
+- Windows运行JAR锁定致初次打包失败，dev.ps1停止后重新打包成功。第一次启动TLS握手中断，真实JDBC查询成功后通过dev.ps1恢复5177/8084/8004；具体中断原因未确认，未改网络/TLS/DB。准确命令/失败/结果见[任务记录](docs/workflow/tasks/2026-11-30-science-design.md)。
+- 浏览器真实分类全部12/书籍10/文档2、成功/空搜索、重置、书目/EPUB阅读、返回与知识页往返已验；1440/1280/1024/768/390无横向溢出、破图0、最终error日志为空。截图runtime/science-design/science-{desktop,mobile,mobile-nav}.jpg已目视对稿，默认尺寸恢复、保留/science。未造库验真实跨页，分页由组件/Java测试覆盖；未跑全后端/AI/全业务E2E。
+- D25、PRODUCT/DESIGN/MODULE_INDEX、source/platform模块及契约已同步，git diff --check通过；本次任务自审无可操作问题。下一步只按用户本页反馈定向调整，不自动进入社区或重构阅读器。
+
+## 已补齐全站导航，待用户确认（2026-11-30，D24）
+
+- 用户指出导航此前未按稿修改；本轮仅补齐PortalLayout、AccountMenu标签、AccountIcon及独立portal-navigation.css，移除首页/知识页对页头的覆盖。品牌与主菜单靠左，学习门户更名首页，全门户常驻真实知识搜索，右侧消息/私信与头像“我的”；原工作空间权限、账户菜单/退出流程、D21资格入口和Footer保持。
+- 通知/私信/公开用户搜索没有现有接口，前两项明确待开放且禁用，搜索只承诺知识。没有后端/API/模型/审核/权限变更。已有全部未提交修改保留，未提交推送。D24及PRODUCT/DESIGN/MODULE_INDEX、account/platform模块文档同步。
+- 已预览test-changed计划；本轮共享前端全套npm --prefix frontend test -- --maxWorkers=1通过51文件238项，169.16秒（runtime/portal-navigation-full.log）；vue-tsc/Vite最终构建通过，Vite19.30秒（portal-navigation-build.log）。初次新增测试User类型缺字段导致构建失败已修复。git diff --check通过；未重跑旧任务后端/AI或全业务E2E，工作区保守计划包含的旧改动不作为本轮已验证内容。
+- 浏览器通过站内链接依次检查知识/社区/个人/首页及返回知识；全局搜索真实关键词去空格，3项变1项；手机导航与工作空间展开/Escape关闭，账户入口保留。1440/1280/1024/768/390无横向溢出，error日志为空；最终44px按钮调整后复查390，无溢出。完成导航比稿与截图，恢复浏览器默认尺寸，保留/knowledge页面供查看。
+- 截图runtime/portal-navigation/{header-desktop,knowledge-desktop,knowledge-mobile,mobile-menu}.jpg；准确范围与差异见docs/workflow/tasks/2026-11-30-portal-navigation.md和design-qa.md。旧知识页final-manifest是D24前快照，不能再作为当前共享页头版本证据。下一步只接受用户对导航/知识中心的确认或定向调整，不能自动进入科普中心。
+
+## 已完成本轮知识中心目录还原，待用户确认（2026-11-30，D23）
+
+- 用户在首页认可后授权知识中心；本次session-resume核对main/c7ae7079及当前差异，发现旧状态遗漏该任务，已补记而未回滚代码。已有全部未提交修改保留；未提交推送。仅/knowledge目录页，未进入科普中心，详情/比较工作台未重构。
+- KnowledgeListView、KnowledgeCatalogCard及knowledge-center.css实现左类型导航、古籍横幅、六类入口、紧凑列表、真实本页选读/比较/依据入口。查询、目录/标签、分页、旧响应、结构字段、来源与比较选择保留；无后端/API/权限/迁移变化。D21资格入口规则保持。
+- 早上完整前端51文件236项通过（knowledge-design-frontend-full.log，97.12秒）；后补分页测试后5文件21项通过（knowledge-design-final-tests.log，11.75秒），最终vue-tsc/Vite通过（knowledge-design-final-build.log，11.06秒）。最后纯CSS细调后重做构建；不宣称最终整套237项同命令重跑。首次素材未落盘导致测试/构建失败的历史保留。
+- 真实浏览器已验证关键词、六类切换/关键词保留、专属目录/空态、清除筛选、来源跳转至原详情依据、比较工作台入口；1440/1280/768/390无横向溢出，图片无失败，error日志为空。当前库只有3条中医概念/无正式方剂，真实分页/多方剂对照未在浏览器造数据验收，相关交互由组件/消费者测试覆盖。
+- 恢复后未再改生产代码或重复全量测试；重建休眠浏览器绑定后确认当前3项/6类/0破图/0资格申请链接、1440宽无溢出、error为空，保存knowledge-desktop-resumed.jpg。HTTP前端/后端/横幅均200、匿名知识API401，源码/依赖及产物核对记录runtime/knowledge-design/final-manifest.json。
+- 已目视对照设计稿与实际截图并修正横幅裁切、三栏比例、字号和手机导航。准确差异、素材来源、测试范围见docs/workflow/tasks/2026-11-30-knowledge-design.md及design-qa.md。当前入口http://127.0.0.1:5177/knowledge；下一步等用户确认或只定向调整本页，不能自动进入科普中心。
+
+## 已完成本轮封面精修，待用户查看（2026-11-30，D22）
+
+- 用户已认可首页整体，仅反馈发现好知卡片同图。本轮仅修改HomeContent封面、home-design.css封面样式，新增homeCovers/HomeKnowledgeCover及4张原创主题WebP；其他布局、D21入口和真实API保持。已有未提交修改保留，未提交推送。
+- 准确HERB canonicalName优先复用既有黄芪/陈皮图；无图条目在首页最多4项内使用不同文化主题插画，明确主题配图，不伪装实际药材/书籍封面。同集合顺序无关，集合变化可重新分配，不是数据库永久逐条封面。图片失败保留阅读能力，换图后恢复。
+- 先预览home-covers-plan.log；RED复现重复图/缺模块后，相关4文件25项通过（runtime/home-covers-tests.log，4.91秒），最终素材齐备后vue-tsc/Vite通过（home-covers-final-build.log，12.54秒），dist四张素材齐全，git diff --check通过。未重跑后端/AI/全业务E2E。
+- 浏览器真实现有列表3张分别为herbarium/scroll/book，图片全部成功；分类空→全部后恢复正常，1440/390无横向溢出，error日志为空。截图runtime/home-covers/{cards-desktop,home-desktop,home-mobile}.jpg已目视检查。完整来源和边界docs/workflow/tasks/2026-11-30-home-covers.md；DESIGN/MODULE_INDEX/account及D22已同步。
+- 当前http://127.0.0.1:5177/。下一步仅按用户首页反馈调整，不自动重构下一模块。
+
+## 已完成本轮入口调整，待用户查看：个人贡献资格统一归属（2026-11-30）
+
+- main/c7ae7079，保留开始前全部修改，未提交推送。D21确认知识/科普阅读/社区/个人事务/工作操作的归属原则；仅调整入口和页面视觉，不进入下一模块重构。
+- 首页底部共建区、全站Footer共建链接、工作空间菜单个人资格项、社区浏览常驻资格申请已移除；个人中心ContributionQualification身份与权限卡片为统一常驻入口。/applications复用原表单/记录/详情/进度/重新申请并显示个人归属；当前角色+最新申请映射五态，分页不改变最新资格判断。未知历史不伪造撤销。管理员审核/权限/API/后端/数据库未改。
+- 完整前端49文件226项通过（qualification-entry-frontend.log，96.59秒）。最终补社区入口清理后6文件26项通过（qualification-entry-final-tests.log，9.66秒），vue-tsc/Vite通过（qualification-entry-final-build.log，13.59秒）。未宣称最终50文件整套重跑；没有重跑后端/AI或全业务E2E。
+- 浏览器真实新qentry_账号覆盖初次申请→审核中→详情→未通过→重新申请→获批→工作空间→原文章编辑；仅对该新合成账号通过既有管理API撤销/恢复以验证状态，既有用户未修改。普通贡献者请求管理申请API为403。手机390px、桌面1440px无横向溢出，error日志为空；首页/Footer/社区入口均复核。
+- 截图runtime/qualification-entry/account-final.jpg、applications-mobile.jpg、home-final.jpg等已目视检查。详细记录docs/workflow/tasks/2026-11-30-qualification-entry.md；PRODUCT/DESIGN/DECISIONS/模块索引及相关模块文档已同步，git diff --check通过。当前http://127.0.0.1:5177/account可查看；下一步只按用户反馈定向调整，不自动继续知识中心或科普中心重构。
+
+## 待用户验收：首页按认可设计稿还原（2026-11-30）
+
+- 用户授权本轮新设计覆盖历史首页微调限制（D20）。仅实现首页，知识中心/科普中心未开始；不提交推送，前轮修改全部保留。下一步只按用户首页反馈调整，确认并要求继续后才进入下一页。
+- 紧凑横幅、独立生成素材、四入口、真实知识筛选/社区预览、学习侧栏及首页顶部搜索已实现；API/权限/迁移/后端未改。完整记录docs/workflow/tasks/2026-11-30-home-design.md。
+- 完整前端46文件212项通过；最终布局/顶部搜索后3文件18项及vue-tsc/Vite通过。真实浏览器验证搜索/登录跳转/真实内容/分类/收藏与1440/768/390无溢出，error日志为空。截图runtime/home-redesign/home-desktop.jpg、home-mobile.jpg，视觉记录design-qa.md。未重跑后端/AI或全业务E2E。
+- 当前入口http://127.0.0.1:5177/。页面部分内容来自开发库历史合成数据，未将设计稿示例写库。素材、能力差异及验证边界均见任务记录。
+
+## 已完成：恢复角色标签与用户管理搜索（2026-11-30）
+
+- 用户要求按session-resume继续未完成任务。核对main/c7ae707、工作区及实际代码：本人真实角色/隐藏重复基础标签、用户名昵称搜索及role/status服务端筛选已实现，未部署新JAR或完成浏览器交付。旧根状态漏记此任务，详细方案在docs/workflow/tasks/2026-11-27-user-search-roles.md；所有前轮修改保留。
+- 11月27日专项：后端2项通过（user-search-backend-green.log），前端15项通过（user-search-frontend-green.log）。完整后端runtime/workflow/20261127-160610-827-5390fca2实际217项，197通过/18失败/2错误，全部失败来自SourceReading/SourceWorkflow/SourceObjectStore的MinIO 19000连接失败，不能称整体通过。当前MinIO已healthy，无需重建数据。
+- 本次预览user-search-resume-plan-20261130.json后定向补验上述3个失败类与IdentityIntegrationTest/PersonalCenterIntegrationTest，user-search-backend-recheck-20261130.log共67项全部通过（零失败/零跳过）。完整前端46文件211项通过（user-search-frontend-full-20261130.log，单worker309.84s），vue-tsc/Vite通过（user-search-build-20261130.log，Vite29.63s）。AI补验runtime/workflow/20261130-091409-519-e4cfa10c：62通过/10既有条件跳过。保留旧217项失败快照，未重跑历史迁移组或将其冒充本次完整217项通过。
+- 新后端已打包并按dev.ps1恢复5177/8084/8004，证据user-search-package-20261130.log和user-search-start-20261130.log。浏览器首轮因旧fixture密码超出既有10–12位限制而400，未改注册规则，改合法测试密码后user-search-browser-recheck-20261130.log通过（36.1s）；补角色标签可见等待、禁用截图动画后user-search-browser-final-20261130.log再次通过（11.7s，14s总耗时）。覆盖25条分页、组合/字面搜索、状态恢复后保留筛选、角色变更本人即时标签/他人不公开后台角色、401/403、重置及390px无横向溢出，pageerror=0，仅新建uf_合成账号。
+- 桌面/手机截图runtime/user-search-browser已目视核对。本次代码及调用者、SQL转义/同条件count、只读快照、权限、本人/他人资料、异步旧回写与更新后分页自审完成，无未处理的本次范围问题；git diff --check通过。已同步契约、模块文档、MODULE_INDEX、DESIGN；既有策略覆盖新测试，无迁移或Test-Policy特例。当前入口http://127.0.0.1:5177/admin/users与/account，健康/源码/产物证据runtime/user-search-final-20261130.json。未提交推送，后续仅按反馈定向调整。
+
+## 已完成：我的主页并入标签并设为默认（2026-11-27）
+
+- 用户明确要求我的个人主页与收藏同组并默认主页。已改personalCenter默认home、AccountContent新增首标签和公开发表读取、AccountView删重复侧栏。/account?section=bookmarks等原明确链接保留；主页走公开/users/{本人}/publications，草稿/审核仍在我的发表。未改后端或认证规则，前轮未提交改动保持。
+- 先RED：runtime/profile-home-red.log两文件6项中3失败（旧默认bookmarks、缺少主页标签与公开请求），补实现后完整前端profile-home-frontend.log45文件208项全部通过（maxWorkers=1，110.55s），profile-home-build.log的vue-tsc/Vite通过（Vite14.65s）。观察到约450MiB空闲内存后采用串行验证，未放宽断言或超时；后端/认证等源码哈希不变，范围依据见profile-home-validation-scope.json。
+- 浏览器首轮profile-home-browser.log四项通过/两项脚本预期失败：资源返回现在默认主页，旧流程需显式选择收藏；公开发表倒序与收藏排序不同。核对代码/截图后只修脚本，profile-home-browser-final.log两项定向全部通过（23.0s），覆盖主页空/24条公开列表、分页/刷新/键盘、私人收藏和草稿隔离、390/768px无页面溢出，pageerror=0。截图runtime/profile-home-browser已目视检查。
+- 本轮差异、调用者、公开/私人接口及异步回写已自审，git diff --check通过；DESIGN、MODULE_INDEX与模块文档同步，现有测试策略自动涵盖新增AccountContent.test，无Test-Policy特殊规则。当前http://127.0.0.1:5177/account刷新默认主页，健康和源码/产物证据见runtime/profile-home-final.json。任务记录docs/workflow/tasks/2026-11-27-profile-home-tab.md；未提交推送，后续仅按反馈定向调整。
+
+## 已完成：头像菜单与重复入口精简（2026-11-27）
+
+- 按用户明确反馈：公开主页删侧栏人物关系，本人侧栏删重复关注/粉丝及底部账户设置，保留资料区统计与编辑按钮。顶部仅头像，点击菜单只有个人中心和退出登录；手机头像在折叠导航外保持可见。
+- PortalLayout/portal.css新增AccountMenu组件，复用UserAvatar、profile-summary与session.logout。支持Tab/Escape/外部点击/路由关闭、头像换号旧响应隔离、退出失败菜单内重试；修复按钮禁用的无目标失焦误收起，以及清会话卸载菜单后未完成显式退出跳转。未改后端、认证/store/client、迁移、依赖或配置，既有账号保留；未提交推送。
+- 最终完整前端44文件206项通过：runtime/avatar-menu-low-concurrency-final.log（maxWorkers=2，87.63s）；最终vue-tsc/Vite通过：avatar-menu-build-verified.log（Vite55.12s）。此前默认并行运行204/206通过、ApplicationsView两项5000ms超时；源/断言无改动，单独10项通过后降低工作进程复验整套通过，不将原失败改称通过。后端216项和AI62通过/10跳过复用上轮同源码与依赖结果，核对见avatar-menu-reuse.json。
+- 浏览器avatar-menu-browser-verified.log专项通过（36.4s），真实头像、键盘、390px、菜单与移动导航互斥、重复区域删除、失败503提示/重试、真实退出与私有页重定向，pageerror=0；关系链本轮avatar-menu-browser.log已通过。前两次菜单失败、RED/GREEN证据保留，详见docs/workflow/tasks/2026-11-27-avatar-menu.md。
+- 截图runtime/avatar-menu-browser/{menu-desktop,menu-mobile}.png已目视核对；本轮代码与直接调用者自审、git diff --check通过。当前http://127.0.0.1:5177/account可刷新查看，服务健康与源码/产物证据见runtime/avatar-menu-final.json。仅按反馈继续定向调整。
+
+## 已完成：个人主页与人物关系（2026-11-27）
+
+- 已获用户授权按完整方案实施：先完善人物关系，关注内容流后续做；其他登录用户可看他人关注/粉丝，收藏/历史/点赞仍本人私有。设计与计划在docs/superpowers/{specs/2026-11-27-personal-relationships-design.md,plans/2026-11-27-personal-relationships.md}，决策D19。
+- 已实现公开关系列表接口、viewer/owner分离与原/me兼容；前端FollowButton/RelationshipList共用，紧凑资料区、公开主页搜索、社区头像入口与侧栏预告压缩。未增加迁移、修改既有账号或提交推送。
+- 专项先RED后GREEN：新后端测试原404失败，补接口后1项通过（runtime/relationships-backend-{red,green}.log）；新前端组件缺失时失败，补齐后4项通过（runtime/relationships-frontend-{red,green}.log）。后续增加失败重试和公开统计链接两项，最终完整回归已覆盖全部6项。初次文件生成的路径/管道编码错误未生成文件，不计通过；后续用绝对路径patch修正。
+- 完整回归runtime/workflow/20261127-145255-115-f902d8ca/result.json为selected-checks-passed：后端216项零失败/零跳过，前端43文件202项、vue-tsc/Vite通过。契约补齐后的最终计划为runtime/relationships-plan-final.json，新增AI层单独补验runtime/workflow/20261127-145608-643-53a27e98完成，62通过/10既有条件跳过。后端完整回归耗时24分钟，主要为历史迁移临时建库；线程/只读数据库状态确认执行中，未重复启动相同套件。
+- 新JAR由当前已编译类通过jar:jar/spring-boot:repackage打包（runtime/relationships-package.log），dev.ps1安全恢复5177/8084/8004（relationships-start.log），数据库/MinIO保持。浏览器首轮6项中4通过、2测试脚本失败：旧文章定位/状态断言未跟随既有Markdown编辑器，新关系登录多传nickname。修正脚本后relationships-browser-recheck.log两项定向通过；手机关系导航靠左微调后relationships-browser-final.log关系专项再次通过（1.8m），pageerror=0，390/768/1440无横向溢出。截图runtime/relationships-browser/已目视检查。详见docs/workflow/tasks/2026-11-27-personal-relationships.md。
+- 本次差异、调用者、公开字段/归属、幂等及异步回写已自审，无未处理的本次范围问题；git diff --check通过。当前入口http://127.0.0.1:5177/account，新增接口运行在8084；最终健康与产物/源码哈希见runtime/relationships-final.json。后续仅按反馈定向调整，关注内容流仍未实现；不提交推送。
+
 ## 已完成：管理端自审入口与弹窗错误（2026-11-27）
 
 - 用户复现本人申请仍能打开处理表单，后端拒绝自审的错误显示在弹窗后方。根因是UI只判断PENDING，未比较userId；decide失败又使用页面顶部error。保留本人记录可读，不过滤列表；本人待处理按钮禁用且显示“本人申请，需其他管理员处理”，详情移除自审动作，select/decide均防御性校验。审批错误移到弹窗表单前，滚动/聚焦提示并保留意见；AdminUsers角色保存失败同样放进角色弹窗。

@@ -28,6 +28,31 @@ it('opens the current applicant full record and clears details on account change
  expect(wrapper.get('[role="dialog"]').text()).toContain('68');
  session.user=null;await flushPromises();expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
 });
+it('keeps the pending state while paging through older approved applications',async()=>{
+ const get=vi.spyOn(api.http,'get').mockResolvedValueOnce(envelope([application()],21))
+  .mockResolvedValueOnce(envelope([application('old','APPROVED')],21))
+  .mockResolvedValueOnce(envelope([application()]));
+ const {wrapper}=setup(ApplicationsView);await flushPromises();
+ const pagination=wrapper.getComponent({name:'ElPagination'});
+ pagination.vm.$emit('update:current-page',2);pagination.vm.$emit('current-change',2);await flushPromises();
+ expect(get).toHaveBeenLastCalledWith('/me/role-applications',{params:{page:1,pageSize:1}});
+ expect(wrapper.get('.qualification-overview').text()).toContain('审核中');
+ expect(wrapper.find('textarea').exists()).toBe(false);
+});
+it('preserves rejected details and reapplication through the existing endpoint',async()=>{
+ vi.spyOn(api.http,'get').mockResolvedValueOnce(envelope([application('68','REJECTED')]))
+  .mockResolvedValueOnce(envelope([application('69','PENDING')]));
+ const post=vi.spyOn(api.http,'post').mockResolvedValue({data:{data:{}}});
+ const {wrapper}=setup(ApplicationsView);await flushPromises();
+ expect(wrapper.get('.qualification-overview').text()).toContain('审核未通过');
+ await wrapper.get('button[aria-label="查看申请68详情"]').trigger('click');
+ expect(wrapper.get('[role="dialog"]').text()).toContain('审核意见全文');
+ await wrapper.get('textarea').setValue('补充学习经历与可靠资料来源');
+ await wrapper.get('form').trigger('submit');await flushPromises();
+ expect(post).toHaveBeenCalledWith('/me/role-applications',{roleCode:'CONTRIBUTOR',statement:'补充学习经历与可靠资料来源'});
+ expect(wrapper.get('.qualification-overview').text()).toContain('审核中');
+ expect(wrapper.find('textarea').exists()).toBe(false);
+});
 it('requests server-side processed/pending filters with page reset and ignores late results',async()=>{
  let resolveOld!:(value:ReturnType<typeof envelope>)=>void;
  const get=vi.spyOn(api.http,'get').mockResolvedValueOnce(envelope([application()],45))

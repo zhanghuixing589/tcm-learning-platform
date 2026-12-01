@@ -14,8 +14,15 @@ public interface IdentityMapper extends BaseMapper<UserAccount> {
     @Insert("INSERT IGNORE INTO sys_user_roles(user_id,role_id,granted_by) SELECT #{userId},id,#{actor} FROM sys_roles WHERE code=#{code}")
     int grant(@Param("userId") long userId,@Param("code") String code,@Param("actor") Long actor);
     @Delete("DELETE FROM sys_user_roles WHERE user_id=#{id}") void clearRoles(long id);
-    @Select("SELECT * FROM sys_users ORDER BY id DESC LIMIT #{limit} OFFSET #{offset}") List<UserAccount> users(@Param("limit")int limit,@Param("offset")int offset);
-    @Select("SELECT COUNT(*) FROM sys_users") long userCount();
+    String USER_WHERE="<where>"
+            +"<if test='q != null'> AND (u.username LIKE #{q} ESCAPE '!' OR u.nickname LIKE #{q} ESCAPE '!')</if>"
+            +"<if test=\"status != 'ALL'\"> AND u.status=#{status}</if>"
+            +"<if test=\"role != 'ALL'\"> AND EXISTS (SELECT 1 FROM sys_user_roles ur JOIN sys_roles r ON r.id=ur.role_id WHERE ur.user_id=u.id AND r.code=#{role})</if>"
+            +"</where>";
+    @Select("<script>SELECT u.* FROM sys_users u "+USER_WHERE+" ORDER BY u.id DESC LIMIT #{limit} OFFSET #{offset}</script>")
+    List<UserAccount> users(@Param("limit")int limit,@Param("offset")int offset,@Param("q")String q,@Param("role")String role,@Param("status")String status);
+    @Select("<script>SELECT COUNT(*) FROM sys_users u "+USER_WHERE+"</script>")
+    long userCount(@Param("q")String q,@Param("role")String role,@Param("status")String status);
     @Update("UPDATE sys_users SET nickname=#{nickname},bio=#{bio} WHERE id=#{id}") void profile(@Param("id")long id,@Param("nickname")String nickname,@Param("bio")String bio);
     @Update("UPDATE sys_users SET last_login_at=UTC_TIMESTAMP(3) WHERE id=#{id}") void loginTime(long id);
     @Update("UPDATE sys_users SET status=#{status},credential_version=credential_version+1 WHERE id=#{id}") void status(@Param("id")long id,@Param("status")String status);

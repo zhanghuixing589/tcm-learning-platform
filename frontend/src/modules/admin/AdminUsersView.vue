@@ -1,87 +1,88 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { api, errorMessage } from "../../shared/api/client";
 import type { Envelope, Page, User } from "../../shared/api/types";
 import { useSessionStore } from "../../shared/stores/session";
+import { latestRequest } from "../account/personalCenter";
 const session = useSessionStore();
-const items = ref<User[]>([]),
-  loading = ref(true),
-  busy = ref(false),
-  error = ref(""),
-  success = ref(""),
-  page = ref(1),
-  total = ref(0);
-const selected = ref<User | null>(null),
-  selectedRoles = ref<string[]>([]),
-  dialog = ref(false);
-const selectedUsername=computed(()=>selected.value?.username ?? '');
-const roleError=ref(''),roleErrorElement=ref<HTMLElement|null>(null);
-function isActive(user:User){return user.status==='ACTIVE';}
-function userStatus(user:User){return isActive(user)?'正常':'已禁用';}
-const labels: Record<string, string> = {
-  LEARNER: "学习者",
-  CONTRIBUTOR: "贡献者",
-  REVIEWER: "审核者",
-  ADMIN: "管理员",
-};
+type RoleFilter = "ALL" | "LEARNER" | "CONTRIBUTOR" | "REVIEWER" | "ADMIN";
+type StatusFilter = "ALL" | "ACTIVE" | "DISABLED";
+const items = ref<User[]>([]), loading = ref(true), busy = ref(false), error = ref(""), success = ref(""), page = ref(1), total = ref(0);
+const search = ref(""), query = ref(""), role = ref<RoleFilter>("ALL"), status = ref<StatusFilter>("ALL");
+const selected = ref<User | null>(null), selectedRoles = ref<string[]>([]), dialog = ref(false);
+const selectedUsername = computed(() => selected.value?.username ?? "");
+const roleError = ref(""), roleErrorElement = ref<HTMLElement | null>(null);
+const requests = latestRequest();
+let contextVersion = 0;
+function isActive(user: User) { return user.status === "ACTIVE"; }
+function userStatus(user: User) { return isActive(user) ? "正常" : "已禁用"; }
+const labels: Record<string, string> = { LEARNER: "学习者", CONTRIBUTOR: "贡献者", REVIEWER: "审核者", ADMIN: "管理员" };
+function displayRoles(user: User) { const specialized = user.roles.filter(code => code !== "LEARNER"); return specialized.length ? specialized : user.roles; }
+const filtered = computed(() => !!query.value || role.value !== "ALL" || status.value !== "ALL");
 async function load() {
+  const ticket = requests.begin();
   loading.value = true;
   error.value = "";
+  if (!session.user) { items.value = []; total.value = 0; loading.value = false; return; }
   try {
     const { data } = await api.http.get<Envelope<Page<User>>>("/admin/users", {
-      params: { page: page.value },
+      params: { page: page.value, pageSize: 20, q: query.value || undefined, role: role.value, status: status.value },
     });
+    if (!requests.isCurrent(ticket)) return;
     items.value = data.data.items;
     total.value = data.data.total;
+    if (page.value > 1 && !items.value.length) {
+      page.value = Math.max(1, Math.ceil(total.value / 20));
+      await load();
+    }
   } catch (e) {
-    error.value = errorMessage(e);
+    if (requests.isCurrent(ticket)) { error.value = errorMessage(e); items.value = []; total.value = 0; }
   } finally {
-    loading.value = false;
+    if (requests.isCurrent(ticket)) loading.value = false;
   }
 }
-onMounted(load);
+function applyFilters() { query.value = search.value.trim(); page.value = 1; success.value = ""; void load(); }
+function resetFilters() { search.value = ""; role.value = "ALL"; status.value = "ALL"; applyFilters(); }
+watch(() => session.user?.id, () => {
+  contextVersion++; requests.invalidate(); items.value = []; total.value = 0;
+  selected.value = null; selectedRoles.value = []; dialog.value = false; busy.value = false;
+  search.value = ""; query.value = ""; role.value = "ALL"; status.value = "ALL"; page.value = 1;
+  error.value = ""; roleError.value = ""; success.value = ""; void load();
+}, { immediate: true });
+onBeforeUnmount(() => { contextVersion++; requests.invalidate(); });
 async function changeStatus(user: User) {
-  busy.value = true;
-  error.value = "";
-  success.value = "";
+  if (busy.value || user.id === session.user?.id) return;
+  const context = contextVersion;
+  busy.value = true; error.value = ""; success.value = "";
   try {
-    await api.http.patch(`/admin/users/${user.id}/status`, {
-      status: user.status === "ACTIVE" ? "DISABLED" : "ACTIVE",
-    });
+    await api.http.patch(`/admin/users/${user.id}/status`, { status: user.status === "ACTIVE" ? "DISABLED" : "ACTIVE" });
+    if (context !== contextVersion) return;
     await load();
-    success.value = "账号状态已更新";
-  } catch (e) {
-    error.value = errorMessage(e);
-  } finally {
-    busy.value = false;
-  }
+    if (context === contextVersion) success.value = "账号状态已更新";
+  } catch (e) { if (context === contextVersion) error.value = errorMessage(e); }
+  finally { if (context === contextVersion) busy.value = false; }
 }
 function select(user: User) {
-  roleError.value='';
-  selected.value = user;
-  selectedRoles.value = [...user.roles];
-  dialog.value = true;
+  if (busy.value || user.id === session.user?.id) return;
+  roleError.value = ""; selected.value = user; selectedRoles.value = [...user.roles]; dialog.value = true;
 }
 async function saveRoles() {
-  if (!selected.value) return;
-  busy.value = true;
-  error.value = "";
-  roleError.value='';
-  success.value = "";
+  if (!selected.value || busy.value || selected.value.id === session.user?.id) return;
+  const context = contextVersion, target = selected.value.id;
+  busy.value = true; error.value = ""; roleError.value = ""; success.value = "";
   try {
-    await api.http.put(`/admin/users/${selected.value.id}/roles`, {
-      roles: selectedRoles.value,
-    });
+    await api.http.put(`/admin/users/${target}/roles`, { roles: [...selectedRoles.value] });
+    if (context !== contextVersion || selected.value?.id !== target) return;
     dialog.value = false;
     await load();
-    success.value = "角色权限已更新";
+    if (context === contextVersion) success.value = "角色权限已更新";
   } catch (e) {
-    roleError.value=errorMessage(e);await nextTick();
-    roleErrorElement.value?.scrollIntoView?.({block:'nearest'});
-    roleErrorElement.value?.focus({preventScroll:true});
-  } finally {
-    busy.value = false;
-  }
+    if (context !== contextVersion || selected.value?.id !== target) return;
+    roleError.value = errorMessage(e); await nextTick();
+    if (context !== contextVersion) return;
+    roleErrorElement.value?.scrollIntoView?.({ block: "nearest" });
+    roleErrorElement.value?.focus({ preventScroll: true });
+  } finally { if (context === contextVersion) busy.value = false; }
 }
 </script>
 <template>
@@ -92,12 +93,20 @@ async function saveRoles() {
     </div>
     <el-button :loading="loading" @click="load">刷新列表</el-button>
   </div>
+  <form id="user-filters" class="user-filters" role="search" @submit.prevent="applyFilters">
+    <label class="user-filter-field user-search"><span>用户名或昵称</span><input id="user-query" v-model="search" type="search" maxlength="100" placeholder="搜索用户名或昵称" /></label>
+    <label class="user-filter-field"><span>角色筛选</span><select id="user-role" v-model="role" @change="applyFilters"><option value="ALL">全部角色</option><option v-for="(label, code) in labels" :key="code" :value="code">{{ code === 'LEARNER' ? '学习者（基础角色）' : label }}</option></select></label>
+    <label class="user-filter-field"><span>账号状态</span><select id="user-status" v-model="status" @change="applyFilters"><option value="ALL">全部状态</option><option value="ACTIVE">正常</option><option value="DISABLED">已禁用</option></select></label>
+    <div class="user-filter-actions"><el-button type="primary" native-type="submit">搜索</el-button><el-button data-reset-users @click="resetFilters">重置</el-button></div>
+  </form>
+  <p v-if="role === 'LEARNER'" class="muted">学习者为基础角色，此筛选也包含兼任其他角色的账号。</p>
+  <p class="user-result-count" aria-live="polite">{{ loading ? '正在查询用户…' : error ? '列表暂未加载' : `共 ${total} 位用户` }}</p>
   <p v-if="error" class="error-message" role="alert">{{ error }}</p>
   <p v-if="success" class="success-message" role="status">{{ success }}</p>
   <el-skeleton v-if="loading" :rows="5" animated /><el-table
     v-else
     :data="items"
-    empty-text="暂无用户"
+    :empty-text="filtered ? '没有匹配的用户，请调整搜索或筛选条件' : '暂无用户'"
     class="data-table"
     ><el-table-column
       prop="username"
@@ -112,7 +121,7 @@ async function saveRoles() {
     /><el-table-column label="角色" min-width="230"
       ><template #default="{ row }"
         ><div class="role-tags">
-          <el-tag v-for="role in row.roles" :key="role" effect="plain">{{
+          <el-tag v-for="role in displayRoles(row as User)" :key="role" effect="plain">{{
             labels[role]
           }}</el-tag>
         </div></template
@@ -193,3 +202,14 @@ async function saveRoles() {
     ></el-dialog
   >
 </template>
+<style scoped>
+.user-filters { display: grid; grid-template-columns: minmax(220px, 1fr) 190px 160px auto; gap: 16px; margin: 0 0 20px; align-items: end; }
+.user-filter-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: 14px; color: var(--muted); }
+.user-filter-field input, .user-filter-field select { width: 100%; min-width: 0; min-height: 44px; padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: white; color: var(--ink); font: inherit; }
+.user-filter-field input:focus-visible, .user-filter-field select:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.user-filter-actions { display: flex; gap: 8px; }
+.user-filter-actions :deep(.el-button + .el-button) { margin-left: 0; }
+.user-result-count { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
+@media (max-width: 1100px) { .user-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .user-search, .user-filter-actions { grid-column: 1 / -1; } }
+@media (max-width: 767px) { .user-filters { gap: 12px; } .user-filter-actions :deep(.el-button) { flex: 1; min-height: 44px; } }
+</style>

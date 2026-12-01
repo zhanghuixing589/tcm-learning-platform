@@ -1,7 +1,7 @@
 import {expect,it} from 'vitest';
 import {discussionDraftKey,parseDiscussionDraft} from './useDiscussionDraft';
 it('isolates drafts by account and editing resource',()=>{expect(new Set([discussionDraftKey('1',''),discussionDraftKey('2',''),discussionDraftKey('1','8')]).size).toBe(3);});
-it('accepts only the permitted draft fields and ignores any credential fields',()=>{const record=parseDiscussionDraft(JSON.stringify({version:1,data:{title:'题',body:'文',sectionId:'3',changeNote:'',token:'secret'}}));expect(record?.data).toEqual({title:'题',body:'文',sectionId:'3',changeNote:''});});
+it('accepts only the permitted draft fields and ignores any credential fields',()=>{const record=parseDiscussionDraft(JSON.stringify({version:1,data:{title:'题',body:'文',sectionId:'3',changeNote:'',token:'secret'}}));expect(record?.data).toEqual({title:'题',body:'文',sectionId:'3',changeNote:'',topics:[]});});
 it('rejects malformed draft field types',()=>{expect(parseDiscussionDraft('{"version":1,"data":{"title":null}}')).toBeNull();});
 
 import { afterEach, vi } from 'vitest';

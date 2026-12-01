@@ -47,10 +47,19 @@ public class SourceService {
     }
     static Map<String,Object> runView(Map<String,Object>r){return map("id",id(r.get("id")),"status",r.get("status"),"errorMessage",r.get("error_message"),"parseVersion",r.get("parse_version"));}
     public PageResult<Map<String,Object>> list(long user,int page,int size,String q,String state,boolean approved){
+        return list(user,page,size,q,state,approved,null);
+    }
+    public PageResult<Map<String,Object>> list(long user,int page,int size,String q,String state,boolean approved,String sourceTypes){
         int offset=PageResult.offset(page,size);var args=new ArrayList<Object>();StringBuilder where=new StringBuilder(" WHERE 1=1");
         if(approved){where.append(" AND review_state='APPROVED' AND availability='ACTIVE'");}else if(!access.permission(user,"knowledge:review")){where.append(" AND submitted_by=?");args.add(user);}
         if(q!=null&&!q.isBlank()){if(q.length()>255)throw ApiException.invalid("搜索词太长");where.append(" AND title LIKE ?");args.add("%"+q.strip()+"%");}
         if(state!=null&&!state.isBlank()){if(!Set.of("DRAFT","IN_REVIEW","APPROVED","REJECTED","WITHDRAWN").contains(state))throw ApiException.invalid("审核状态无效");where.append(" AND review_state=?");args.add(state);}
+        if(sourceTypes!=null&&!sourceTypes.isBlank()){
+            if(sourceTypes.length()>100)throw ApiException.invalid("来源类型无效");
+            var types=Arrays.stream(sourceTypes.split(",",-1)).map(String::strip).distinct().toList();
+            if(!Set.of("BOOK","PAPER","WEB","COMMUNITY","OTHER").containsAll(types))throw ApiException.invalid("来源类型无效");
+            where.append(" AND source_type IN (").append(String.join(",",Collections.nCopies(types.size(),"?"))).append(")");args.addAll(types);
+        }
         long total=access.db.queryForObject("SELECT COUNT(*) FROM source_documents"+where,Long.class,args.toArray());args.add(size);args.add(offset);
         return new PageResult<>(page,size,total,access.db.queryForList("SELECT * FROM source_documents"+where+" ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?",args.toArray()).stream().map(this::view).toList());
     }

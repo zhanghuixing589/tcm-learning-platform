@@ -23,6 +23,10 @@
 
 访问 http://127.0.0.1:5177。主工作区默认后端8084、AI8004，三端固定绑定127.0.0.1。MinIO宿主机端口19000/19001（容器内部9000/9001）。普通用户可自行注册；只有显式创建的管理员可处理资格申请与角色授权。管理员不自动拥有专业审核权限。
 
+IDEA 中请在底部 Terminal、项目根目录运行 `.\scripts\dev.ps1 start`，不要用“Current File”运行 Markdown。已有本项目三端且进程身份、端口及健康检查均通过时，重复启动会显示 `Already running` 并复用原进程；失效记录仍需先 `dev.ps1 stop` 再启动。浏览器访问前端5177，不是Java8084/8085。
+
+若8084被Docker/WSL占用，可在忽略的`runtime/dev-ports.json`保存`{"BackendPort":8085,"FrontendPort":5177,"AiPort":8004}`，使IDEA终端和普通终端后续启动一致；不用停止Docker或改系统数据库。直接npm启动前端不会读取此配置，三端应使用统一脚本。
+
 隔离工作区须配置独立的 `runtime/dev-ports.json` 或显式传入三个端口；缺少配置会拒绝启动，端口占用不会自动跳号。既有stage-three-batch-one工作区预留前端15178、后端18085、AI18005；旧5174/8081/8001为历史验收入口。配置与命令见 [开发工作流](docs/workflow/README.md#开发端口与多工作区)。停止时使用对应工作区的 `dev.ps1 stop`。
 
 ```powershell

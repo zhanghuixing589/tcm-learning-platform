@@ -63,8 +63,9 @@ public class CommunityController {
                                @RequestParam(defaultValue = "true") boolean includeChildren,
                                @RequestParam(defaultValue = "ALL") String type, @RequestParam(required = false) String q,
                                @RequestParam(defaultValue = "NEWEST") String sort,
-                               @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "20") int pageSize) {
-        return ApiResponse.ok(posts.list(actor(actor), optionalId(sectionId), includeChildren, type, q, sort, page, pageSize));
+                               @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "20") int pageSize,
+                               @RequestParam(required = false) String topicId) {
+        return ApiResponse.ok(posts.list(actor(actor), optionalId(sectionId), includeChildren, type, q, sort, page, pageSize, optionalId(topicId)));
     }
 
     @GetMapping("/posts/{resourceId}")

@@ -1,176 +1,86 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { api, errorMessage } from "../../shared/api/client";
-import type { Envelope, Page, RoleApplication } from "../../shared/api/types";
 import { useSessionStore } from "../../shared/stores/session";
-import {
-  latestRequest,
-  parseLibraryQuery,
-  type LibrarySection,
-  type ProfileSummary,
-} from "./personalCenter";
-import ProfileHero from "./ProfileHero.vue";
+import { parseLibraryQuery, sectionLabels, type LibrarySection } from "./personalCenter";
 import AccountContent from "./AccountContent.vue";
+import AccountSettingsView from "./AccountSettingsView.vue";
+import ContributionQualification from "./ContributionQualification.vue";
+import AccountCircles from "./AccountCircles.vue";
+import AccountPreferences from "./AccountPreferences.vue";
 import AccountIcon from "./AccountIcon.vue";
+import UserAvatar from "./UserAvatar.vue";
+import { useAvatarState } from "./avatarState";
 import "./account.css";
-const session = useSessionStore(),
-  route = useRoute(),
-  router = useRouter();
-const summary = ref<ProfileSummary | null>(null),
-  summaryError = ref(""),
-  loading = ref(true),
-  logoutBusy = ref(false),
-  logoutError = ref("");
-const application = ref<RoleApplication | null>(null),
-  applicationError = ref("");
-const summaryRequests = latestRequest();
-const canPublish = computed(
-  () => session.user?.permissions.includes("community:article:submit") || false,
-);
-const active = computed(() => parseLibraryQuery(route.query).section);
-const contributionText = computed(() =>
-  canPublish.value
-    ? "你已获得内容贡献资格，可以提交有据可查的学习分享。"
-    : application.value?.status === "PENDING"
-      ? "你的申请正在审核中，处理结果会保留在申请记录里。"
-      : application.value?.status === "REJECTED"
-        ? "申请暂未通过，查看审核意见后可重新提交。"
-        : "分享有来源的知识，让你的学习积累帮助更多人。",
-);
-async function loadSummary() {
-  const ticket = summaryRequests.begin();
-  summaryError.value = "";
-  loading.value = true;
-  try {
-    const result = (
-      await api.http.get<Envelope<ProfileSummary>>("/me/profile-summary")
-    ).data.data;
-    if (summaryRequests.isCurrent(ticket)) summary.value = result;
-  } catch (e) {
-    if (summaryRequests.isCurrent(ticket)) summaryError.value = errorMessage(e);
-  } finally {
-    if (summaryRequests.isCurrent(ticket)) loading.value = false;
+import "./account-center.css";
+
+const route = useRoute(), router = useRouter(), session = useSessionStore();
+const avatar = useAvatarState();
+watch(() => session.user?.id, () => { void avatar.load(); }, { immediate: true });
+const moreOpen = ref(false);
+const firstSection = computed(() => (Array.isArray(route.query.section) ? route.query.section[0] : route.query.section) || "");
+const privateLists = ["bookmarks", "history", "publications", "likes", "received-likes"];
+const businessPanels = ["circles", "qualification", "profile", "security", "privacy"];
+const active = computed(() => [...privateLists, ...businessPanels].includes(firstSection.value) ? firstSection.value : "bookmarks");
+const legacy = computed(() => ["home", "following", "followers"].includes(firstSection.value));
+const tabs: { key: LibrarySection; icon: string }[] = [
+  { key: "bookmarks", icon: "bookmark" }, { key: "history", icon: "clock" },
+  { key: "publications", icon: "pen" }, { key: "likes", icon: "heart" },
+];
+const groups = [
+  { label: "兴趣管理", items: [{ key: "circles", label: "我的圈子", icon: "users" }] },
+  { label: "身份与权限", items: [{ key: "qualification", label: "贡献资格", icon: "check" }] },
+  { label: "账号设置", items: [{ key: "profile", label: "个人资料", icon: "users" }, { key: "security", label: "账号安全", icon: "settings" }, { key: "privacy", label: "隐私设置", icon: "file" }] },
+];
+const canPublish = computed(() => session.user?.permissions.includes("community:article:submit") || false);
+function location(section: string) { return { path: "/account", query: { section: section === "bookmarks" ? undefined : section } }; }
+async function select(section: string) { await router.push(location(section)); }
+async function moveTab(event: KeyboardEvent, index: number) {
+  if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+  event.preventDefault();
+  const target = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : (index + (["ArrowDown", "ArrowRight"].includes(event.key) ? 1 : -1) + tabs.length) % tabs.length;
+  await select(tabs[target].key); await nextTick();
+  document.getElementById(`library-tab-${tabs[target].key}`)?.focus();
+}
+watch(() => [route.fullPath, session.user?.id], () => {
+  moreOpen.value = false;
+  if (route.path !== "/account" || !session.user) return;
+  const section = firstSection.value;
+  if (legacy.value) {
+    const query = parseLibraryQuery(route.query);
+    void router.replace({ path: `/users/${session.user.id}`, query: section === "home"
+      ? { type: route.query.type, q: route.query.q, page: route.query.page }
+      : { section, q: query.q || undefined, page: query.page > 1 ? String(query.page) : undefined } });
+  } else if (route.hash === "#identity-permissions" && section !== "qualification") {
+    void router.replace({ path: "/account", query: { section: "qualification" }, hash: route.hash });
   }
-}
-async function loadApplication() {
-  applicationError.value = "";
-  try {
-    application.value =
-      (
-        await api.http.get<Envelope<Page<RoleApplication>>>(
-          "/me/role-applications",
-          { params: { pageSize: 1 } },
-        )
-      ).data.data.items[0] || null;
-  } catch (e) {
-    applicationError.value = errorMessage(e);
-  }
-}
-async function select(section: LibrarySection) {
-  await router.push({ path: "/account", query: { section } });
-}
-async function logout() {
-  logoutBusy.value = true;
-  logoutError.value = "";
-  try {
-    await session.logout();
-    await router.push("/login");
-  } catch (e) {
-    logoutError.value = errorMessage(e);
-  } finally {
-    logoutBusy.value = false;
-  }
-}
-onMounted(() => {
-  void loadSummary();
-  void loadApplication();
-});
-onBeforeUnmount(() => summaryRequests.invalidate());
+}, { immediate: true });
 </script>
 <template>
-  <div class="personal-center">
-    <div class="account-page-heading">
-      <p>个人中心</p>
-      <span>在这里，找回每一次学习与分享。</span>
-    </div>
-    <ProfileHero
-      :summary="summary"
-      :nickname="session.user?.nickname"
-      :bio="session.user?.bio"
-      :loading="loading"
-      :active="active"
-      own
-      @select="select"
-    />
-    <div v-if="summaryError" class="summary-error" role="alert">
-      <span>互动数据暂未加载：{{ summaryError }}</span
-      ><button class="text-button" :disabled="loading" @click="loadSummary">
-        重试
-      </button>
-    </div>
-    <div class="personal-center-layout">
-      <AccountContent :can-publish="canPublish" @changed="loadSummary" />
-      <aside class="profile-rail" aria-label="学习与账户入口">
-        <section class="rail-section">
-          <div class="rail-heading"><AccountIcon name="book" :size="19" /><h2>我的知识空间</h2></div>
-          <p>收藏值得回看的知识，在浏览历史中找回阅读线索。</p>
-          <RouterLink class="rail-link" to="/account?section=bookmarks">整理我的收藏 <AccountIcon name="arrow" :size="16" /></RouterLink>
-          <p class="rail-footnote knowledge-library-note">个人文档知识库尚未开放。</p>
-        </section>
-        <section class="rail-section">
-          <div class="rail-heading">
-            <AccountIcon name="book" :size="19" />
-            <h2>学习，慢慢积累</h2>
-          </div>
-          <p>从认识一味药，到理解一张方。每一次阅读，都是新的起点。</p>
-          <div class="learning-status">
-            <span class="learning-status-dot"></span
-            ><span>专题学习正在准备中</span>
-          </div>
-          <p class="rail-footnote">开放后，这里会显示你的学习记录。</p>
-        </section>
-        <section class="rail-section">
-          <div class="rail-heading">
-            <AccountIcon name="pen" :size="19" />
-            <h2>让知识被看见</h2>
-          </div>
-          <span v-if="canPublish" class="contribution-badge">内容贡献者</span>
-          <p>{{ contributionText }}</p>
-          <p v-if="applicationError" class="rail-error" role="alert">
-            申请状态加载失败。<button
-              class="text-button"
-              @click="loadApplication"
-            >
-              重试
-            </button>
-          </p>
-          <RouterLink class="rail-link" to="/applications"
-            >{{
-              canPublish
-                ? "查看贡献资格"
-                : application
-                  ? "查看申请记录"
-                  : "申请成为贡献者"
-            }}<AccountIcon name="arrow" :size="16"
-          /></RouterLink>
-        </section>
-        <section class="rail-section rail-settings">
-          <h2>账户设置</h2>
-          <RouterLink to="/account/settings"
-            ><AccountIcon name="settings" :size="17" />编辑资料<AccountIcon
-              name="arrow"
-              :size="15" /></RouterLink
-          ><button :disabled="logoutBusy" @click="logout">
-            <AccountIcon name="logout" :size="17" />{{
-              logoutBusy ? "正在退出…" : "退出登录"
-            }}
-          </button>
-          <p v-if="logoutError" role="alert" class="rail-error">
-            {{ logoutError }}
-          </p>
-        </section>
-      </aside>
+  <div v-if="!legacy" class="personal-center account-center-page">
+    <aside class="account-center-nav" aria-label="个人中心管理导航">
+      <div class="account-private-identity"><UserAvatar :key="`${session.user?.id}:${avatar.revision}`" :nickname="session.user?.nickname || '学'" :url="avatar.url" /><div><strong>{{ session.user?.nickname }}</strong><RouterLink v-if="session.user" :to="`/users/${session.user.id}`">查看我的主页<AccountIcon name="arrow" :size="14" /></RouterLink></div></div>
+      <p class="account-nav-label">内容管理</p>
+      <div class="account-center-tabs" role="tablist" aria-label="个人内容分类" aria-orientation="vertical">
+        <button v-for="(tab, index) in tabs" :id="`library-tab-${tab.key}`" :key="tab.key" type="button" role="tab" :aria-selected="active === tab.key"
+          :aria-controls="privateLists.includes(active) ? 'library-panel' : undefined" :tabindex="active === tab.key || (!tabs.some(t => t.key === active) && index === 0) ? 0 : -1"
+          @click="select(tab.key)" @keydown="moveTab($event, index)"><AccountIcon :name="tab.icon" :size="17" />{{ sectionLabels[tab.key] }}</button>
+      </div>
+      <button class="account-more-toggle" type="button" :aria-expanded="moreOpen" aria-controls="account-more-menu" @click="moreOpen = !moreOpen"><AccountIcon name="menu" :size="17" />更多管理入口</button>
+      <div id="account-more-menu" class="account-center-tools" :class="{ 'is-open': moreOpen }">
+        <nav v-for="group in groups" :key="group.label" class="account-nav-group" :aria-label="group.label"><p>{{ group.label }}</p>
+          <RouterLink v-for="item in group.items" :key="item.key" :to="location(item.key)" :aria-current="active === item.key ? 'page' : undefined"><AccountIcon :name="item.icon" :size="17" />{{ item.label }}</RouterLink>
+        </nav>
+        <nav class="account-nav-group" aria-label="独立学习空间"><p>独立学习空间</p><RouterLink to="/personal-library"><AccountIcon name="book" :size="17" />个人知识库</RouterLink><RouterLink to="/learning"><AccountIcon name="calendar" :size="17" />学习与测验</RouterLink></nav>
+      </div>
+    </aside>
+    <div class="account-center-body">
+      <AccountContent v-if="privateLists.includes(active)" :key="session.user?.id" :can-publish="canPublish" external-navigation />
+      <AccountSettingsView v-else-if="active === 'profile'" :key="`profile:${session.user?.id}`" embedded />
+      <section v-else-if="active === 'qualification'" class="account-business-panel"><h1>贡献资格</h1><p class="account-panel-description">查看当前资格、申请记录与处理结果。</p><ContributionQualification :key="session.user?.id" /></section>
+      <AccountCircles v-else-if="active === 'circles'" :key="session.user?.id" />
+      <AccountPreferences v-else-if="active === 'security' || active === 'privacy'" :key="`${active}:${session.user?.id}`" :kind="active" />
     </div>
   </div>
+  <p v-else role="status">正在前往用户主页…</p>
 </template>

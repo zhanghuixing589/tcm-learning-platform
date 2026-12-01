@@ -630,3 +630,7 @@
     padding-left: 10px;
   }
 }
+
+.community-feed-note { margin: 0 0 14px; color: var(--muted); font-size: 13px; line-height: 1.7; }
+
+.community-filter.is-latest .community-form-grid { grid-template-columns: minmax(0, 1fr); }

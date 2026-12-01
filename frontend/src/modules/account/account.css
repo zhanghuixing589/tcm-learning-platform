@@ -20,9 +20,9 @@
   color: var(--muted);
 }
 .profile-hero {
-  background: var(--account-soft);
+  background: white;
   border-radius: 12px;
-  padding: 32px 36px 24px;
+  padding: 24px 28px 16px;
   border: 1px solid #d6e1d0;
   border-top: 3px solid var(--primary);
 }
@@ -118,7 +118,7 @@
 }
 .profile-stats {
   display: flex;
-  margin: 22px 0 0 104px;
+  margin: 12px 0 0 104px;
   gap: 30px;
 }
 .profile-stat {
@@ -163,7 +163,7 @@ button.profile-stat {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 280px;
   gap: 32px;
-  margin-top: 36px;
+  margin-top: 24px;
   align-items: start;
 }
 .account-library {
@@ -174,7 +174,7 @@ button.profile-stat {
   gap: 28px;
   border-bottom: 1px solid var(--line);
 }
-.library-tabs button {
+.library-tabs button, .personal-center .library-tabs > a {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -190,12 +190,12 @@ button.profile-stat {
   cursor: pointer;
   white-space: nowrap;
 }
-.library-tabs button[aria-selected="true"] {
+.library-tabs button[aria-selected="true"], .personal-center .library-tabs > a[aria-current="page"] {
   color: var(--primary);
   border-bottom-color: var(--primary);
   font-weight: 600;
 }
-.library-tabs button:hover {
+.library-tabs button:hover, .personal-center .library-tabs > a:hover {
   color: var(--primary);
 }
 #library-panel:focus {
@@ -833,7 +833,7 @@ button.profile-stat {
     gap: 0;
     justify-content: space-between;
   }
-  .library-tabs button {
+  .library-tabs button, .personal-center .library-tabs > a {
     font-size: 13px;
     gap: 4px;
     padding-bottom: 13px;
@@ -930,8 +930,8 @@ button.profile-stat {
   font-size: 22px;
 }
 .profile-description h1 {
-  font-family: var(--font-reading);
-  font-weight: 500;
+  font-family: var(--font-body);
+  font-weight: 650;
 }
 .account-library {
   background: white;
@@ -957,7 +957,7 @@ button.profile-stat {
   font-size: 19px;
 }
 .profile-hero .profile-stats {
-  padding-top: 16px;
+  padding-top: 10px;
   border-top: 1px solid #d0dbca;
 }
 .account-subpage > .page-heading {
@@ -981,4 +981,61 @@ button.profile-stat {
     flex-direction: column;
     gap: 8px;
   }
+}
+
+/* Personal qualification management lives beside personal affairs, never in browse footers. */
+.qualification-card { scroll-margin-top: calc(var(--portal-header-height, 88px) + 16px); }
+.qualification-card h3 { font-size: 14px; margin: 0 0 12px; }
+.qualification-card .qualification-refresh { margin-left: auto; font-size: 12px; padding: 0 4px; }
+.qualification-status { display: inline-flex; align-items: center; font-size: 12px; line-height: 1.6; padding: 4px 10px; border: 1px solid #d4dfcc; border-radius: 5px; color: #315e35; background: #eef3e8; margin-bottom: 12px; }
+.qualification-status[data-state=pending] { color: #74511b; border-color: #e7d8b9; background: #fbf4e6; }
+.qualification-status[data-state=rejected], .qualification-status[data-state=revoked] { color: #8d3931; border-color: #e8cfca; background: #faf0ec; }
+.qualification-card .qualification-review-note { padding: 10px 12px; background: var(--surface); border-left: 2px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 160px; overflow-y: auto; }
+.qualification-page.account-subpage { max-width: 1120px; }
+.qualification-overview { padding: 18px 22px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 24px; }
+.qualification-overview p { font-size: 14px; margin-bottom: 8px; }
+.qualification-overview > a { font-size: 14px; display: inline-flex; min-height: 44px; align-items: center; }
+.qualification-page .account-grid { align-items: start; }
+.qualification-page .history-list p { overflow-wrap: anywhere; }
+.qualification-page > .account-back { margin-bottom: 12px; }
+@media (max-width: 767px) {
+  .qualification-page .application-steps { grid-template-columns: 1fr; gap: 12px; }
+  .qualification-overview { padding: 16px; }
+}
+/* Personal profiles: compact identity and explicit relationship actions. */
+.personal-center .profile-stat[href] { text-decoration: none; }
+.personal-center .profile-stat[href]:hover { color: var(--primary); }
+.personal-center .profile-stat:focus-visible,
+.personal-center .follow-button:focus-visible,
+.personal-center .library-tabs > a:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; }
+.personal-center .relationship-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+.personal-center .relationship-heading h2 { font-size: 22px; margin: 0; overflow-wrap: anywhere; }
+.personal-center .relationship-heading > div { min-width: 0; }
+.personal-center .relationship-heading > a { flex-shrink: 0; }
+.personal-center .relationship-panel .library-tabs { justify-content: flex-start; gap: 28px; }
+.personal-center .relationship-context { margin: 0 0 4px; color: var(--muted); font-size: 14px; }
+.personal-center .relationship-self { padding: 8px 14px; color: var(--muted); font-size: 14px; }
+.personal-center .follow-control { flex-shrink: 0; max-width: 220px; }
+.personal-center .follow-error { max-width: 24ch; color: #a42b29; font-size: 14px; margin: 8px 0 0; overflow-wrap: anywhere; }
+.personal-center .public-content { margin-top: 0; }
+.personal-center .public-search { width: 100%; margin-bottom: 20px; }
+.personal-center .account-coming-soon { margin: 16px 0; }
+.personal-center .profile-links .rail-link { margin-top: 4px; }
+.personal-center .rail-section > h2 { font-size: 17px; margin: 0 0 12px; }
+.personal-center .rail-section > p, .personal-center .rail-link { font-size: 14px; }
+.personal-center .people-list li { padding: 18px 0; }
+.personal-center .profile-bio, .personal-center .person-bio { font-size: 14px; }
+.personal-center .profile-joined { font-size: 14px; }
+.personal-center .profile-hero { border-top-width: 2px; }
+@media (max-width: 767px) {
+  .personal-center .profile-hero { padding: 20px 18px 12px; }
+  .personal-center .profile-identity > .follow-control { margin-left: 74px; }
+  .personal-center .relationship-heading { align-items: flex-start; gap: 8px; }
+  .personal-center .relationship-heading h2 { font-size: 20px; }
+  .personal-center .relationship-heading > a { font-size: 14px; }
+  .personal-center .relationship-panel .people-list li { flex-wrap: nowrap; }
+  .personal-center .relationship-panel .person-identity { flex: 1; }
+  .personal-center .follow-control { max-width: 120px; }
+  .personal-center .relationship-panel .library-search { flex-basis: 100%; }
+  .personal-center .profile-stats { margin-top: 10px; }
 }

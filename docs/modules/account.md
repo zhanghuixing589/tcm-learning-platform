@@ -1,5 +1,67 @@
 # 个人中心与既有文章
 
+2026-12-01头像同步与主页留白：新增 avatarState.ts，仅保存当前登录者头像呈现状态。AccountView侧栏与app/AccountMenu共同消费，AccountSettingsView上传成功发布更新；revision强制同URL重新加载，latestRequest与actor隔离换号和旧响应，不改变session/后端授权。公开页封面88px（手机72px）、作者栏240px合成一张卡，原入口保留。avatarState.test.ts覆盖并发复用、同URL、旧响应与换号；e2e/avatar-sync.spec.ts用独立合成账号验证两次上传三处像素同步、刷新、公开页与多宽度。见[本次任务](../workflow/tasks/2026-12-01-avatar-profile-polish.md)。
+
+## 当前职责与入口（2026-12-01，D32）
+
+PublicProfileView统一本人/他人展示及RelationshipList；编辑资料指向/account?section=profile，管理指向publications，私信/视频占位保留。公开身份由PersonalCenterService.publicSummary强制限制LEARNER/CONTRIBUTOR，本人/me/profile-summary保留内部角色，不靠前端隐藏保护。
+
+AccountView为私人侧栏＋业务容器，默认bookmarks；无大名片/公开流/社交统计/快捷卡/学习进度。AccountShortcuts中间组件退场，原四列表业务保留。AccountContent仅调用/me列表，received-likes仍从本人主页/我的发表访问。AccountCircles复用communityApi.sections(undefined,true)，AccountPreferences只展示现有安全/隐私范围。资料原编辑器以embedded内嵌，onBeforeRouteUpdate保护未保存的query切换；资格复用原组件与/applications。旧设置、home、关注/粉丝、资格锚点兼容迁移。
+
+头像菜单五入口，/personal-library与/learning是独立授权占位页，不宣称已实现业务。默认解析改收藏，不把旧home规则当当前契约。准确结果和之前页面文档修订见../workflow/tasks/2026-12-01-account-boundaries.md。
+
+## 图06私人个人中心（2026-12-01，D31，历史中间方案，已由D32取代）
+
+AccountView.vue组织174px侧导航、ProfileHero本人名片、AccountShortcuts、主页学习待开放区、原AccountContent/RelationshipList及常驻ContributionQualification。独立account-center.css仅作用本页，共享名片和公开页保持原实现。原五内容标签移到父级侧栏，保持library-tab-*与library-panel的aria关联和键盘；AccountContent.externalNavigation可选隐藏自身导航，默认调用不变。
+
+AccountShortcuts.vue并行请求/me/bookmarks、/me/history、/me/publications、/me/likes的page=1/pageSize=1并读取total；各项加载/错误独立，失败为—，不把获赞当我的点赞。请求序号和主体隔离、卸载失效；AccountContent及关系变更通知使概要与四卡重读。没有新增端点或契约字段。默认home、所有旧section链接、列表操作/来源有效性/审核版本可见性、身份与权限锚点及资格规则均保持。
+
+新增AccountShortcuts.test.ts、AccountView.test.ts和e2e/account-center-design.spec.ts；覆盖真实总数、部分失败/重试、旧主体响应与刷新、分类/键盘/URL、关系和资格/公开页往返。既有account路径选择已覆盖，无Test-Policy新例外；验证与限制见../workflow/tasks/2026-12-01-account-center-design.md。
+
+## 用户公开主页（2026-12-01，D30）
+
+同日补齐视频标签：PublicProfileView单独解析本页type=VIDEO并展示暂未开放空态，不改变共享parseLibraryQuery和公共类型，不向服务端传VIDEO。进入视频时使旧列表请求失效，隐藏搜索/计数/分页；PublicProfileView.test.ts覆盖直达URL、无列表请求及晚到文章不污染视频空态，浏览器专项覆盖点击/刷新/切回真实栏目。
+
+同日用户追加私信占位：PublicProfileView的public-contact-actions把关注与禁用私信并排，常显暂未开放说明；手机保持独立操作行，本人仍只显示资料编辑/内容管理。没有接口、权限或数据模型变更。
+
+PublicProfileView.vue增加公开页独立山水封面与关于作者栏；public-profile.css仅覆盖public-profile-page下共享名片和列表，不改变AccountView/ProfileHero默认结构。profile-landscape.svg为本地装饰向量，无真实封面字段或上传。
+
+全部分享/文章/讨论映射既有GET /users/{id}/publications的type=ARTICLE/POST；q/type/page保存在URL，切类型和搜索回第一页，分页与空页回退保持条件。允许的公开类型仅ARTICLE/POST，不传私人status；列表展示真实likeCount/bookmarkCount，不伪造评论/访客。本人编辑资料进入/account/settings，管理内容进入/account；关注和关系面板复用现有服务。PublicProfileView.test.ts覆盖筛选、错误和旧响应隔离，e2e/public-profile-design.spec.ts使用本地手测账号只读验收，既有account/完整前端策略已覆盖，不加Test-Policy例外。准确结果见../workflow/tasks/2026-11-30-public-profile-design.md。
+
+## 文章草稿Tag（2026-11-30，D29）
+
+ArticleEditorView复用TopicSelector，编辑状态/dirty与保存输入包含topics/topicIds；从话题页进入可预选，服务器草稿刷新后恢复，继承原冲突/只读/审核流程。ArticleInput追加可选topicIds，省略保持旧选择、[]清空；版本关系由社区CommunityTopicAssignments管理，不影响其他个人资料功能。契约见../../contracts/community-topics.md，验证见../workflow/tasks/2026-11-30-community-tags-frontend.md。
+
+## 共享账户导航（2026-11-30，D24）
+
+PortalLayout与portal-navigation.css统一各门户页头，常驻知识搜索，头像下新增“我的”；下拉已按D32更新为五项必要入口，原退出失败重试、账号切换响应隔离与权限逻辑保持。此条替代下方历史“顶部搜索仅首页显示”和“仅头像”呈现说明；首页主体不再控制全站页头。导航截图和验证见docs/workflow/tasks/2026-11-30-portal-navigation.md。
+
+## 首页封面（2026-11-30，D22）
+
+HomeContent新增封面计算，HomeKnowledgeCover负责图片及失败状态，homeCovers复用knowledge/herbImages的准确药材名映射；其他条目按类型优先分配原创文化插画，当前最多四张不重复、同集合顺序不影响分配。没有新增API封面字段或把装饰图伪装为实际书籍封面；主题配图有明确标签。图片失败不影响标题、版本、来源或阅读链接。首页其他布局和资格入口规则保持，素材与验证见docs/workflow/tasks/2026-11-30-home-covers.md。
+
+## 当前资格归属（2026-11-30，D21）
+
+ContributionQualification.vue现位于AccountView的贡献资格栏目（D32；原D21常驻位置为历史布局）；qualificationState.ts为纯显示映射，依据GET /me真实角色和GET /me/role-applications最新申请。并行读取、独立错误/重试、序号与actor双重隔离；不改变后台授权。/applications继续使用ApplicationsView/RoleApplicationDetails，增加返回个人中心路径和当前状态；记录翻页时另取最新申请，避免旧页改变资格状态。未通过/撤销保留重新申请。没有获批历史的直接授权撤销，现接口无法区分，不凭空显示撤销。
+
+首页和Footer移除共建/资格区域；工作空间菜单移除个人资格项。我的发表的新内容入口前往/contribute，由工作台进入原科普文章编辑路由；既有内容管理/编辑保留。详细验证docs/workflow/tasks/2026-11-30-qualification-entry.md。下方首页还原和11月历史说明中的底部贡献入口已由D21取代。
+
+## 首页设计稿还原（2026-11-30，待用户确认）
+
+按D20，HomeView/HomeContent采用紧凑横幅、四入口、知识与社区预览和学习侧栏；底部贡献区域随后按D21移除。HomeContent筛选走既有stageApi.knowledge({page:1,type})，独立请求/重试与latestRequest保持，最多4项知识；社区保留2项及真实作者、摘要和互动。知识缺封面字段，用装饰插画且不请求详情拼首页；学习链接指向原收藏/历史，不伪造进度。PortalLayout顶部搜索仅首页显示，原导航/头像/权限逻辑保留。无后端或契约变更，历史视觉验证见docs/workflow/tasks/2026-11-30-home-design.md。
+
+2026-11-27角色标签修正：PersonalCenterService.summary对本人返回当前真实角色，对其他访问者仍只返回LEARNER/CONTRIBUTOR公开身份。ProfileHero统一映射ADMIN/REVIEWER/CONTRIBUTOR/LEARNER，有其他角色时不重复显示基础学习者，不再在资料未加载时伪造学习者标签。角色变更后重新读取本人资料即可反映真实角色，不依赖旧会话角色缓存；不更改实际授权或后台角色的公开边界。PersonalCenterIntegrationTest验证本人完整/他人隐藏，Relationships.test验证标签切换和未知状态。
+
+2026-11-27最新调整：AccountContent首标签增加home“我的主页”，/account默认home，未知section同样回退home，显式bookmarks/history/publications/likes兼容。主页从/users/{当前用户}/publications读取公开版本，内容链接公开详情；我的发表继续走/me/publications管理私有稿件。删除AccountView的“我的个人主页”侧栏块，公开主页入口移入home标题旁。新增AccountContent.test.ts验证默认公开列表、私人标签URL保留与旧响应隔离；浏览器profile-home.spec.ts核验空主页与真实公开列表、收藏隔离、键盘、刷新和手机。无API/权限/迁移更改。
+
+2026-11-27局部精简：按用户反馈删除公开页侧栏人物关系、本人重复关注/粉丝链接和底部账户设置；资料区关系统计与编辑按钮保留。PortalLayout通过app/AccountMenu.vue提供仅头像的账户下拉，复用UserAvatar、/me/profile-summary与既有session.logout，不新增API或修改认证规则。键盘/外部点击/换页关闭、失败重试及换号头像旧响应由app/AccountMenu.test.ts覆盖，真实退出与手机验收见e2e/account-menu.spec.ts。
+
+## 2026-11-27 人物关系与个人主页
+
+AccountView与PublicProfileView共用RelationshipList.vue和FollowButton.vue；本人默认收藏，公开主页默认正式发表。关系统计进入分页搜索列表，URL沿原页面section/page/q；取消关注后空尾页回到有效页，统计从服务端刷新。按钮按访问者显示关注/回关/已关注/互相关注，自己的行只显示“我”。换主页/账号/卸载丢弃旧响应，失败局部重试；社区文章、讨论、评论头像补齐主页链接。
+
+新增GET /users/{userId}/{following|followers}，PersonalCenterService.relationships分离viewer/owner，旧/me接口兼容。目标有效性、登录限制、非ACTIVE过滤、私人列表隔离与写入幂等沿既有规则。关系查询仍有逐行关系状态查询，不宣称消除N+1。新增Relationships.test.ts，既有account测试规则自动覆盖，无迁移或Test-Policy特殊规则。最终证据见本轮状态与验收记录。
+
 2026-11-25第三轮：ArticleEditorView增加顶部保存入口与draftSaveState/Label，复用原save与上下文版本保护；saveBar测量实际高度供Markdown工具栏避让。未增加本地文章草稿或直接发布。ReferenceEditor沿原服务器字段、文献编号和审核引用，新增删除提醒。见[社区第三轮交付](../workflow/tasks/2026-11-25-community-round-three.md)。
 
 2026-11-25：ArticleEditorView正文改用community/MarkdownEditor，复用策略与安全渲染，提供实时预览/分屏和选区工具栏。继续使用现有服务器草稿、额度、文献、版本锁、审核冻结与离开提醒，不新增文章本地草稿或改API。见 [社区第二轮交付](../workflow/tasks/2026-11-25-community-round-two.md)。

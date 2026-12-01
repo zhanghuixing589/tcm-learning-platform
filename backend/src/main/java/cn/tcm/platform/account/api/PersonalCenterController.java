@@ -22,10 +22,11 @@ public class PersonalCenterController {
     }
     private static long id(Principal principal) {return Long.parseLong(principal.getName());}
     @GetMapping("/me/profile-summary") public ApiResponse<?> summary(Principal p){return ApiResponse.ok(service.summary(id(p),id(p)));}
-    @GetMapping("/users/{userId}/profile") public ApiResponse<?> profile(Principal p,@PathVariable long userId){return ApiResponse.ok(service.summary(id(p),userId));}
+    @GetMapping("/users/{userId}/profile") public ApiResponse<?> profile(Principal p,@PathVariable long userId){return ApiResponse.ok(service.publicSummary(id(p),userId));}
     @PutMapping("/users/{userId}/follow") public ApiResponse<?> follow(Principal p,@PathVariable long userId){return ApiResponse.ok(service.follow(id(p),userId,true));}
     @DeleteMapping("/users/{userId}/follow") public ApiResponse<?> unfollow(Principal p,@PathVariable long userId){return ApiResponse.ok(service.follow(id(p),userId,false));}
     @GetMapping("/me/{kind:following|followers}") public ApiResponse<?> relationships(Principal p,@PathVariable String kind,@RequestParam(defaultValue="1")int page,@RequestParam(defaultValue="20")int pageSize,@RequestParam(required=false)String q){return ApiResponse.ok(service.relationships(id(p),kind.equals("followers"),page,pageSize,q));}
+    @GetMapping("/users/{userId}/{kind:following|followers}") public ApiResponse<?> publicRelationships(Principal p,@PathVariable long userId,@PathVariable String kind,@RequestParam(defaultValue="1")int page,@RequestParam(defaultValue="20")int pageSize,@RequestParam(required=false)String q){return ApiResponse.ok(service.relationships(id(p),userId,kind.equals("followers"),page,pageSize,q));}
     @GetMapping("/me/{kind:bookmarks|history|publications|likes|received-likes}")
     public ApiResponse<?> contents(Principal p,@PathVariable String kind,@RequestParam(defaultValue="1")int page,@RequestParam(defaultValue="20")int pageSize,@RequestParam(required=false)String q,@RequestParam(required=false)String type,@RequestParam(required=false)String status){return ApiResponse.ok(service.contents(id(p),id(p),kind,page,pageSize,q,type,status));}
     @GetMapping("/users/{userId}/publications")

@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { api, errorMessage } from "../../shared/api/client";
 import type { Envelope, Page } from "../../shared/api/types";
+import { useSessionStore } from "../../shared/stores/session";
 import {
   formatDate,
   historyGroup,
@@ -13,18 +14,14 @@ import {
   typeLabels,
   type ContentItem,
   type LibrarySection,
-  type PublicUser,
 } from "./personalCenter";
 import AccountIcon from "./AccountIcon.vue";
-import UserAvatar from "./UserAvatar.vue";
-const props = defineProps<{ canPublish: boolean }>();
+const props = defineProps<{ canPublish: boolean; externalNavigation?: boolean }>();
 const emit = defineEmits<{ changed: [] }>();
 const route = useRoute(),
   router = useRouter();
-const filters = computed(() => parseLibraryQuery(route.query));
-const relationship = computed(() =>
-  ["following", "followers"].includes(filters.value.section),
-);
+const session = useSessionStore();
+const filters = computed(() => { const query = parseLibraryQuery(route.query); return { ...query, section: query.section === "home" ? "bookmarks" as const : query.section }; });
 const tabs: { key: LibrarySection; icon: string }[] = [
   { key: "bookmarks", icon: "bookmark" },
   { key: "history", icon: "clock" },
@@ -33,7 +30,6 @@ const tabs: { key: LibrarySection; icon: string }[] = [
 ];
 const search = ref(""),
   items = ref<ContentItem[]>([]),
-  people = ref<PublicUser[]>([]),
   total = ref(0),
   loading = ref(true),
   error = ref(""),
@@ -55,6 +51,11 @@ const statusOptions = [
 const empty = computed(
   () =>
     ({
+      home: [
+        "还没有公开发表的内容",
+        "在社区留下你的学习与分享，公开的文章和讨论会展示在这里。",
+        "home",
+      ],
       bookmarks: [
         "还没有收藏的内容",
         "把感兴趣的知识收藏起来，下次回来就能接着读。",
@@ -119,10 +120,17 @@ async function load() {
   error.value = "";
   const f = filters.value;
   search.value = f.q;
+  if (!session.user) {
+    items.value = [];
+    total.value = 0;
+    loading.value = false;
+    return;
+  }
+  const endpoint = `/me/${f.section}`;
   try {
     const { data } = await api.http.get<
-      Envelope<Page<ContentItem | PublicUser>>
-    >(`/me/${f.section}`, {
+      Envelope<Page<ContentItem>>
+    >(endpoint, {
       params: {
         page: f.page,
         pageSize: 20,
@@ -133,20 +141,13 @@ async function load() {
     });
     if (!requests.isCurrent(ticket)) return;
     total.value = data.data.total;
-    if (relationship.value) {
-      people.value = data.data.items as PublicUser[];
-      items.value = [];
-    } else {
-      items.value = data.data.items as ContentItem[];
-      people.value = [];
-    }
-    if (f.page > 1 && !data.data.items.length && data.data.total > 0)
-      await navigate({ page: f.page - 1 });
+    items.value = data.data.items;
+    if (f.page > 1 && !data.data.items.length)
+      await navigate({ page: Math.max(1, Math.ceil(data.data.total / 20)) });
   } catch (e) {
     if (requests.isCurrent(ticket)) {
       error.value = errorMessage(e);
       items.value = [];
-      people.value = [];
     }
   } finally {
     if (requests.isCurrent(ticket)) loading.value = false;
@@ -219,16 +220,6 @@ async function undo() {
     previous.section === "bookmarks" ? "已恢复收藏" : "已恢复点赞",
   );
 }
-async function follow(user: PublicUser) {
-  await run(
-    user.id,
-    () =>
-      user.following
-        ? api.http.delete(`/users/${user.id}/follow`)
-        : api.http.put(`/users/${user.id}/follow`),
-    user.following ? "已取消关注" : "已关注",
-  );
-}
 async function moveTab(event: KeyboardEvent, index: number) {
   if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
   event.preventDefault();
@@ -254,7 +245,7 @@ function groupAt(index: number) {
 </script>
 <template>
   <section class="account-library" aria-label="个人内容">
-    <div class="library-tabs" role="tablist" aria-label="个人内容分类">
+    <div v-if="!externalNavigation" class="library-tabs" role="tablist" aria-label="个人内容分类">
       <button
         v-for="(tab, index) in tabs"
         :id="`library-tab-${tab.key}`"
@@ -289,19 +280,18 @@ function groupAt(index: number) {
       tabindex="0"
     >
       <div
-        v-if="relationship || filters.section === 'received-likes'"
+        v-if="externalNavigation || filters.section === 'received-likes'"
         class="library-section-heading"
       >
         <h2>{{ sectionLabels[filters.section] }}</h2>
-        <button class="text-button" @click="select('bookmarks')">
-          返回收藏
-        </button>
+        <RouterLink v-if="filters.section === 'publications'" class="text-button" to="/account?section=received-likes">收到的赞</RouterLink>
+        <button v-else-if="filters.section === 'received-likes'" class="text-button" @click="select('publications')">返回我的发表</button>
       </div>
       <div class="library-toolbar">
-        <div v-if="!relationship" class="library-filters">
+        <div class="library-filters">
           <label v-if="filters.section === 'publications'" class="filter-select"
             ><span class="sr-only">发表状态</span
-            ><select
+            ><select aria-label="发表状态"
               :value="filters.status"
               @change="
                 navigate({
@@ -320,7 +310,7 @@ function groupAt(index: number) {
             </select></label
           ><label class="filter-select"
             ><span class="sr-only">内容类型</span
-            ><select
+            ><select aria-label="内容类型"
               :value="filters.type"
               @change="
                 navigate({
@@ -351,7 +341,7 @@ function groupAt(index: number) {
             v-model="search"
             type="search"
             maxlength="100"
-            :placeholder="relationship ? '搜索用户昵称' : '搜索当前列表'"
+            placeholder="搜索当前列表"
           /><button type="submit" aria-label="搜索">
             <AccountIcon name="search" :size="18" />
           </button>
@@ -363,7 +353,7 @@ function groupAt(index: number) {
             ? "正在整理内容…"
             : error
               ? "内容暂未加载"
-              : `共 ${total} ${relationship ? "人" : "项"}`
+              : `共 ${total} 项`
         }}</span><el-popconfirm
           v-if="
             filters.section === 'history' && total > 0 && !loading && !error
@@ -389,7 +379,7 @@ function groupAt(index: number) {
         ><RouterLink
           v-if="filters.section === 'publications' && canPublish"
           class="text-button"
-          to="/account/articles/new"
+          to="/contribute"
           ><AccountIcon name="plus" :size="16" />发表内容</RouterLink
         >
       </div>
@@ -425,7 +415,7 @@ function groupAt(index: number) {
         <p>{{ error }}</p>
         <el-button @click="load">重新加载</el-button>
       </div>
-      <div v-else-if="!items.length && !people.length" class="library-empty">
+      <div v-else-if="!items.length" class="library-empty">
         <span class="empty-symbol"
           ><AccountIcon :name="filtered ? 'search' : empty[2]" :size="32"
         /></span>
@@ -438,40 +428,11 @@ function groupAt(index: number) {
         ><RouterLink
           v-else-if="filters.section === 'publications'"
           class="empty-action"
-          :to="canPublish ? '/account/articles/new' : '/applications'"
-          >{{ canPublish ? "写第一篇内容" : "申请贡献资格"
+          :to="canPublish ? '/contribute' : '/account#identity-permissions'"
+          >{{ canPublish ? "前往工作空间" : "查看身份与权限"
           }}<AccountIcon name="arrow" :size="16"
         /></RouterLink>
       </div>
-      <ul v-else-if="relationship" class="people-list">
-        <li v-for="user in people" :key="user.id">
-          <RouterLink :to="`/users/${user.id}`" class="person-identity"
-            ><UserAvatar :nickname="user.nickname" :url="user.avatarUrl" /><span
-              ><strong>{{ user.nickname }}</strong
-              ><span class="person-bio">{{
-                user.bio || "暂未填写简介"
-              }}</span></span
-            ></RouterLink
-          ><button
-            class="follow-button"
-            :class="{ 'is-following': user.following }"
-            :disabled="pending.includes(user.id)"
-            :aria-label="`${user.following ? '取消关注' : '关注'} ${user.nickname}`"
-            @click="follow(user)"
-          >
-            <AccountIcon
-              :name="user.following ? 'check' : 'plus'"
-              :size="16"
-            />{{
-              user.following
-                ? user.followsYou
-                  ? "互相关注"
-                  : "已关注"
-                : "关注"
-            }}
-          </button>
-        </li>
-      </ul>
       <ul v-else class="content-list">
         <li v-for="(item, index) in items" :key="item.id">
           <h3 v-if="groupAt(index)" class="history-date">

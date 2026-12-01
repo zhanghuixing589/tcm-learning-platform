@@ -76,6 +76,38 @@ class IdentityIntegrationTest {
         db.update("INSERT INTO sys_user_roles(user_id,role_id) SELECT ?,id FROM sys_roles WHERE code='ADMIN'",u.id());
         return u;
     }
+    @Test void userFiltersShareCountsEscapeSearchAndKeepManagementPermissions() throws Exception {
+        Login basic=register(),contributor=register(),disabled=register(),multi=register();
+        String key="filter_"+UUID.randomUUID().toString().replace("-","");
+        db.update("UPDATE sys_users SET nickname=? WHERE id=?",key+" ordinary",basic.id());
+        db.update("UPDATE sys_users SET nickname=? WHERE id=?",key+" contributor",contributor.id());
+        db.update("UPDATE sys_users SET nickname=?,status='DISABLED' WHERE id=?",key+"%_",disabled.id());
+        db.update("UPDATE sys_users SET nickname=? WHERE id=?",key+" manager",multi.id());
+        db.update("INSERT INTO sys_user_roles(user_id,role_id) SELECT ?,id FROM sys_roles WHERE code='CONTRIBUTOR'",contributor.id());
+        db.update("INSERT INTO sys_user_roles(user_id,role_id) SELECT ?,id FROM sys_roles WHERE code='ADMIN'",disabled.id());
+        db.update("INSERT INTO sys_user_roles(user_id,role_id) SELECT ?,id FROM sys_roles WHERE code IN ('ADMIN','REVIEWER')",multi.id());
+        var manager=org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user(basic.id())
+                .authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("system:user:manage"));
+        for(String[] sample:new String[][]{{"ALL","ALL","4"},{"ADMIN","ALL","2"},{"ADMIN","ACTIVE","1"},{"ALL","DISABLED","1"},{"CONTRIBUTOR","ACTIVE","1"},{"LEARNER","ALL","4"}}) {
+            var result=mvc.perform(get("/api/v1/admin/users").with(manager).param("q"," "+key+" ").param("role",sample[0]).param("status",sample[1]).param("pageSize","1"))
+                    .andExpect(status().isOk()).andReturn();
+            JsonNode body=json.readTree(result.getResponse().getContentAsString()).path("data");
+            assertThat(body.path("total").asInt()).isEqualTo(Integer.parseInt(sample[2]));
+            assertThat(body.path("items").size()).isEqualTo(1);
+        }
+        mvc.perform(get("/api/v1/admin/users").with(manager).param("q",key+"%_"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1)).andExpect(jsonPath("$.data.items[0].id").value(disabled.id()));
+        String username=db.queryForObject("SELECT username FROM sys_users WHERE id=?",String.class,basic.id());
+        mvc.perform(get("/api/v1/admin/users").with(manager).param("q",username)).andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1));
+        mvc.perform(get("/api/v1/admin/users").with(manager).param("q",key).param("pageSize","1").param("page","2"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(4)).andExpect(jsonPath("$.data.items.length()").value(1));
+        for(String name:new String[]{"role","status"}) mvc.perform(get("/api/v1/admin/users").with(manager).param(name,"INVALID")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/v1/admin/users").with(manager).param("q","x".repeat(101))).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/v1/admin/users").with(manager).param("page","0")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/v1/admin/users")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/admin/users").with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user(basic.id())))
+                .andExpect(status().isForbidden());
+    }
     private MvcResult refresh(Cookie cookie) throws Exception {
         return mvc.perform(post("/api/v1/auth/refresh").cookie(cookie).header("Origin",securityProperties.allowedOrigins().get(0)).header("X-CSRF-Token","1"))
                 .andReturn();
@@ -229,8 +261,8 @@ class IdentityIntegrationTest {
         assertThat(refresh(u.refresh()).getResponse().getStatus()).isEqualTo(401);
     }
     @Test void flywayCreatedCompleteSchemaAndPaginationRejectsOversizedRequests() throws Exception {
-        assertThat(db.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name <> 'flyway_schema_history'",Integer.class)).isEqualTo(95);
-        assertThat(db.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1",Integer.class)).isEqualTo(13);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name <> 'flyway_schema_history'",Integer.class)).isEqualTo(97);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1",Integer.class)).isEqualTo(17);
         Login a=admin();
         mvc.perform(get("/api/v1/admin/users?pageSize=101").header("Authorization","Bearer "+a.access())).andExpect(status().isBadRequest());
     }

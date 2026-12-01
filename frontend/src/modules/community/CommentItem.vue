@@ -11,7 +11,7 @@ defineEmits<{ reply: [item: Comment]; edit: [item: Comment]; remove: [item: Comm
   <article class="community-comment">
     <template v-if="item.displayState === 'VISIBLE' && item.author">
       <div class="community-meta">
-        <UserAvatar :nickname="item.author.nickname" :url="item.author.avatarUrl" />
+        <RouterLink :to="'/users/' + item.author.id" :aria-label="`查看${item.author.nickname}的主页`"><UserAvatar :nickname="item.author.nickname" :url="item.author.avatarUrl" /></RouterLink>
         <RouterLink :to="'/users/' + item.author.id">{{ item.author.nickname }}</RouterLink>
         <time v-if="item.createdAt" :datetime="item.createdAt">{{ formatDate(item.createdAt) }}</time>
         <span v-if="item.editedAt">已编辑</span>

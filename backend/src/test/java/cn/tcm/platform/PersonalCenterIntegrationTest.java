@@ -58,10 +58,14 @@ class PersonalCenterIntegrationTest {
     }
     @Test void summaryAndPublicProfileProtectPrivateFields() throws Exception {
         User a=user(),b=user();
+        db.update("INSERT INTO sys_user_roles(user_id,role_id) SELECT ?,id FROM sys_roles WHERE code IN ('ADMIN','REVIEWER')",a.id());
         JsonNode summary=call(as(a,get("/api/v1/me/profile-summary")),200);
+        assertThat(summary.path("profile").path("roles").toString()).contains("ADMIN","REVIEWER");
+        assertThat(call(as(a,get("/api/v1/users/"+a.id()+"/profile")),200).path("profile").path("roles").toString()).doesNotContain("ADMIN","REVIEWER");
         assertThat(summary.path("profile").path("id").asText()).isEqualTo(""+a.id());
         assertThat(summary.path("followingCount").asInt()).isZero();
         JsonNode profile=call(as(b,get("/api/v1/users/"+a.id()+"/profile")),200);
+        assertThat(profile.path("profile").path("roles").toString()).doesNotContain("ADMIN","REVIEWER");
         assertThat(profile.path("profile").has("username")).isFalse();
         assertThat(profile.path("profile").has("permissions")).isFalse();
         mvc.perform(get("/api/v1/me/bookmarks")).andExpect(status().isUnauthorized());
@@ -140,6 +144,36 @@ class PersonalCenterIntegrationTest {
         String saved=db.queryForObject("SELECT DATE_FORMAT(created_at,'%Y-%m-%dT%H:%i:%s.%fZ') FROM resource_bookmarks WHERE user_id=? AND resource_id=?",String.class,visitor.id(),resource);
         JsonNode item=call(as(visitor,get("/api/v1/me/bookmarks")),200).path("items").get(0);
         assertThat(java.time.Instant.parse(item.path("occurredAt").asText())).isEqualTo(java.time.Instant.parse(saved));
+    }
+    @Test void publicRelationshipsUseOwnerForMembershipAndViewerForButtons() throws Exception {
+        User owner=user(),viewer=user(),person=user();
+        call(as(owner,put("/api/v1/users/"+person.id()+"/follow")),200);
+        call(as(person,put("/api/v1/users/"+owner.id()+"/follow")),200);
+        call(as(person,put("/api/v1/users/"+viewer.id()+"/follow")),200);
+        String base="/api/v1/users/"+owner.id();
+        JsonNode list=call(as(viewer,get(base+"/following")),200);
+        assertThat(list.path("total").asInt()).isEqualTo(1);
+        JsonNode row=list.path("items").get(0);
+        assertThat(row.path("id").asText()).isEqualTo(""+person.id());
+        assertThat(row.path("following").asBoolean()).isFalse();
+        assertThat(row.path("followsYou").asBoolean()).isTrue();
+        assertThat(row.has("username")).isFalse();
+        assertThat(row.has("roles")).isFalse();
+        call(as(viewer,put("/api/v1/users/"+person.id()+"/follow")),200);
+        assertThat(call(as(viewer,get(base+"/followers")),200).path("items").get(0).path("following").asBoolean()).isTrue();
+        assertThat(call(as(owner,get(base+"/following")),200)).isEqualTo(call(as(owner,get("/api/v1/me/following")),200));
+        assertThat(call(as(viewer,get(base+"/following").param("q","不存在")),200).path("total").asInt()).isZero();
+        assertThat(call(as(viewer,get(base+"/following").param("q","%")),200).path("total").asInt()).isZero();
+        assertThat(call(as(viewer,get(base+"/following").param("page","2").param("pageSize","1")),200).path("items").size()).isZero();
+        call(as(viewer,get(base+"/following").param("page","0")),400);
+        call(as(viewer,get(base+"/followers").param("q","字".repeat(101))),400);
+        mvc.perform(get(base+"/following")).andExpect(status().isUnauthorized());
+        for(String kind:List.of("bookmarks","history","likes")) call(as(viewer,get(base+"/"+kind)),404);
+        db.update("UPDATE sys_users SET status='DISABLED' WHERE id=?",person.id());
+        assertThat(call(as(viewer,get(base+"/following")),200).path("total").asInt()).isZero();
+        db.update("UPDATE sys_users SET status='DISABLED' WHERE id=?",owner.id());
+        call(as(viewer,get(base+"/followers")),404);
+        call(as(viewer,get("/api/v1/users/9223372036854775807/following")),404);
     }
     @Test void followingIsIdempotentMutualAndFiltersDisabledUsers() throws Exception {
         User a=user(),b=user();
@@ -245,7 +279,7 @@ class PersonalCenterIntegrationTest {
         String path="/api/v1/me/articles/"+id;
         call(as(other,get(path)),404);
         call(as(owner,articleCommand(path+"/submit",articleLock(draft))),400);
-        String section=db.queryForObject("SELECT id FROM community_sections WHERE code='study'",String.class);
+        String section=db.queryForObject("SELECT id FROM community_sections WHERE code='purpose-discussion'",String.class);
         JsonNode classified=call(as(owner,articleBody(patch(path),draftInput(draft,"我的文章","真实草稿正文",section))),200);
         JsonNode submitted=call(as(owner,articleCommand(path+"/submit",articleLock(classified))),200);
         assertThat(db.queryForObject("SELECT COUNT(*) FROM review_tasks t JOIN content_revisions v ON v.id=t.revision_id WHERE v.resource_id=? AND t.status='PENDING'",Integer.class,id)).isEqualTo(1);
@@ -382,7 +416,7 @@ class PersonalCenterIntegrationTest {
     }
     @Test void articleRevisionLifecycleNeverReplacesPublishedVersionBeforeReview() throws Exception {
         User owner=user(),reader=user();long id=resource(owner,true);
-        db.update("INSERT INTO community_post_profiles(resource_id,section_id) SELECT ?,id FROM community_sections WHERE code='study'",id);
+        db.update("INSERT INTO community_post_profiles(resource_id,section_id) SELECT ?,id FROM community_sections WHERE code='purpose-discussion'",id);
         db.update("INSERT INTO sys_user_roles(user_id,role_id) SELECT ?,id FROM sys_roles WHERE code='CONTRIBUTOR'",owner.id());
         sqlSession.clearCache();
         String path="/api/v1/me/articles/"+id;

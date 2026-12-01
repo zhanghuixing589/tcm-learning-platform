@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
-import { onBeforeRouteLeave } from "vue-router";
+import { onBeforeRouteLeave, onBeforeRouteUpdate } from "vue-router";
 import { api, errorMessage } from "../../shared/api/client";
 import type { Envelope } from "../../shared/api/types";
 import { useSessionStore } from "../../shared/stores/session";
 import type { ProfileSummary } from "./personalCenter";
 import AccountIcon from "./AccountIcon.vue";
 import UserAvatar from "./UserAvatar.vue";
+import { useAvatarState } from "./avatarState";
 import "./account.css";
 const session = useSessionStore();
+const sharedAvatar = useAvatarState();
+defineProps<{ embedded?: boolean }>();
 const form = reactive({
   nickname: session.user?.nickname || "",
   bio: session.user?.bio || "",
@@ -62,9 +65,10 @@ async function save() {
   }
 }
 async function upload(event: Event) {
+  const actor = session.user?.id;
   const input = event.target as HTMLInputElement,
     file = input.files?.[0];
-  if (!file || uploading.value) return;
+  if (!file || uploading.value || !actor) return;
   error.value = "";
   success.value = "";
   if (
@@ -79,9 +83,12 @@ async function upload(event: Event) {
   try {
     const data = new FormData();
     data.append("file", file);
-    avatarUrl.value = (
+    const uploadedUrl = (
       await api.http.post<Envelope<{ avatarUrl: string }>>("/me/avatar", data)
     ).data.data.avatarUrl;
+    if (session.user?.id !== actor) return;
+    avatarUrl.value = uploadedUrl;
+    sharedAvatar.updated(actor, uploadedUrl);
     avatarRevision.value++;
     success.value = "头像已更新";
   } catch (e) {
@@ -94,6 +101,7 @@ async function upload(event: Event) {
 onBeforeRouteLeave(
   () => !dirty.value || window.confirm("资料还没有保存，确定离开吗？"),
 );
+onBeforeRouteUpdate(() => !dirty.value || window.confirm("资料还没有保存，确定离开吗？"));
 function beforeUnload(event: BeforeUnloadEvent) {
   if (dirty.value) {
     event.preventDefault();
@@ -107,12 +115,12 @@ onMounted(() => {
 onBeforeUnmount(() => window.removeEventListener("beforeunload", beforeUnload));
 </script>
 <template>
-  <div class="account-subpage">
-    <RouterLink class="account-back" to="/account"
+  <div class="account-subpage" :class="{ 'account-profile-editor': embedded }">
+    <RouterLink v-if="!embedded" class="account-back" to="/account"
       ><AccountIcon name="back" :size="18" />返回个人中心</RouterLink
     >
     <div class="settings-heading">
-      <h1>编辑个人资料</h1>
+      <h1>{{ embedded ? '个人资料' : '编辑个人资料' }}</h1>
       <p>用一张头像、一句话介绍，让大家认识你。</p>
     </div>
     <p v-if="error" role="alert" class="error-message">

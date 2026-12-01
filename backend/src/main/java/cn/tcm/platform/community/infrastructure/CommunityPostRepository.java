@@ -45,7 +45,8 @@ public class CommunityPostRepository {
 
     private final ContentSupport sql;
 
-    public CommunityPostRepository(ContentSupport sql) { this.sql = sql; }
+    private final cn.tcm.platform.community.application.CommunityTopicAssignments topics;
+    public CommunityPostRepository(ContentSupport sql, cn.tcm.platform.community.application.CommunityTopicAssignments topics) { this.sql = sql; this.topics = topics; }
 
     public record Grantee(long id, boolean poster, boolean moderator) {}
     public record Target(long id, long ownerId, long sectionId) {}
@@ -109,9 +110,13 @@ public class CommunityPostRepository {
     }
 
     public PageResult<PostView> list(Grantee viewer, Long sectionId, boolean includeChildren, String type, String term,
-                                     boolean replyOrder, int page, int size, int offset) {
+                                     boolean replyOrder, int page, int size, int offset, Long topicId) {
         String where = " WHERE " + AVAILABLE + " AND " + TYPES;
         List<Object> filters = new ArrayList<>();
+        if (topicId != null) {
+            where += " AND EXISTS(SELECT 1 FROM community_revision_topics rt WHERE rt.revision_id=p.id AND rt.topic_id=?)";
+            filters.add(topicId);
+        }
         if (sectionId != null) {
             where += includeChildren ? " AND (s.id=? OR s.parent_id=?)" : " AND s.id=?";
             filters.add(sectionId);
@@ -165,7 +170,7 @@ public class CommunityPostRepository {
         return rows.get(0);
     }
 
-    private static PostView publicView(ResultSet rs, Grantee viewer, List<CommunityReference> references) throws SQLException {
+    private PostView publicView(ResultSet rs, Grantee viewer, List<CommunityReference> references) throws SQLException {
         long owner = rs.getLong("owner_id");
         boolean owns = owner == viewer.id();
         boolean sectionOwner = Long.valueOf(viewer.id()).equals(rs.getObject("section_owner", Long.class));
@@ -181,7 +186,7 @@ public class CommunityPostRepository {
                 rs.getString("format_policy_id"), release(rs.getString("release_method")), references, author,
                 time(rs, "published_at"), time(rs, "public_edited_at"), time(rs, "last_reply"), rs.getLong("comment_count"),
                 rs.getLong("like_count"), rs.getLong("bookmark_count"), rs.getBoolean("liked"), rs.getBoolean("bookmarked"),
-                comments, rs.getBoolean("is_pinned"), rs.getInt("pin_lock"), capabilities);
+                comments, rs.getBoolean("is_pinned"), rs.getInt("pin_lock"), capabilities, topics.read(rs.getLong("revision_id")));
     }
 
     public Map<String, Object> own(long owner, long resource) {
@@ -227,7 +232,7 @@ public class CommunityPostRepository {
                 (String) row.get("title"), body, sid(row.get("section_id")), format((String) row.get("source_format")),
                 sid(row.get("format_policy_id")), release((String) row.get("release_method")), (String) row.get("source_sha256"),
                 row.get("body_char_count") == null ? body.codePointCount(0, body.length()) : intValue(row.get("body_char_count")),
-                article ? references(revision) : List.of());
+                article ? references(revision) : List.of(), topics.read(revision));
     }
 
     public List<CommunityReference> references(long revision) {

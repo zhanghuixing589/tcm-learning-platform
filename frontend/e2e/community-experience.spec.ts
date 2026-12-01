@@ -165,27 +165,28 @@ test('community discovery, publishing, review and conversation retain their real
       await expect(reader.page.locator('.reader-toc-desktop a')).toHaveCount(2);
       await capture(reader.page, 'live-reviewed-article');
     });
-    await test.step('discovery retains search, type, sort, real counts and pagination', async () => {
+    await test.step('discovery shows only posts and retains search, streams, real counts and pagination', async () => {
       await reader.page.goto('/community');
       await reader.page.getByLabel('搜索社区内容').fill(String(suffix));
-      await reader.page.getByRole('button', { name: '应用筛选', exact: true }).click();
-      await expect(reader.page.locator('.community-post-card')).toHaveCount(2);
+      await reader.page.locator('.community-filter button[type=submit]').click();
+      await expect(reader.page.locator('.community-post-card')).toHaveCount(1);
       await expect(reader.page.locator('.post-card-discussion')).toHaveCount(1);
-      await expect(reader.page.locator('.post-card-article')).toHaveCount(1);
+      await expect(reader.page.locator('.post-card-article')).toHaveCount(0);
       await expect(reader.page.locator('.post-default-cover')).toHaveCount(0);
       await expect(reader.page.getByLabel('内容类型',{exact:true})).toHaveCount(0);
       await expect(reader.page.locator('.post-card-summary').first()).not.toContainText('##');
       await capture(reader.page, 'live-discovery');
-      await reader.page.getByRole('navigation', { name: '内容发现类型' }).getByRole('button', { name: '科普文章', exact: true }).click();
-      await expect(reader.page.locator('.community-post-card')).toHaveCount(1);
+      await reader.page.getByRole('navigation', { name: '内容发现类型' }).getByRole('button', { name: '关注', exact: true }).click();
+      await expect(reader.page.getByText('关注动态暂未开放',{exact:true})).toBeVisible();
+      await reader.page.getByRole('navigation',{name:'内容发现类型'}).getByRole('button',{name:'推荐',exact:true}).click();
       await reader.page.getByLabel('搜索社区内容').fill('没有匹配结果的验收搜索');
       await reader.page.getByLabel('排序').selectOption('LATEST_REPLY');
       await expect(reader.page.getByText('没有符合条件的内容。', { exact: true })).toBeVisible();
       await reader.page.getByLabel('搜索社区内容').fill(String(suffix));
-      await reader.page.getByRole('navigation', { name: '内容发现类型' }).getByRole('button', { name: '全部内容', exact: true }).click();
-      await expect(reader.page.locator('.community-post-card')).toHaveCount(2);
+      await reader.page.getByRole('navigation', { name: '内容发现类型' }).getByRole('button', { name: '最新', exact: true }).click();
+      await expect(reader.page.locator('.community-post-card')).toHaveCount(1);
       await expect(reader.page.getByRole('button', { name: '下一页', exact: true })).toBeDisabled();
-      await expect(reader.page.locator('.community-pagination')).toContainText('共2条 · 第1/1页');
+      await expect(reader.page.locator('.community-pagination')).toContainText('共1条 · 第1/1页');
     });
     await test.step('leaves the isolated section through the existing membership rule', async()=>{ await reader.page.goto(`/community/sections/${section.id}`); await reader.page.getByRole('button',{name:'退出分区',exact:true}).click(); await expect(reader.page.getByRole('button',{name:'加入分区',exact:true})).toBeVisible(); });
     expect(errors).toEqual([]);

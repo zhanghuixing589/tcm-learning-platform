@@ -51,8 +51,14 @@ public class PersonalCenterService {
     private void activeUser(long id) {if(count("SELECT COUNT(*) FROM sys_users WHERE id=? AND status='ACTIVE'",id)==0)throw ApiException.missing();}
     // 组合个人资料、有效获赞、关注粉丝数量和双向关注关系。
     public Summary summary(long viewer,long owner) {
+        return summary(viewer,owner,viewer==owner);
+    }
+    public Summary publicSummary(long viewer,long owner) {
+        return summary(viewer,owner,false);
+    }
+    private Summary summary(long viewer,long owner,boolean privateRoles) {
         activeUser(owner);
-        Profile profile=db.queryForObject("SELECT id,nickname,bio,avatar_path,created_at FROM sys_users WHERE id=?",(rs,n)->new Profile(rs.getString("id"),rs.getString("nickname"),rs.getString("bio"),rs.getString("avatar_path")==null?null:"/api/v1/users/"+owner+"/avatar",time(rs,"created_at"),identity.roles(owner).stream().filter(role->Set.of("LEARNER","CONTRIBUTOR").contains(role)).toList()),owner);
+        Profile profile=db.queryForObject("SELECT id,nickname,bio,avatar_path,created_at FROM sys_users WHERE id=?",(rs,n)->new Profile(rs.getString("id"),rs.getString("nickname"),rs.getString("bio"),rs.getString("avatar_path")==null?null:"/api/v1/users/"+owner+"/avatar",time(rs,"created_at"),identity.roles(owner).stream().filter(role->privateRoles || Set.of("LEARNER","CONTRIBUTOR").contains(role)).toList()),owner);
         long received=count("SELECT COUNT(*)"+JOINS+" JOIN resource_likes likes ON likes.resource_id=r.id JOIN sys_users liker ON liker.id=likes.user_id WHERE r.owner_id=? AND r.resource_type IN ('ARTICLE','POST') AND "+AVAILABLE+" AND liker.status='ACTIVE' AND liker.id<>r.owner_id",owner);
         long following=count("SELECT COUNT(*) FROM user_follows f JOIN sys_users u ON u.id=f.followed_id AND u.status='ACTIVE' WHERE f.follower_id=?",owner);
         long followers=count("SELECT COUNT(*) FROM user_follows f JOIN sys_users u ON u.id=f.follower_id AND u.status='ACTIVE' WHERE f.followed_id=?",owner);
@@ -70,10 +76,14 @@ public class PersonalCenterService {
     }
     // 按关系方向查询关注或粉丝，支持分页和昵称过滤。
     public PageResult<Relationship> relationships(long viewer,boolean followers,int page,int size,String q) {
+        return relationships(viewer,viewer,followers,page,size,q);
+    }
+    public PageResult<Relationship> relationships(long viewer,long owner,boolean followers,int page,int size,String q) {
+        activeUser(owner);
         int offset=PageResult.offset(page,size);String search=search(q);
         String join=followers?"u.id=f.follower_id":"u.id=f.followed_id";
         String where=" FROM user_follows f JOIN sys_users u ON "+join+" AND u.status='ACTIVE' WHERE "+(followers?"f.followed_id":"f.follower_id")+"=?";
-        List<Object> args=new ArrayList<>();args.add(viewer);
+        List<Object> args=new ArrayList<>();args.add(owner);
         // 模糊搜索参数先转义，再使用预编译参数绑定。
         if(!search.isEmpty()){where+=" AND u.nickname LIKE ? ESCAPE '!'";args.add(like(search));}
         long total=count("SELECT COUNT(*)"+where,args.toArray());

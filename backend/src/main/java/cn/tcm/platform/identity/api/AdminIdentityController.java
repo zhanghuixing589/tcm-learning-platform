@@ -13,7 +13,12 @@ public class AdminIdentityController {
     private final IdentityService service;
     public AdminIdentityController(IdentityService service){this.service=service;}
     @GetMapping("/users") @PreAuthorize("hasAuthority('system:user:manage')")
-    public ApiResponse<?> users(@RequestParam(defaultValue="1")int page,@RequestParam(defaultValue="20")int pageSize) {return ApiResponse.ok(service.users(page,pageSize));}
+    public ApiResponse<?> users(@RequestParam(defaultValue="1")int page,@RequestParam(defaultValue="20")int pageSize,
+                               @RequestParam(defaultValue="")String q,
+                               @RequestParam(defaultValue="ALL")IdentityDtos.UserRoleFilter role,
+                               @RequestParam(defaultValue="ALL")IdentityDtos.UserStatusFilter status) {
+        return ApiResponse.ok(service.users(page,pageSize,q,role,status));
+    }
     @PatchMapping("/users/{id}/status") @PreAuthorize("hasAuthority('system:user:manage')")
     public ApiResponse<?> status(Principal actor,@PathVariable long id,@Valid @RequestBody IdentityDtos.Status input) {return ApiResponse.ok(service.status(Long.parseLong(actor.getName()),id,input));}
     @PutMapping("/users/{id}/roles") @PreAuthorize("hasAuthority('system:role:manage')")
