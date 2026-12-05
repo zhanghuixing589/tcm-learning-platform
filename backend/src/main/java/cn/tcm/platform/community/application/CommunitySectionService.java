@@ -24,7 +24,9 @@ import static cn.tcm.platform.content.ContentSupport.map;
 public class CommunitySectionService {
     public static final String POST = "community:post";
     public static final String ARTICLE = "community:article:submit";
-    public static final String MODERATE = "community:moderate";
+    // Historical ARTICLE read access only; never a write or circle maintenance capability.
+    public static final String ARTICLE_HISTORY = "community:article:history";
+    public static final String PIN = "community:post:pin";
     public static final String MANAGE = "community:section:manage";
     private final CommunitySectionRepository sections;
     private final ContentSupport sql;
@@ -36,9 +38,9 @@ public class CommunitySectionService {
         this.writes = writes;
     }
 
-    private record Grants(boolean post, boolean article, boolean manage, boolean moderate) {}
+    private record Grants(boolean post, boolean article, boolean manage, boolean pin) {}
     private Grants grants(long viewer) {
-        return new Grants(sql.has(viewer, POST), sql.has(viewer, ARTICLE), sql.has(viewer, MANAGE), sql.has(viewer, MODERATE));
+        return new Grants(sql.has(viewer, POST), sql.has(viewer, ARTICLE), sql.has(viewer, MANAGE), sql.has(viewer, PIN));
     }
 
     public List<SectionView> list(long actor, Long parentId, boolean joinedOnly) {
@@ -60,7 +62,7 @@ public class CommunitySectionService {
         boolean owner = s.own(actor);
         var capabilities = new SectionCapabilities(writable && grants.post() && !joined,
                 grants.post() && joined && !owner, writable && owner, grants.manage(),
-                writable && (owner || grants.moderate()), writable && grants.post(), writable && grants.article());
+                writable && (owner || grants.pin()), writable && grants.post(), writable && grants.article());
         return new SectionView(Long.toString(s.id()), ContentSupport.sid(s.parentId()), s.name(), s.code(), s.description(),
                 s.rulesText(), ContentSupport.sid(s.ownerId()), s.lifecycle(), s.managementStatus(), s.active(),
                 writable, s.sortOrder(), s.lockVersion(), joined, row.membership().memberCount(), capabilities);

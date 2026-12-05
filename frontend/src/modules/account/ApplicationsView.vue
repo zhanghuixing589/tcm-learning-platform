@@ -87,7 +87,7 @@ async function submit() {
       <p class="muted">管理本人的资格申请，查看审核进度与处理结果。</p>
     </div>
   </div>
-  <section v-if="!loading && !error" class="qualification-overview" aria-label="当前贡献资格"><span class="qualification-status" :data-state="qualification.state">{{ qualification.label }}</span><p>{{ qualification.description }}</p><RouterLink v-if="session.user?.roles.includes('CONTRIBUTOR') && session.user.permissions.some(p => ['contribution:submit', 'community:article:submit'].includes(p))" to="/contribute">前往工作空间 →</RouterLink></section>
+  <section v-if="!loading && !error" class="qualification-overview" aria-label="当前贡献资格"><span class="qualification-status" :data-state="qualification.state">{{ qualification.label }}</span><p>{{ qualification.description }}</p><RouterLink v-if="session.user?.roles.includes('CONTRIBUTOR') && session.user.permissions.some(p => ['source:submit', 'knowledge:submit', 'science:submit', 'community:article:submit'].includes(p))" to="/contribute">前往工作空间 →</RouterLink></section>
   <ol class="application-steps" aria-label="申请流程"><li><span>01</span><strong>介绍你的背景</strong><small>说明学习经历与资料来源</small></li><li><span>02</span><strong>等待资格审核</strong><small>在申请记录中查看处理意见</small></li><li><span>03</span><strong>开始知识共建</strong><small>通过后前往贡献工作台</small></li></ol>
   <p v-if="error" class="error-message" role="alert">{{ error }}</p>
   <p v-if="success" class="success-message" role="status">{{ success }}</p>

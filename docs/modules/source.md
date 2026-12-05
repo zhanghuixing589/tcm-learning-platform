@@ -1,5 +1,36 @@
 # 来源文件与解析
 
+## P6对象权限与用途核实（2026-12-04）
+
+SourceRead、SourceView和SourceOverviewView不再因持有source:review便在access缺失时展示专业维护或特权下载；有效对象能力由服务端access给出，原拥有者/公开版权的基础阅读逻辑保留。来源与科普共享文件不共享业务用途、审核/发布或生命周期，不把来源APPROVED或现有RAG许可标记当成科普发布/实际RAG入库资格。
+
+逐来源文件/阅读指针/版权标记/证据/共享科普关联与待核用途见[P6核实清单](../superpowers/plans/P6-migration-verification.md)。未改变正式来源用途或自动授予新资格。
+
+## 当前代码分层（2026-12-04）
+
+- `source/api`：SourceController、SourceReaderController、SourceInputController；接口不再直接执行文件查询。
+- `source/application`：SourceService、SourceAccess、SourceFiles、SourceImportService、SourceRights、SourceEvidence、SourceReader、SourceJobs。保留权限与事务编排；SourceAccess 的 JDBC 不向接口和技术适配公开。
+- `source/domain`：SourceLimits、SourceProcessing、ProcessingLeaseGuard、SourceHash；无 Spring、JDBC 和存储依赖。大小限制由 infrastructure/SourceConfiguration 绑定原配置键。
+- `source/infrastructure`：SourceObjectStore、SourceFileValidation、SourceFileMetadata、SourceArchive、EpubFiles、SourceParser、SourceReadingData、ReadingProductAccess、SourceRows、SourceScheduler、SourceStorageMigration。解析器依赖租约端口，阅读持久化不依赖应用授权服务。
+
+文件、存储与解析包测试在 `J/source/infrastructure/`，SourceProcessingIntegrationTest 与 SourceValidationV2Test 在 `J/source/application/`，原归档预算用例单独归入 infrastructure/SourceArchiveTest，未扩大生产方法可见性；来源任务租约/分段 Java 类型改为 `source/domain/SourceProcessing`，HTTP/内部处理 JSON 不变。存储迁移脚本已更新 CLI 全名。旧章节的扁平类名以此为当前路径索引。验收与剩余 SQL 耦合见[整理记录](../workflow/tasks/2026-12-04-source-science-layering.md)。
+
+## P4 目录分离及显式共享失效（2026-12-02）
+
+SourceJobs增加仅内部的claim(jobId)定向选取，复用完全相同的可执行条件、目标/版本、尝试数和租约回写校验；scheduler仍调用原claim()。用于科普隔离夹具时只领取本任务，不再延期其他队列。无新增HTTP领取入口；ScienceResourceIntegrationTest新增不领取/不推迟其他任务断言，共享SourceProcessing/Reading/Workflow与包安全回归继续保留。
+
+`/science`改读独立科普目录，原source-documents查询、来源详情/阅读/溯源路由保留。普通科普运营下架不改来源；明确共享文件/授权/医学证据失效时，SciencePublicationService逐对象校验同文件与SOURCE_ADMISSION专业范围，调用既有SourceService.suspend完成来源停用、知识限制、REMOVE_INDEX任务及通知审计。科普权限不代替来源权限；没有独立来源不会产生知识/RAG实体。见[科普模块](science.md)。
+
+## P3共享文件处理与阅读适配（2026-12-02，已完成）
+
+source/ReadingProductAccess抽取固定产物和单元查询，SourceReader仍先按来源权限/固定版本鉴权；SourceJobs兼容原来源Lease并支持独立科普修订目标，SourceParser与内部输入复用同一V2协议。V21只追加兼容关联，不改旧document/parse/edition/block/locator；科普专属文件无需来源记录。来源停用不传播科普状态，科普访问不走来源privileged。见[科普基础](science.md)、[契约](../../contracts/science-foundation.md)、[P3验证记录](../workflow/tasks/2026-12-02-role-permission-p3.md)。
+
+## P2来源权限及专业范围（2026-12-01）
+
+来源写入/上传/确认使用source:submit，选文摘录使用knowledge:submit；SourceAccess、SourceRights和SourceFiles的专业私有访问统一接ProfessionalAuthorizationService的source:review及主题/操作门禁。文件原上传者授权仍独立保存，专业访问通过关联来源核验；公开批准/有效/版权边界保留。待审页ProfessionalClassification支持补充主题；系统按冻结内容初判，预审确认后才能正式审核。历史无范围对象不补造授权，原科普目录切换留待P3/P4。
+
+不改变冻结解析/阅读版本、版权、批准覆盖、publicReading/publicDownload/quote/RAG权限与来源失效链。来源批准不创建知识/索引。接口与验收边界见[专业审核契约](../../contracts/professional-review.md)及[P2记录](../workflow/tasks/2026-12-01-role-permission-p2.md)。
+
 ## 科普中心阅读目录（2026-11-30，D25）
 
 前端ScienceCenterView.vue/science-center.css独立/science，读取stageApi.sources({approved:true,...})，支持标题、书籍/文档分类及分页；PortalLayout新增导航。BOOK为书籍，其余四个既有类型为文档，不增加来源类型。阅读入口只在公开阅读授权及readingEditionId存在时展示，其余查看书目；原SourceOverviewView/SourceReaderView及SourceRights服务继续逐次校验，无权限扩展。

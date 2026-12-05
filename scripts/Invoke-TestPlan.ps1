@@ -24,6 +24,9 @@ function Invoke-TestPlan {
     }
     try {
         if ($Plan.workflow) { Run-Step 'workflow' $shell @('-NoProfile','-File',(Join-Path $PSScriptRoot 'tests/workflow.Tests.ps1')) $root }
+        if ($Plan.PSObject.Properties.Name -contains 'permissionAudit' -and $Plan.permissionAudit) {
+            Run-Step 'permission-audit' $Python @('-m','unittest','discover','-s','scripts/tests','-p','test_role_permission_*.py') $root
+        }
         if ($Plan.backend.Count -gt 0) {
             # Child shell contains legacy test-backend.ps1's exit and environment changes.
             Run-Step 'backend' $shell @('-NoProfile','-File',(Join-Path $PSScriptRoot 'test-backend.ps1'),'-JavaHome',$JavaHome,'-Maven',$Maven,'-TestPattern',($Plan.backend -join ',')) $root

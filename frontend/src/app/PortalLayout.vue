@@ -59,11 +59,11 @@ watch(() => [route.path, route.query.q], () => {
       <RouterLink to="/science">科普中心</RouterLink>
       <RouterLink to="/community">科普社区</RouterLink>
       <template v-if="session.user"
-        ><details ref="workspaceMenu" class="nav-workspace"><summary>工作空间</summary><div class="workspace-links"><RouterLink to="/contribute">贡献工作台</RouterLink
+        ><details ref="workspaceMenu" class="nav-workspace"><summary>工作空间</summary><div class="workspace-links"><RouterLink to="/science/contributions">我的科普投稿</RouterLink><RouterLink v-if="session.user.permissions.includes('science:review')" to="/science/operations">科普运营</RouterLink><RouterLink v-if="session.user.roles.includes('ADMIN')" to="/science/cases">专业争议协调</RouterLink><RouterLink to="/contribute">贡献工作台</RouterLink
         ><RouterLink
           v-if="
             session.user.permissions.some((p) =>
-              ['knowledge:review', 'community:moderate'].includes(p),
+              ['source:review', 'knowledge:review', 'community:article:history', 'science:review', 'science:professional:review'].includes(p),
             )
           "
           to="/reviews"

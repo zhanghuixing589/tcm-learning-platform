@@ -130,6 +130,14 @@ describe("authenticated API client", () => {
     expect(adapter).toHaveBeenCalledOnce();
     expect(adapter.mock.calls[0][0].headers.Authorization).toBeUndefined();
   });
+  it("does not retry or refresh a forbidden write after permission revocation", async () => {
+    const adapter = vi.fn(async (config: any) => { throw { response: { status: 403 }, config }; });
+    const client = createApiClient(adapter);
+    client.setToken("still-valid-session");
+    await expect(client.http.put("/admin/users/2/roles", { roles: ["ADMIN"] })).rejects.toBeDefined();
+    expect(adapter).toHaveBeenCalledOnce();
+    expect(client.getToken()).toBe("still-valid-session");
+  });
   it("reuses a refreshed token for a late 401 from an older request", async () => {
     let count = 0;
     const api = createApiClient(async (config: any) => {

@@ -1,6 +1,8 @@
 package cn.tcm.platform;
 
-import cn.tcm.platform.source.SourceJobs;
+import cn.tcm.platform.source.domain.SourceProcessing;
+
+import cn.tcm.platform.source.application.SourceJobs;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -39,7 +41,7 @@ class SourceWorkflowIntegrationTest {
     }
     private MockHttpServletRequestBuilder as(User u,MockHttpServletRequestBuilder b){return b.header("Authorization","Bearer "+u.token());}
     private JsonNode call(MockHttpServletRequestBuilder b,int status) throws Exception {return json.readTree(mvc.perform(b).andExpect(status().is(status)).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8)).path("data");}
-    private JsonNode body(User u,String method,String path,Map<String,?> data,int status) throws Exception {return call(as(u,(method.equals("PATCH")?patch(path):post(path)).contentType("application/json").content(json.writeValueAsString(data))),status);}
+    private JsonNode body(User u,String method,String path,Map<String,?> data,int status) throws Exception {if((status==200||status==409)&&path.matches("/api/v1/reviews/[0-9]+/(claim|decisions)"))ProfessionalReviewFixtures.task(db,u.id(),path.split("/")[4]);return call(as(u,(method.equals("PATCH")?patch(path):post(path)).contentType("application/json").content(json.writeValueAsString(data))),status);}
     private JsonNode upload(User u,String value) throws Exception {return call(as(u,multipart("/api/v1/files").file(new MockMultipartFile("file","source.txt","text/plain",value.getBytes(StandardCharsets.UTF_8)))),200);}
     private Map<String,Object> rights(){return Map.of("licenseType","AUTHORIZED","copyrightSource","来源测试作者","authorizationScope","阅读、下载与引用测试授权","publicReadingAllowed",true,"publicDownloadAllowed",true,"quoteDisplayAllowed",true,"ragUseAllowed",false);}
     private JsonNode create(User u,String file) throws Exception {return body(u,"POST","/api/v1/source-documents",Map.of("title","中医资料","sourceType","BOOK","fileId",file,"rights",rights()),200);}
@@ -104,9 +106,9 @@ class SourceWorkflowIntegrationTest {
         var lease=jobs.claim(); assertThat(lease).isNotNull();
         db.update("UPDATE async_jobs SET lease_until=UTC_TIMESTAMP(3)-INTERVAL 1 SECOND WHERE id=?",lease.id());
         call(as(admin,post("/api/v1/admin/jobs/"+lease.id()+"/retries")),200);
-        assertThat(jobs.complete(lease,List.of(new SourceJobs.ParsedSegment(1,"段落 1",null,"过期内容")),null)).isFalse();
+        assertThat(jobs.complete(lease,List.of(new SourceProcessing.ParsedSegment(1,"段落 1",null,"过期内容")),null)).isFalse();
         var second=jobs.claim(); assertThat(second.runToken()).isNotEqualTo(lease.runToken());
-        assertThat(jobs.complete(second,List.of(new SourceJobs.ParsedSegment(1,"段落 1",null,"已确认内容")),null)).isTrue();
+        assertThat(jobs.complete(second,List.of(new SourceProcessing.ParsedSegment(1,"段落 1",null,"已确认内容")),null)).isTrue();
         assertThat(call(as(a,get("/api/v1/source-documents/"+doc+"/segments")),200).path("items").get(0).path("body").asText()).isEqualTo("已确认内容");
         JsonNode another=call(as(a,post("/api/v1/source-documents/"+doc+"/parse")),200);
         assertThat(another.path("id").asText()).isNotEqualTo(run.path("id").asText());
@@ -121,20 +123,22 @@ class SourceWorkflowIntegrationTest {
         assertThat(call(as(a,get("/api/v1/source-documents/"+doc)),200).path("parseRun").path("errorMessage").asText()).contains("暂不可用");
         call(as(a,post("/api/v1/admin/jobs/"+lease.id()+"/retries")),403);
         call(as(admin,post("/api/v1/admin/jobs/"+lease.id()+"/retries")),200);
-        var retry=jobs.claim(); jobs.complete(retry,List.of(new SourceJobs.ParsedSegment(1,"段落 1",null,"重试成功")),null);
+        var retry=jobs.claim(); jobs.complete(retry,List.of(new SourceProcessing.ParsedSegment(1,"段落 1",null,"重试成功")),null);
         assertThat(db.queryForObject("SELECT COUNT(*) FROM async_job_attempts WHERE job_id=?",Integer.class,lease.id())).isEqualTo(2);
     }
     @Test void privateListsAndApprovedFilesRespectProfessionalPermission() throws Exception {
-        User a=user("CONTRIBUTOR"),reader=user("LEARNER"),admin=user("ADMIN"),reviewer=user("REVIEWER");
+        User a=user("CONTRIBUTOR"),reader=user("LEARNER"),admin=user("ADMIN"),reviewer=user("PROFESSIONAL_REVIEWER");
         String file=upload(a,"公开筛选").path("id").asText(),doc=create(a,file).path("id").asText();
         call(as(reader,get("/api/v1/source-documents/"+doc)),404); call(as(admin,get("/api/v1/source-documents/"+doc)),404);
-        call(as(reviewer,get("/api/v1/source-documents/"+doc)),200);
+        call(as(reviewer,get("/api/v1/source-documents/"+doc)),404);call(as(reviewer,get("/api/v1/files/"+file)),404);
+        db.update("INSERT INTO review_tasks(document_id,submitted_by) VALUES(?,?)",doc,a.id());ProfessionalReviewFixtures.target(db,reviewer.id(),"document_id",doc);
+        call(as(reviewer,get("/api/v1/source-documents/"+doc)),200);mvc.perform(as(reviewer,get("/api/v1/files/"+file))).andExpect(status().isOk());
         db.update("UPDATE source_documents SET review_state='APPROVED' WHERE id=?",doc);
         call(as(reader,get("/api/v1/source-documents/"+doc)),200);
         mvc.perform(as(reader,get("/api/v1/files/"+file))).andExpect(status().isOk());
         body(reviewer,"POST","/api/v1/source-documents/"+doc+"/suspend",Map.of("reason","书目存疑"),200);
         call(as(reader,get("/api/v1/source-documents/"+doc)),404);
-        mvc.perform(as(reader,get("/api/v1/files/"+file))).andExpect(status().isNotFound());
+        mvc.perform(as(reader,get("/api/v1/files/"+file))).andExpect(status().isNotFound());mvc.perform(as(reviewer,get("/api/v1/files/"+file))).andExpect(status().isNotFound());
     }
     @Test void uploadRejectsSpoofedUtf8CorruptOfficeAndOversizedBytes() throws Exception {
         User a=user("CONTRIBUTOR");
@@ -171,7 +175,7 @@ class SourceWorkflowIntegrationTest {
         body(a,"POST","/api/v1/source-documents",Map.of("title","任意路径","sourceType","WEB","sourceUrl","file:///C:/secret"),400);
     }
     @Test void suspendingSourceListsAndDisablesDependentPublishedKnowledge() throws Exception {
-        User a=user("CONTRIBUTOR"),reviewer=user("REVIEWER");
+        User a=user("CONTRIBUTOR"),reviewer=user("PROFESSIONAL_REVIEWER");
         String doc=create(a,upload(a,"停用影响").path("id").asText()).path("id").asText();
         db.update("UPDATE source_documents SET review_state='APPROVED' WHERE id=?",doc);
         db.update("INSERT INTO content_resources(resource_type,owner_id) VALUES('KNOWLEDGE',?)",a.id());
@@ -180,6 +184,7 @@ class SourceWorkflowIntegrationTest {
         long revision=db.queryForObject("SELECT MAX(id) FROM content_revisions WHERE resource_id=?",Long.class,resource);
         db.update("UPDATE content_resources SET visibility_status='PUBLISHED',published_revision_id=? WHERE id=?",revision,resource);
         db.update("INSERT INTO revision_evidence(revision_id,document_id,location_label,quote_text) VALUES(?,?,'第一节','原文')",revision,doc);
+        db.update("INSERT INTO review_tasks(document_id,submitted_by) VALUES(?,?)",doc,a.id());ProfessionalReviewFixtures.target(db,reviewer.id(),"document_id",doc);
         JsonNode impact=body(reviewer,"POST","/api/v1/source-documents/"+doc+"/suspend",Map.of("reason","来源存在勘误"),200);
         assertThat(impact.path("affectedResources").get(0).path("id").asText()).isEqualTo(""+resource);
         assertThat(db.queryForObject("SELECT visibility_status FROM content_resources WHERE id=?",String.class,resource)).isEqualTo("SUSPENDED");

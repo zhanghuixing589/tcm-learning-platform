@@ -1,5 +1,43 @@
 # 模块索引
 
+## P6最终角色切换入口（2026-12-04）
+
+V26__retire_legacy_role_permissions.sql、ReviewService/CommunityArticleService的community:article:history、ProfessionalAuthorizationService专业身份门禁；前端AdminLayout/PortalLayout/router及资格入口同步。显式本地账号计划/apply/rollback为scripts/role_permission_cutover.py，真实MySQL工具回归在scripts/tests/test_role_permission_cutover.py（P6_MYSQL_TESTS=1），追加迁移回归RolePermissionMigrationTest。Test-Policy将该工具归入permissionAudit与workflow；身份/迁移/契约保守全层覆盖。[契约](contracts/role-permission-cutover.md)，[本轮记录](docs/workflow/tasks/2026-12-04-role-permission-p6-cutover.md)。其余P0—P5段落保留历史阶段状态。
+
+## P6核实与旧ARTICLE过渡（2026-12-04）
+
+[唯一核实清单](docs/superpowers/plans/P6-migration-verification.md)集中管理用户确认职责、逐账号/专业范围/来源/历史审核、非授权建议和正式迁移准入。只读入口scripts/role_permission_audit.py、generate_p6_verification.py，单测scripts/tests/test_role_permission_*.py；Test-Policy/Invoke-TestPlan接入质量检查，不自动启服务或迁移数据。ReviewService旧ARTICLE领取/裁决409暂停、历史查询保留；F/knowledge/ReviewView与SourceRead/SourceView/SourceOverviewView同步。J/P6MigrationVerificationTest在专用UUID schema演练幂等、范围、完整性和回退；浏览器legacy-article-pause与role-cutover-rehearsal验收。真实迁移/删除旧权限未执行。
+
+## science/source 当前分层（2026-12-04）
+
+Java 当前入口：`science/api/ScienceController`；`science/application/{ScienceService,ScienceReviewService,ScienceCaseService,SciencePublicationService,ScienceRiskPolicy,ScienceReader}`；`science/domain/ScienceRiskRules`；`science/infrastructure/{ScienceRepository,ScienceVisibility}`。来源 Controller 在 `source/api`，服务及权限/事务在 `source/application`，租约/限制/摘要在 `source/domain`，文件/解析/存储/产物/调度在 `source/infrastructure`。具体类清单见[来源](docs/modules/source.md)和[科普](docs/modules/science.md)。下方历史交付中的扁平类名以此定位；表、HTTP 和业务流程不变。[整理记录](docs/workflow/tasks/2026-12-04-source-science-layering.md)。
+
+## P5 社区权限与圈子兼容（2026-12-04，已完成）
+
+V25拆出community:post:pin；CommunitySectionService/PostService、CommunityPostRepository.Grantee.pinManager、CommunityArticleService公开能力及PersonalCenterService间接读取接入。profile仍按精确owner_id，旧ARTICLE审核保留community:moderate，分区/政策/话题/额度配置权限不扩散；无新增治理端点。契约见[社区权限](contracts/community-role-permissions.md)，执行见[P5检查点](docs/workflow/tasks/2026-12-03-role-permission-p5.md)。专项复用CommunityWorkflow/Article/Concurrency、RolePermissionMigration与CommunityReader测试，新增e2e/community-role-permission.spec.ts；Test-Policy保留社区全层覆盖，并将社区能力消费者纳入共享资源回归。
+
+## P4 科普审核发布与复核（2026-12-03，已完成）
+
+science/{ScienceReviewService,ScienceRiskPolicy,ScienceCaseService,SciencePublicationService}与原ScienceController/Service/Repository/Reader；content/ReviewService/ReviewDtos、identity/application/ProfessionalAuthorizationService。V22—V24追加独立任务目标、风险/专业意见、发布/下架/复核和轮次隔离。F/modules/knowledge/{ScienceCenterView,ScienceEditorView,ScienceContributionsView,ScienceOperationsView,ScienceCasesView,ScienceReviewPanel,ScienceOverviewView}.vue及scienceApi.ts、router/PortalLayout入口；纯阅读组件复用，来源路由保留。见[当前模块](docs/modules/science.md)、[流程契约](contracts/science-workflow.md)、[执行检查点](docs/workflow/tasks/2026-12-02-role-permission-p4.md)。测试选择含科普审核/发布/安全/并发/通知回滚，DDL和共享权限变化按全栈回归。
+
+## P3 独立科普基础（2026-12-02，历史交付）
+
+science/{ScienceController,ScienceService,ScienceRepository,ScienceReader}及source/ReadingProductAccess；V21新增science_resources/science_revisions/science_revision_processing/science_reading_progress/file_processing_products/file_risk_impacts，兼容追加阅读版本和任务目标。复用SourceJobs/SourceParser/SourceInputController/SourceReadingData/SourceFiles/SourceReader；前端仅knowledge/scienceApi.ts类型封装，旧/science目录不切换。测试ScienceResourceIntegrationTest/ScienceReaderTest/ScienceMigrationTest及来源共享链；[模块文档](docs/modules/science.md)、[契约](contracts/science-foundation.md)、[检查点](docs/workflow/tasks/2026-12-02-role-permission-p3.md)。审核/发布与目录切换仍待P4。
+
+## P2专业范围与来源、知识权限入口（2026-12-02验收完成）
+
+集中服务identity/application/ProfessionalAuthorizationService及identity/api/ProfessionalAuthorizationController；追加V19专业目录/授权/任务范围、V20归类事件。消费者source/{SourceAccess,SourceRights,SourceFiles,SourceService,SourceImportService,SourceReader}、knowledge/application/{KnowledgeService,KnowledgeProposals,KnowledgeReading}、content/{ReviewService,ReviewDtos}。前端admin/AdminProfessionalView、knowledge/{professionalApi,ProfessionalClassification,ReviewView}及投稿页/路由；契约见[专业审核](contracts/professional-review.md)。
+
+专项ProfessionalAuthorizationIntegrationTest、ProfessionalReviewFixtures、RolePermissionMigrationTest；复用来源/知识/提案/身份与前端既有测试。identity、contracts、新Java测试和迁移仍保守触发完整后端/前端/AI；共享来源/知识链已补选ProfessionalAuthorizationIntegrationTest，并扩展workflow自检。P1下方“P2尚未实施”保留为当时验收状态，当前验收进展见DEVELOPMENT_STATE和P2检查点。
+
+## P1角色权限基础入口（2026-12-01，已验收）
+
+identity的IdentityDtos/IdentityService与V18__role_permission_foundation.sql；前端modules/admin/AdminUsersView、shared/roles.ts、account/ProfileHero与ContributionQualification。新增RolePermissionMigrationTest及e2e/role-permission.spec.ts、seed-role-permission.py，复用现有身份/个人中心/会话测试。契约见[角色权限基础](contracts/role-permission-foundation.md)；P2范围与科普新业务尚未实施。测试选择仍由identity/contracts/迁移/测试源码保守触发完整相关层，无Test-Policy规则变更。
+
+## 角色权限设计入口（2026-12-01，D34，历史设计入口）
+
+[六类平台角色与圈子关系授权](docs/superpowers/specs/2026-12-01-role-permission-design.md)覆盖identity/source/content/knowledge/community与科普业务边界，旧角色兼容及实施切片见第十至十三节。基础实现已由上方P1更新，其余设计中的专业范围和科普实体不当成已实现。
+
 D33：社区PostFeed在首页/分区/话题仅请求POST，推荐/关注/最新/热门四标签；推荐/最新复用现有排序，关注/热门占位。测试入口为F/modules/community/communityUi.test.ts和frontend/e2e/community-social-tabs.spec.ts，原文章API保留。见[本次任务](docs/workflow/tasks/2026-12-01-community-social-tabs.md)。
 
 ## 社区Tag前台发布与聚合（2026-11-30）
@@ -72,7 +110,7 @@ source新增backend/.../source/EpubFiles.java与ai-service/app/epub.py；由Sour
 |---|---|---|---|---|---|---|
 | identity 身份、角色、资格 | modules/account/AuthView.vue、ApplicationsView.vue；modules/admin；shared/stores/session.ts | identity/api/{Auth,Account,AdminIdentity}Controller.java | sys_users、sys_roles、sys_permissions、sys_user_roles、sys_role_permissions、sys_role_applications、auth_refresh_tokens | /auth/*、/me、/me/role-applications、/admin/users | J/IdentityIntegrationTest.java、SessionExpirationTest.java、RegistrationPasswordValidationTest.java、RoleValidationTest.java；F/modules/account/passwordPolicy.test.ts、F/shared/api/client.test.ts、F/router/access.test.ts | [身份](docs/modules/identity.md)；已实现 |
 | account 私人管理、公开主页、资源互动 | modules/account/AccountView.vue、AccountCircles.vue、AccountPreferences.vue、account-center.css、AccountSettingsView.vue、avatarState.ts、ArticleEditorView.vue、PublicProfileView.vue、public-profile.css、RelationshipList.vue、FollowButton.vue | account/api/PersonalCenterController.java；PersonalCenterService.publicSummary限制公开角色 | user_follows、resource_bookmarks、resource_likes、user_resource_history、content_resources、content_revisions、community_post_profiles | /me/profile-summary、/me/articles、/resources/{id}、/users/{id}/*；/account默认收藏，profile/qualification/circles/security/privacy为私人栏目 | J/PersonalCenterIntegrationTest.java；F/modules/account/{personalCenter,avatarState,AccountView,AccountCircles,AccountContent,ArticleEditorView,Relationships,PublicProfileView}.test.ts；frontend/e2e/{personal-center,personal-relationships,profile-home,public-profile-design,account-center-design,avatar-sync}.spec.ts | [个人中心](docs/modules/account.md)；D32统一公开与私人边界 |
-| source 来源文件、解析与停用 | modules/knowledge/{SourceView,WorkbenchView,JobsView}.vue | source/{SourceController,SourceService,SourceJobs,SourceParser}.java | file_objects、file_upload_grants、source_documents、document_parse_runs、document_segments、async_jobs、async_job_attempts | /files、/source-documents、/admin/jobs | J/SourceWorkflowIntegrationTest.java；F/modules/knowledge/SourceView.test.ts；ai-service/tests/test_documents.py | [来源](docs/modules/source.md)；已实现 |
+| source 来源文件、解析与停用 | modules/knowledge/{SourceView,WorkbenchView,JobsView}.vue | source/api/SourceController.java；source/application/{SourceService,SourceJobs}.java；source/infrastructure/SourceParser.java | file_objects、file_upload_grants、source_documents、document_parse_runs、document_segments、async_jobs、async_job_attempts | /files、/source-documents、/admin/jobs | J/SourceWorkflowIntegrationTest.java；F/modules/knowledge/SourceView.test.ts；ai-service/tests/test_documents.py | [来源](docs/modules/source.md)；已实现 |
 | content 版本、审核与依据 | modules/knowledge/{ReviewsView,ReviewView}.vue | content/{ReviewController,ReviewService,ContentSupport}.java | content_resources、content_revisions、revision_evidence、review_tasks、review_events、resource_feedback | /reviews；文章编辑入口在 account，知识草稿在 knowledge | J/KnowledgeWorkflowIntegrationTest.java、SourceWorkflowIntegrationTest.java、PersonalCenterIntegrationTest.java；F/modules/knowledge/{ReviewView,FeedbackQueue}.test.ts | [内容](docs/modules/content.md)；已实现的通用审核 |
 | knowledge 知识中心、药材方剂、纠错 | modules/knowledge/{api.ts,taxonomyApi.ts,KnowledgeTaxonomyAdminView.vue,KnowledgeListView.vue,KnowledgeCatalogCard.vue,KnowledgeTypeIcon.vue,KnowledgeDetailView.vue,KnowledgeRead.vue,KnowledgeEvidence.vue,herbImages.ts,KnowledgeEditorView.vue,FormulaCompareView.vue,FormulaSelectionBar.vue,formulaShelf.ts,library.ts,library.css} | knowledge/api/{KnowledgeController,KnowledgeTaxonomyController}.java、knowledge/application/{KnowledgeService,KnowledgeTaxonomy}.java | knowledge_entries、knowledge_aliases、knowledge_revision_names、knowledge_revision_aliases、herb_profiles、formula_profiles、formula_ingredients、knowledge_relations；复用content_categories/content_tags/revision_tags（V10列与约束） | /knowledge、/knowledge/categories、/knowledge/tags、/admin/knowledge/*、/contributions/knowledge、/formulas/* | J/{KnowledgeWorkflowIntegrationTest,KnowledgeTaxonomyIntegrationTest,KnowledgeTaxonomyMigrationTest}.java；F/modules/knowledge/{editor,KnowledgeEditorView,KnowledgeTaxonomyAdminView,KnowledgeDetailView,KnowledgeListView,KnowledgeCatalogCard,KnowledgeEvidence,FormulaCompareView,formulaShelf}.test.ts；frontend/e2e/{stage-two,knowledge-library,knowledge-taxonomy}.spec.ts（后两者显式隔离环境启用） | [知识](docs/modules/knowledge.md)；已实现 |
 | platform 通用响应、可见性、运维能力及 AI 内部入口 | shared/api；router；app；modules/knowledge/JobsView.vue | common/；operations/CapabilitiesController.java；任务在 source/ | sys_audit_logs、async_jobs、async_job_attempts（通知表预建不等于有通知 API） | /capabilities、/actuator/health/*；AI /internal/v1/health/*、/capabilities、/parse | 全部 J 测试；F/shared/api/client.test.ts、router/access.test.ts；ai-service/tests/test_health.py | [平台](docs/modules/platform.md)；部分实现 |

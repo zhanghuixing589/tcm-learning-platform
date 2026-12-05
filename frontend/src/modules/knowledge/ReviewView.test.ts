@@ -9,7 +9,7 @@ import { testPolicy } from "../community/testFixtures";
 import ReviewView from "./ReviewView.vue";
 
 afterEach(() => vi.restoreAllMocks());
-async function page(submittedBy: string) {
+async function page(submittedBy: string, kind: "SOURCE" | "ARTICLE" = "SOURCE", reviewerId: string | null = "1") {
   const pinia = createPinia();
   useSessionStore(pinia).user = {
     id: "1",
@@ -26,10 +26,10 @@ async function page(submittedBy: string) {
     revisionId: null,
     documentId: "5",
     title: "学习资料",
-    kind: "SOURCE" as const,
+    kind,
     submittedBy,
     submitterName: "作者",
-    reviewerId: "1",
+    reviewerId,
     status: "PENDING",
     reviewNote: null,
     lockVersion: 7,
@@ -50,14 +50,36 @@ async function page(submittedBy: string) {
   await router.push("/reviews/8");
   const wrapper = mount(ReviewView, { global: { plugins: [pinia, router] } });
   await flushPromises();
-  return { wrapper, decide };
+  return { wrapper, decide, router, value };
 }
+it.each([null,"1"])("keeps legacy ARTICLE history visible without claim or decision controls when reviewer=%s",async(reviewer)=>{
+  const {wrapper,decide}=await page("2","ARTICLE",reviewer);
+  try {expect(wrapper.text()).toContain("旧文章审核已暂停");expect(wrapper.text()).toContain("学习资料");expect(wrapper.text()).not.toContain("领取审核任务");expect(wrapper.find('form').exists()).toBe(false);expect(decide).not.toHaveBeenCalled();}
+  finally {wrapper.unmount();}
+});
 it("blocks self review even when a task was already assigned to the current user", async () => {
   const { wrapper, decide } = await page("1");
   expect(wrapper.text()).toContain("不能审核本人提交的内容");
   expect(wrapper.find("form").exists()).toBe(false);
   expect(decide).not.toHaveBeenCalled();
   wrapper.unmount();
+});
+it("removes the old review form after scope revocation rejects the decision", async () => {
+  const { wrapper, decide } = await page("2");
+  vi.spyOn(api.http, 'get').mockResolvedValue({ data: { data: { id: '1', roles: ['PROFESSIONAL_REVIEWER'], permissions: ['knowledge:review'] } } });
+  decide.mockRejectedValue({ isAxiosError: true, response: { status: 403, data: { message: '专业范围已撤销' } } });
+  await wrapper.get('#review-note').setValue('核对依据'); await wrapper.get('form').trigger('submit'); await flushPromises();
+  expect(wrapper.find('form').exists()).toBe(false); expect(wrapper.text()).toContain('专业范围已撤销'); wrapper.unmount();
+});
+it("does not let a late 403 from the previous task clear the new task", async () => {
+  const { wrapper, decide, router, value } = await page("2");
+  let reject!: (reason: unknown) => void;
+  decide.mockImplementation(() => new Promise((_, fail) => { reject = fail; }));
+  await wrapper.get('#review-note').setValue('旧任务意见'); await wrapper.get('form').trigger('submit');
+  vi.mocked(stageApi.review).mockResolvedValue({ ...value, id: '9', documentId: '6', title: '新任务', lockVersion: 2 });
+  await router.push('/reviews/9'); await flushPromises();
+  reject({ isAxiosError: true, response: { status: 403, data: { message: '旧范围失效' } } }); await flushPromises();
+  expect(wrapper.text()).toContain('新任务'); expect(wrapper.find('form').exists()).toBe(true); expect(wrapper.text()).not.toContain('旧范围失效'); wrapper.unmount();
 });
 it("requires a review note and sends the currently displayed optimistic lock version", async () => {
   const { wrapper, decide } = await page("2");

@@ -53,7 +53,7 @@ class CommunityTopicIntegrationTest {
   long admin=account("ADMIN"),author=account("CONTRIBUTOR"),reader=account("LEARNER");
   long reviewer=account("LEARNER");
   long reviewRole=sql.insert("INSERT INTO sys_roles(code,name) VALUES(?,'话题审核测试')","TOPIC_REVIEW_"+UUID.randomUUID().toString().substring(0,8));
-  db.update("INSERT INTO sys_role_permissions(role_id,permission_id) SELECT ?,id FROM sys_permissions WHERE code='community:moderate'",reviewRole);
+  db.update("INSERT INTO sys_role_permissions(role_id,permission_id) SELECT ?,id FROM sys_permissions WHERE code='community:article:history'",reviewRole);
   db.update("INSERT INTO sys_user_roles(user_id,role_id) VALUES(?,?)",reviewer,reviewRole);
   String topic=call(admin,body(post("/api/v1/admin/community/topics"),input("文章标签"+UUID.randomUUID())),201).path("id").asText();
   String section=db.queryForObject("SELECT CAST(id AS CHAR) FROM community_sections WHERE code='purpose-insights'",String.class);
@@ -65,7 +65,9 @@ class CommunityTopicIntegrationTest {
   call(author,body(post(path+"/submit").header("Idempotency-Key",UUID.randomUUID().toString()),lock),200);
   call(author,body(patch(path),Map.of("title","不应改写","body","冻结正文","baseRevisionId",draft.path("revisionId").asText(),"lockVersion",draft.path("lockVersion").asInt()+1,"topicIds",List.of())),409);
   String task=db.queryForObject("SELECT CAST(id AS CHAR) FROM review_tasks WHERE revision_id=?",String.class,draft.path("revisionId").asText());
-  call(reviewer,body(post("/api/v1/reviews/"+task+"/decisions"),Map.of("lockVersion",0,"decision","APPROVED","note","已核对话题及正文")),200);
+  call(reviewer,body(post("/api/v1/reviews/"+task+"/decisions"),Map.of("lockVersion",0,"decision","APPROVED","note","旧入口已暂停")),409);
+  // Historical publication fixture only; no new legacy approval is allowed by the API.
+  CommunityArticleFixtures.historicalDecisionFixture(db,reviewer,task,"APPROVED");
   assertThat(call(reader,get("/api/v1/posts").param("topicId",topic),200).path("total").asInt()).isEqualTo(1);
   var current=call(author,get(path),200);
   var revised=call(author,body(post(path+"/revise").header("Idempotency-Key",UUID.randomUUID().toString()),Map.of("baseRevisionId",current.path("revisionId").asText(),"lockVersion",current.path("lockVersion").asInt())),200);

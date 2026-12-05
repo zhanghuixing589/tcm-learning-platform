@@ -51,7 +51,7 @@ async function setup() {
   const session = useSessionStore();
   session.user = {
     id: "me",
-    permissions: ["contribution:submit"],
+    permissions: ["knowledge:submit"],
   } as typeof session.user;
   const router = createRouter({
     history: createMemoryHistory(),

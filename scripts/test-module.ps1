@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory=$true)][ValidateSet('all','identity','account','source','content','knowledge','operations','common','community','qa','learning','recommendation')][string[]]$Module,
+    [Parameter(Mandatory=$true)][ValidateSet('all','identity','account','source','science','content','knowledge','operations','common','community','qa','learning','recommendation')][string[]]$Module,
     [ValidateSet('backend','frontend','ai')][string[]]$Layer = @('backend','frontend','ai'),
     [switch]$PlanOnly,
     [string]$JavaHome = 'D:\develop\Java\jdk-17',

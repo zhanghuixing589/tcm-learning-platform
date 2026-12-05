@@ -1,5 +1,6 @@
 package cn.tcm.platform;
 
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -22,8 +23,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class SourceReadingIntegrationTest {
     @Autowired MockMvc mvc; @Autowired ObjectMapper json; @Autowired JdbcTemplate db;
     @Autowired PasswordEncoder encoder; @Autowired org.mybatis.spring.SqlSessionTemplate sqlSession;
-    @Autowired cn.tcm.platform.source.SourceJobs jobs;
-    @Autowired cn.tcm.platform.source.SourceReadingData readingData;
+    @Autowired cn.tcm.platform.source.application.SourceJobs jobs;
+    @Autowired cn.tcm.platform.source.infrastructure.SourceReadingData readingData;
     record User(long id,String token){}
     private User user(String role) throws Exception {
         String name="reader_"+UUID.randomUUID().toString().replace("-", "");
@@ -38,6 +39,7 @@ class SourceReadingIntegrationTest {
         return json.readTree(mvc.perform(request).andExpect(status().is(expected)).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8)).path("data");
     }
     private JsonNode body(User user,String path,Map<String,?> input,int expected) throws Exception {
+        if((expected==200||expected==409)&&path.matches("/reviews/[0-9]+/(claim|decisions)"))ProfessionalReviewFixtures.task(db,user.id(),path.split("/")[2]);
         return call(post("/api/v1"+path).header("Authorization","Bearer "+user.token()).contentType("application/json").content(json.writeValueAsString(input)),expected);
     }
     private String upload(User user) throws Exception {
@@ -66,7 +68,7 @@ class SourceReadingIntegrationTest {
     }
     @Test void ownerCanRetryWaitingFailureWithoutGrantingOtherContributorsAccess()throws Exception{
         var owner=user("CONTRIBUTOR");var other=user("CONTRIBUTOR");var doc=body(owner,"/source-documents/confirm",confirmation(upload(owner),UUID.randomUUID().toString()),200);String id=doc.path("id").asText();long run=Long.parseLong(doc.path("parseRun").path("id").asText());long job=db.queryForObject("SELECT id FROM async_jobs WHERE document_id=? AND job_type='PARSE'",Long.class,id);String token=UUID.randomUUID().toString();db.update("UPDATE async_jobs SET status='RUNNING',run_token=?,lease_until=UTC_TIMESTAMP(3)+INTERVAL 90 SECOND,attempt_count=1 WHERE id=?",token,job);
-        var lease=new cn.tcm.platform.source.SourceJobs.Lease(job,Long.parseLong(id),run,token);assertThat(jobs.complete(lease,null,"转换未完成，请重试")).isTrue();body(other,"/source-documents/"+id+"/parse/retry",Map.of(),404);var retry=body(owner,"/source-documents/"+id+"/parse/retry",Map.of(),200);assertThat(retry.path("processingJob").path("status").asText()).isEqualTo("QUEUED");assertThat(jobs.complete(lease,List.of(new cn.tcm.platform.source.SourceJobs.ParsedSegment(1,null,null,"旧执行结果")),null)).isFalse();
+        var lease=new cn.tcm.platform.source.domain.SourceProcessing.Lease(job,Long.parseLong(id),run,token);assertThat(jobs.complete(lease,null,"转换未完成，请重试")).isTrue();body(other,"/source-documents/"+id+"/parse/retry",Map.of(),404);var retry=body(owner,"/source-documents/"+id+"/parse/retry",Map.of(),200);assertThat(retry.path("processingJob").path("status").asText()).isEqualTo("QUEUED");assertThat(jobs.complete(lease,List.of(new cn.tcm.platform.source.domain.SourceProcessing.ParsedSegment(1,null,null,"旧执行结果")),null)).isFalse();
     }
     record Book(String document,String edition,String unit,String block,String run){}
     private Book book(User owner) throws Exception {
@@ -76,7 +78,7 @@ class SourceReadingIntegrationTest {
         var cap=Map.of("hasToc",true,"hasImages",false,"hasTables",false,"hasFootnotes",false,"textSelectable",true,"searchable",true,"preciseCitationSupported",true,"fontSizeAdjustable",true);
         String text="桂枝😀汤，解肌发表。";var unit=Map.of("unitNo",1,"unitType","CHAPTER","title","辨太阳病","nodes",List.of(Map.of("type","paragraph","id","u1-b1","children",List.of(Map.of("type","text","text",text)))),"blocks",List.of(Map.of("blockNo",1,"localId","u1-b1","text",text)),"capabilities",cap,"availableReadingModes",List.of("STRUCTURED"),"warnings",List.of());
         var reading=json.createObjectNode();reading.put("schemaVersion",2);reading.put("format","EPUB");reading.put("layoutMode","REFLOWABLE");reading.put("overallOutcome","SUCCEEDED");reading.set("capabilities",json.valueToTree(cap));reading.set("availableReadingModes",json.valueToTree(List.of("STRUCTURED")));reading.set("units",json.valueToTree(List.of(unit)));reading.set("outline",json.valueToTree(List.of(Map.of("title","辨太阳病","unitNo",1,"children",List.of()))));reading.set("metadata",json.createObjectNode());reading.set("stages",json.createObjectNode());reading.set("warnings",json.createArrayNode());
-        assertThat(jobs.completeDocument(new cn.tcm.platform.source.SourceJobs.Lease(jid,Long.parseLong(id),Long.parseLong(run),token),new cn.tcm.platform.source.SourceParser.DocumentResult(List.of(new cn.tcm.platform.source.SourceJobs.ParsedSegment(1,null,"辨太阳病",text)),reading,List.of()),null)).isTrue();
+        assertThat(jobs.completeDocument(new cn.tcm.platform.source.domain.SourceProcessing.Lease(jid,Long.parseLong(id),Long.parseLong(run),token),new cn.tcm.platform.source.infrastructure.SourceParser.DocumentResult(List.of(new cn.tcm.platform.source.domain.SourceProcessing.ParsedSegment(1,null,"辨太阳病",text)),reading,List.of()),null)).isTrue();
         var r=call(get("/api/v1/source-documents/"+id+"/reader").header("Authorization","Bearer "+owner.token()),200);String eid=r.path("edition").path("id").asText(),uid=r.path("units").get(0).path("id").asText();String bid=db.queryForObject("SELECT id FROM source_reading_blocks WHERE edition_id=?",String.class,eid);return new Book(id,eid,uid,bid,run);
     }
     private Map<String,Object> selection(Book b,String quote,int start,int end){return Map.of("editionId",b.edition(),"ranges",List.of(Map.of("blockId",b.block(),"start",start,"end",end)),"quoteText",quote);}
@@ -101,15 +103,15 @@ class SourceReadingIntegrationTest {
         assertThat(db.queryForObject("SELECT review_state FROM source_documents WHERE id=?",String.class,b.document())).isEqualTo("DRAFT");assertThat(db.queryForObject("SELECT COUNT(*) FROM review_tasks WHERE document_id=?",Long.class,b.document())).isZero();
     }
     @Test void referenceOnlyApprovalDoesNotGrantPrecisionExtraction() throws Exception {
-        var owner=user("CONTRIBUTOR");var reviewer=user("REVIEWER");var b=book(owner);body(owner,"/source-documents/"+b.document()+"/submit",Map.of(),200);String task=db.queryForObject("SELECT id FROM review_tasks WHERE document_id=?",String.class,b.document());var review=call(get("/api/v1/reviews/"+task).header("Authorization","Bearer "+reviewer.token()),200);
+        var owner=user("CONTRIBUTOR");var reviewer=user("PROFESSIONAL_REVIEWER");var b=book(owner);body(owner,"/source-documents/"+b.document()+"/submit",Map.of(),200);String task=db.queryForObject("SELECT id FROM review_tasks WHERE document_id=?",String.class,b.document());ProfessionalReviewFixtures.task(db,reviewer.id(),task);var review=call(get("/api/v1/reviews/"+task).header("Authorization","Bearer "+reviewer.token()),200);
         body(reviewer,"/reviews/"+task+"/decisions",Map.of("lockVersion",0,"decision","APPROVED","note","只批准阅读参考","acknowledgedWarnings",List.of(),"approvedUse","REFERENCE_ONLY","approvedCoverage",Map.of("unitIds",List.of()),"coverageSnapshotHash",review.path("document").path("processingSummary").path("coverageSnapshotHash").asText()),200);
         var view=call(get("/api/v1/source-documents/"+b.document()+"/reader").header("Authorization","Bearer "+owner.token()),200);assertThat(view.path("capabilities").path("extract").asBoolean()).isFalse();body(owner,"/source-documents/"+b.document()+"/excerpts",selection(b,"桂枝",0,2),409);
     }
     @Test void reviewCoverageAndPublicFilePermissionAreSeparate() throws Exception {
-        var owner=user("CONTRIBUTOR");var reviewer=user("REVIEWER");var reader=user("LEARNER");var b=book(owner);
+        var owner=user("CONTRIBUTOR");var reviewer=user("PROFESSIONAL_REVIEWER");var reader=user("LEARNER");var b=book(owner);
         body(owner,"/source-documents/"+b.document()+"/submit",Map.of(),200);String task=db.queryForObject("SELECT id FROM review_tasks WHERE document_id=?",String.class,b.document());
         body(reviewer,"/reviews/"+task+"/decisions",Map.of("lockVersion",0,"decision","APPROVED","note","未选可靠范围"),409);
-        var detail=call(get("/api/v1/reviews/"+task).header("Authorization","Bearer "+reviewer.token()),200);String hash=detail.path("document").path("processingSummary").path("coverageSnapshotHash").asText();
+        ProfessionalReviewFixtures.task(db,reviewer.id(),task);var detail=call(get("/api/v1/reviews/"+task).header("Authorization","Bearer "+reviewer.token()),200);String hash=detail.path("document").path("processingSummary").path("coverageSnapshotHash").asText();
         body(reviewer,"/reviews/"+task+"/decisions",Map.of("lockVersion",0,"decision","APPROVED","note","已核对版权与文字覆盖","acknowledgedWarnings",List.of(),"approvedUse","TEXT_CITABLE","approvedCoverage",Map.of("unitIds",List.of(b.unit())),"coverageSnapshotHash",hash),200);
         call(get("/api/v1/source-documents/"+b.document()+"/reader").header("Authorization","Bearer "+reader.token()),200);
         mvc.perform(get("/api/v1/source-documents/"+b.document()+"/file").header("Authorization","Bearer "+reader.token())).andExpect(status().isNotFound());
@@ -119,11 +121,11 @@ class SourceReadingIntegrationTest {
     @Test void unsafeReaderAstIsRejectedBeforePublishing() throws Exception {
         var owner=user("CONTRIBUTOR");var b=book(owner);var e=db.queryForMap("SELECT * FROM source_reading_editions WHERE id=?",b.edition());
         assertThat(e.get("status")).isEqualTo("READY");var malicious=json.readTree("{\"schemaVersion\":2,\"format\":\"EPUB\",\"units\":[{\"unitNo\":1,\"unitType\":\"CHAPTER\",\"nodes\":[{\"type\":\"paragraph\",\"html\":\"<script>alert(1)</script>\"}],\"blocks\":[],\"availableReadingModes\":[\"STRUCTURED\"]}]}");
-        org.assertj.core.api.Assertions.assertThatThrownBy(()->cn.tcm.platform.source.SourceReadingData.validate(malicious)).isInstanceOf(cn.tcm.platform.common.ApiException.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(()->cn.tcm.platform.source.infrastructure.SourceReadingData.validate(malicious)).isInstanceOf(cn.tcm.platform.common.ApiException.class);
     }
-    private void approveBook(User owner,User reviewer,Book b) throws Exception {body(owner,"/source-documents/"+b.document()+"/submit",Map.of(),200);String task=db.queryForObject("SELECT id FROM review_tasks WHERE document_id=?",String.class,b.document());var detail=call(get("/api/v1/reviews/"+task).header("Authorization","Bearer "+reviewer.token()),200);body(reviewer,"/reviews/"+task+"/decisions",Map.of("lockVersion",0,"decision","APPROVED","note","逐项核对","acknowledgedWarnings",List.of(),"approvedUse","TEXT_CITABLE","approvedCoverage",Map.of("unitIds",List.of(b.unit())),"coverageSnapshotHash",detail.path("document").path("processingSummary").path("coverageSnapshotHash").asText()),200);}
+    private void approveBook(User owner,User reviewer,Book b) throws Exception {body(owner,"/source-documents/"+b.document()+"/submit",Map.of(),200);String task=db.queryForObject("SELECT id FROM review_tasks WHERE document_id=?",String.class,b.document());ProfessionalReviewFixtures.task(db,reviewer.id(),task);var detail=call(get("/api/v1/reviews/"+task).header("Authorization","Bearer "+reviewer.token()),200);body(reviewer,"/reviews/"+task+"/decisions",Map.of("lockVersion",0,"decision","APPROVED","note","逐项核对","acknowledgedWarnings",List.of(),"approvedUse","TEXT_CITABLE","approvedCoverage",Map.of("unitIds",List.of(b.unit())),"coverageSnapshotHash",detail.path("document").path("processingSummary").path("coverageSnapshotHash").asText()),200);}
     @Test void curatedDraftKeepsAnchorsAndQuoteOnlyPreviewSurvivesFullReadRestriction() throws Exception {
-        var owner=user("CONTRIBUTOR");var reviewer=user("REVIEWER");var publicUser=user("CONTRIBUTOR");var b=book(owner);approveBook(owner,reviewer,b);
+        var owner=user("CONTRIBUTOR");var reviewer=user("PROFESSIONAL_REVIEWER");var publicUser=user("CONTRIBUTOR");var b=book(owner);approveBook(owner,reviewer,b);
         var clip=body(publicUser,"/source-documents/"+b.document()+"/excerpts",selection(b,"桂枝😀汤",0,4),200);
         var input=new HashMap<String,Object>(Map.of("type","CONCEPT","canonicalName","可追溯概念"+UUID.randomUUID(),"title","阅读整理知识","body","人工核对知识正文","evidence",List.of(Map.of("documentId",b.document(),"excerptId",clip.path("id").asText(),"quoteText","桂枝😀汤"))));
         var draft=body(publicUser,"/knowledge",input,201);String resource=draft.path("id").asText(),revision=draft.path("revisionId").asText();

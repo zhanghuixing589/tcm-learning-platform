@@ -83,7 +83,8 @@
 | 其他前端 / 前端依赖锁 | 前端全单元/组件与类型构建；仍需审查是否改变接口或安全行为并扩大 |
 | AI 代码/依赖 | AI 测试及 Java/前端消费者回归 |
 | Java 测试源码新增/修改/移动 | 全 Java 测试，避免新类被既有固定类列表漏选 |
-| community / qa / learning / recommendation | 既有基线回归 + 显式报告尚无专项套件；不能据此验收新业务 |
+| community | 已实现工作流/文章/并发等专项，仍保守选择全后端/前端/AI；G1—G6未实现流程另按原计划验收 |
+| qa / learning / recommendation | 既有基线回归 + 显式报告尚无专项套件；不能据此验收新业务 |
 | 纯已知 Markdown 文档/Skill | 不跑业务套件；检查链接、事实、规则冲突。contracts Markdown 属于契约变更，按保守规则处理 |
 | 本工作流脚本/自检 | 执行 workflow.Tests.ps1；其他脚本未知影响按保守规则处理 |
 
@@ -135,6 +136,8 @@ Pop-Location
 - **第二天继续未完成任务**：session-resume 读取状态，核对 HEAD 与未提交差异，只恢复下一步所需函数。若昨日相关测试输入/代码/环境未变则保留有效证据；修改依赖后重跑受影响部分。
 
 ## 持续维护与审查
+
+P6只读核对入口：`ai-service/.venv/Scripts/python.exe -B scripts/role_permission_audit.py snapshot --output runtime/role-permission-p6/<唯一文件名>.json`；compare子命令用`--before/--after/--output`比较摘要，不执行回写。`scripts/generate_p6_verification.py`只更新[P6核实清单](../superpowers/plans/P6-migration-verification.md)中未被人工修改的自动草案区，建议均非授权。两工具只支持本checkout隔离MySQL，输出不含私人正文或凭据；单测`-m unittest discover -s scripts/tests -p 'test_role_permission_*.py'`不启外部服务。Test-Policy已接入workflow和11项工具单测。`P6MigrationVerificationTest`另在新建UUID schema运行真实Flyway/合成数据，结束仅删除自己的schema；正式业务库无迁移写入口。来源/科普集成和浏览器文件验收还须确认项目MinIO及转换服务可用，应用readiness不能替代存储前置检查。
 
 新增/移动模块入口、表或测试时，同一次变更更新 MODULE_INDEX、对应模块文档和 Test-Policy。业务决定先更新 DECISIONS 的确认状态；设计未落地时模块文档继续标记待实现。不要用“更新日期”批量掩盖未核实内容。
 

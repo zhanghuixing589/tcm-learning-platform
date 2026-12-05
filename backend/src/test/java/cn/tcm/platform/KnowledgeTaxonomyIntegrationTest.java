@@ -20,6 +20,8 @@ class KnowledgeTaxonomyIntegrationTest {
     @Autowired MockMvc mvc; @Autowired ObjectMapper json; @Autowired JdbcTemplate db; @Autowired PasswordEncoder passwords;
     record User(long id,String token){}
     private JsonNode call(User user,MockHttpServletRequestBuilder request,Object body,int status)throws Exception{
+        String path=request.buildRequest(new org.springframework.mock.web.MockServletContext()).getRequestURI();
+        if(user!=null&&(status==200||status==409)&&path.matches("/api/v1/reviews/[0-9]+/(claim|decisions)"))ProfessionalReviewFixtures.task(db,user.id(),path.split("/")[4]);
         if(user!=null)request.header("Authorization","Bearer "+user.token());if(body!=null)request.contentType("application/json").content(json.writeValueAsString(body));
         return json.readTree(mvc.perform(request).andExpect(status().is(status)).andReturn().getResponse().getContentAsString()).path("data");
     }
@@ -53,7 +55,7 @@ class KnowledgeTaxonomyIntegrationTest {
         long before=db.queryForObject("SELECT COUNT(*) FROM content_resources WHERE owner_id=?",Long.class,writer.id());call(writer,post("/api/v1/knowledge/import"),Map.of("items",List.of(input("HERB",herb),input("FORMULA",herb))),400);assertThat(db.queryForObject("SELECT COUNT(*) FROM content_resources WHERE owner_id=?",Long.class,writer.id())).isEqualTo(before);
     }
     @Test void sharedTagsRemainVersionedSearchableAndInactiveTagsCannotBeReused()throws Exception{
-        var writer=user("CONTRIBUTOR");var reviewer=user("REVIEWER");var admin=user("ADMIN");
+        var writer=user("CONTRIBUTOR");var reviewer=user("PROFESSIONAL_REVIEWER");var admin=user("ADMIN");
         String name="跨类型检索"+UUID.randomUUID();var tag=call(admin,post("/api/v1/admin/knowledge/tags"),Map.of("name",name,"active",true),201);String tagId=tag.path("id").asText();
         db.update("INSERT INTO source_documents(title,source_type,source_url,submitted_by,review_state,rights_status,license_type,copyright_source,authorization_scope,public_reading_allowed,quote_display_allowed) VALUES('标签验收来源','WEB','https://example.invalid',?,'APPROVED','DECLARED','AUTHORIZED','Test author','Citation and reading',1,1)",writer.id());String doc=db.queryForObject("SELECT MAX(id) FROM source_documents WHERE submitted_by=?",String.class,writer.id());
         String resource="";
@@ -68,7 +70,7 @@ class KnowledgeTaxonomyIntegrationTest {
         var in=input("CONCEPT",category("CONCEPT"));in.put("tagIds",List.of(tagId));call(writer,post("/api/v1/knowledge"),in,400);
     }
     @Test void disabledDirectoryBlocksSubmissionAndApprovalButNotExistingPublishedReading()throws Exception{
-        var writer=user("CONTRIBUTOR");var admin=user("ADMIN");var reviewer=user("REVIEWER");
+        var writer=user("CONTRIBUTOR");var admin=user("ADMIN");var reviewer=user("PROFESSIONAL_REVIEWER");
         var dir=call(admin,post("/api/v1/admin/knowledge/categories"),Map.of("type","CONCEPT","name","发布校验目录","sortOrder",0,"active",true),201);String category=dir.path("id").asText();
         db.update("INSERT INTO source_documents(title,source_type,source_url,submitted_by,review_state,rights_status,license_type,copyright_source,authorization_scope,public_reading_allowed,quote_display_allowed) VALUES('验收来源','WEB','https://example.invalid',?,'APPROVED','DECLARED','AUTHORIZED','Test author','Citation and reading',1,1)",writer.id());String doc=db.queryForObject("SELECT MAX(id) FROM source_documents WHERE submitted_by=?",String.class,writer.id());
         var in=input("CONCEPT",category);in.put("evidence",List.of(Map.of("documentId",doc,"locationLabel","第1条","quoteText","非医学验收记录")));

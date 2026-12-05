@@ -11,11 +11,19 @@ function Assert([bool]$Condition, [string]$Message) {
 function Invoke-FixtureGit([string[]]$Arguments) { & git @Arguments 2>&1 | Out-Null; if ($LASTEXITCODE -ne 0) { throw "Fixture git failed: $Arguments" } }
 $plan = Get-ChangedTestPlan @('docs/modules/knowledge.md','README.md','.agents/skills/project-context/SKILL.md')
 Assert ($plan.backend.Count -eq 0 -and $plan.frontend.Count -eq 0 -and $plan.ai.Count -eq 0) 'docs do not launch business tests'
+$auditPlan = Get-ChangedTestPlan @('scripts/role_permission_audit.py','scripts/tests/test_role_permission_audit.py')
+$cutoverPlan = Get-ChangedTestPlan @('scripts/role_permission_cutover.py','scripts/tests/test_role_permission_cutover.py')
+Assert ($cutoverPlan.permissionAudit -and $cutoverPlan.workflow) 'cutover tool selects its real unit checks'
+Assert ($auditPlan.permissionAudit -and $auditPlan.workflow) 'read-only permission audit selects its actual unit suite'
+Assert ($auditPlan.backend.Count -eq 0 -and $auditPlan.frontend.Count -eq 0 -and $auditPlan.ai.Count -eq 0) 'read-only audit unit checks do not start business services'
+$inventoryPlan = Get-ChangedTestPlan @('scripts/generate_p6_verification.py','scripts/tests/test_role_permission_verification.py')
+Assert ($inventoryPlan.permissionAudit -and $inventoryPlan.workflow -and $inventoryPlan.backend.Count -eq 0) 'sanitized pending inventory selects its real unit checks without business writes'
 $plan = Get-ChangedTestPlan @('backend/src/main/java/cn/tcm/platform/knowledge/application/KnowledgeService.java')
 Assert ($plan.backend -contains 'PersonalCenterIntegrationTest' -and $plan.backend -contains 'SourceWorkflowIntegrationTest') 'shared-resource consumers expanded'
 Assert ($plan.backend -contains 'SourceReadingIntegrationTest' -and $plan.backend -contains 'KnowledgeProposalIntegrationTest' -and $plan.backend -contains 'SourceProcessingIntegrationTest') 'immutable reading, independent proposals and lease processing stay in shared regression cluster'
 Assert ($plan.frontend -contains 'src/modules/account' -and $plan.ai.Count -gt 0) 'cross-layer consumers included'
   Assert ($plan.backend -contains 'KnowledgeTaxonomyIntegrationTest' -and $plan.backend -contains 'KnowledgeTaxonomyMigrationTest') 'typed taxonomy and compatibility migration stay in the shared regression cluster'
+Assert ($plan.backend -contains 'ProfessionalAuthorizationIntegrationTest') 'professional scopes remain in the shared source and knowledge regression cluster'
 foreach ($path in @('backend/src/main/java/cn/tcm/platform/common/PublishedKnowledge.java','backend/src/main/java/cn/tcm/platform/identity/infrastructure/SecurityConfiguration.java','backend/src/main/resources/db/migration/V7__example.sql','contracts/README.md','.env.example','deploy/nginx.conf','scripts/dev.ps1','unknown/new.bin','backend/pom.xml')) {
     $plan = Get-ChangedTestPlan @($path)
     Assert ($plan.backend -contains '*' -and $plan.frontend -contains '*' -and $plan.ai.Count -gt 0) "conservative fallback: $path"
@@ -34,7 +42,23 @@ foreach ($path in @('scripts/dev.ps1','scripts/Dev-Ports.ps1','scripts/Import-De
     Assert ($plan.workflow -and $plan.backend -contains '*' -and $plan.frontend -contains '*' -and $plan.ai.Count -gt 0) 'shared environment retains full regression and port checks'
 }
 $plan = New-TestPlan @('community')
+Assert ($plan.missingCoverage.Count -eq 0 -and $plan.backend -contains '*' -and $plan.frontend -contains '*' -and $plan.ai.Count -gt 0) 'implemented community retains full-layer safety coverage'
+$plan = New-TestPlan @('qa')
 Assert ($plan.missingCoverage.Count -eq 1 -and $plan.backend -contains '*') 'planned module cannot masquerade as covered'
+$plan = New-TestPlan @('account')
+Assert ($plan.backend -contains 'CommunityWorkflowIntegrationTest' -and $plan.backend -contains 'CommunityArticleIntegrationTest' -and $plan.backend -contains 'CommunityConcurrencyTest' -and $plan.backend -contains 'CommunityWriteGuardIntegrationTest') 'personal resource capabilities retain indirect community permission consumers'
+$plan = Get-ChangedTestPlan @('backend/src/main/java/cn/tcm/platform/science/application/ScienceReader.java')
+Assert ($plan.modules -contains 'science' -and $plan.backend -contains 'SourceReadingIntegrationTest' -and $plan.backend -contains 'ScienceResourceIntegrationTest' -and $plan.backend -contains 'ScienceMigrationTest') 'science shares source products and migration regression'
+Assert ($plan.ai -contains 'tests' -and $plan.frontend -contains 'src/modules/knowledge') 'science retains parser and reader consumers'
+Assert ($plan.backend -contains 'P6MigrationVerificationTest') 'shared role and reading paths retain isolated P6 migration rehearsal'
+Assert ($plan.backend -contains 'CommunityTopicIntegrationTest') 'legacy ARTICLE transition retains topic snapshot consumers'
+$layerPlan = Get-ChangedTestPlan @('backend/src/main/java/cn/tcm/platform/science/domain/ScienceRiskRules.java','backend/src/main/java/cn/tcm/platform/source/infrastructure/SourceParser.java')
+Assert ($layerPlan.modules -contains 'science' -and $layerPlan.modules -contains 'source' -and $layerPlan.backend -contains 'ScienceRiskRulesTest' -and $layerPlan.backend -contains 'SourceArchiveTest' -and $layerPlan.backend -contains 'SourceProcessingIntegrationTest') 'layered modules retain extracted domain and lease safety coverage'
+foreach ($test in @('ScienceReviewIntegrationTest','SciencePublicationIntegrationTest','ScienceSafetyIntegrationTest','ScienceConcurrencyIntegrationTest','ScienceNotificationRollbackIntegrationTest')) {
+    Assert ($plan.backend -contains $test) "science workflow safety coverage: $test"
+}
+$plan = Get-ChangedTestPlan @('backend/src/main/resources/db/migration/V21__science_reading_foundation.sql')
+Assert ($plan.backend -contains '*' -and $plan.frontend -contains '*') 'science schema remains a conservative global boundary'
 $failed=$false
 try { New-TestPlan @('typo') | Out-Null } catch { $failed=$true }
 Assert $failed 'unknown module rejected'

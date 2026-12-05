@@ -4,8 +4,9 @@ import { api, errorMessage } from "../../shared/api/client";
 import type { Envelope, Page, User } from "../../shared/api/types";
 import { useSessionStore } from "../../shared/stores/session";
 import { latestRequest } from "../account/personalCenter";
+import { roleLabels } from "../../shared/roles";
 const session = useSessionStore();
-type RoleFilter = "ALL" | "LEARNER" | "CONTRIBUTOR" | "REVIEWER" | "ADMIN";
+type RoleFilter = "ALL" | "LEARNER" | "CONTRIBUTOR" | "REVIEWER" | "ADMIN" | "CONTENT_OPERATOR" | "PROFESSIONAL_REVIEWER" | "COMMUNITY_MODERATOR";
 type StatusFilter = "ALL" | "ACTIVE" | "DISABLED";
 const items = ref<User[]>([]), loading = ref(true), busy = ref(false), error = ref(""), success = ref(""), page = ref(1), total = ref(0);
 const search = ref(""), query = ref(""), role = ref<RoleFilter>("ALL"), status = ref<StatusFilter>("ALL");
@@ -16,14 +17,20 @@ const requests = latestRequest();
 let contextVersion = 0;
 function isActive(user: User) { return user.status === "ACTIVE"; }
 function userStatus(user: User) { return isActive(user) ? "正常" : "已禁用"; }
-const labels: Record<string, string> = { LEARNER: "学习者", CONTRIBUTOR: "贡献者", REVIEWER: "审核者", ADMIN: "管理员" };
+const labels = roleLabels;
+const canManageUsers = computed(() => !!session.user?.permissions.includes("system:user:manage"));
+const canManageRoles = computed(() => !!session.user?.permissions.includes("system:role:manage"));
 function displayRoles(user: User) { const specialized = user.roles.filter(code => code !== "LEARNER"); return specialized.length ? specialized : user.roles; }
 const filtered = computed(() => !!query.value || role.value !== "ALL" || status.value !== "ALL");
 async function load() {
   const ticket = requests.begin();
   loading.value = true;
   error.value = "";
-  if (!session.user) { items.value = []; total.value = 0; loading.value = false; return; }
+  if (!session.user || !canManageUsers.value) {
+    items.value = []; total.value = 0; loading.value = false;
+    if (session.user) error.value = "用户管理权限已变化，请返回个人中心查看当前权限。";
+    return;
+  }
   try {
     const { data } = await api.http.get<Envelope<Page<User>>>("/admin/users", {
       params: { page: page.value, pageSize: 20, q: query.value || undefined, role: role.value, status: status.value },
@@ -43,7 +50,7 @@ async function load() {
 }
 function applyFilters() { query.value = search.value.trim(); page.value = 1; success.value = ""; void load(); }
 function resetFilters() { search.value = ""; role.value = "ALL"; status.value = "ALL"; applyFilters(); }
-watch(() => session.user?.id, () => {
+watch([() => session.user?.id, () => canManageUsers.value, () => canManageRoles.value], () => {
   contextVersion++; requests.invalidate(); items.value = []; total.value = 0;
   selected.value = null; selectedRoles.value = []; dialog.value = false; busy.value = false;
   search.value = ""; query.value = ""; role.value = "ALL"; status.value = "ALL"; page.value = 1;
@@ -63,11 +70,11 @@ async function changeStatus(user: User) {
   finally { if (context === contextVersion) busy.value = false; }
 }
 function select(user: User) {
-  if (busy.value || user.id === session.user?.id) return;
+  if (!canManageRoles.value || busy.value || user.id === session.user?.id) return;
   roleError.value = ""; selected.value = user; selectedRoles.value = [...user.roles]; dialog.value = true;
 }
 async function saveRoles() {
-  if (!selected.value || busy.value || selected.value.id === session.user?.id) return;
+  if (!canManageRoles.value || !selected.value || busy.value || selected.value.id === session.user?.id) return;
   const context = contextVersion, target = selected.value.id;
   busy.value = true; error.value = ""; roleError.value = ""; success.value = "";
   try {
@@ -78,6 +85,12 @@ async function saveRoles() {
     if (context === contextVersion) success.value = "角色权限已更新";
   } catch (e) {
     if (context !== contextVersion || selected.value?.id !== target) return;
+    if ((e as { response?: { status?: number } }).response?.status === 403) {
+      selected.value = null; selectedRoles.value = []; dialog.value = false;
+      error.value = "角色管理权限已变化，请刷新权限后重试。";
+      void session.reload().catch(() => {});
+      return;
+    }
     roleError.value = errorMessage(e); await nextTick();
     if (context !== contextVersion) return;
     roleErrorElement.value?.scrollIntoView?.({ block: "nearest" });
@@ -88,7 +101,7 @@ async function saveRoles() {
 <template>
   <div class="page-heading">
     <div>
-      <h1>用户管理</h1>
+      <h1>用户管理</h1><RouterLink v-if="session.user?.roles.includes('ADMIN') && canManageRoles" to="/admin/professional">专业资格与领域</RouterLink>
       <p class="muted">管理账号状态，按职责授予角色。</p>
     </div>
     <el-button :loading="loading" @click="load">刷新列表</el-button>
@@ -174,6 +187,7 @@ async function saveRoles() {
     @current-change="load"
   />
   <el-dialog
+    v-if="canManageRoles"
     v-model="dialog"
     title="角色设置"
     width="min(520px, 92vw)"
@@ -181,7 +195,7 @@ async function saveRoles() {
     :close-on-press-escape="!busy"
     :show-close="!busy"
     ><p>{{ selectedUsername }}</p>
-    <p class="muted">管理员与专业审核者是独立角色，请按职责分别授权。</p>
+    <p class="muted">运营、专业审核、社区治理与系统管理分别授权。专业范围和相关业务尚未开放；旧审核者仅保留现有授权。</p>
     <p v-if="roleError" ref="roleErrorElement" class="error-message" role="alert" tabindex="-1">{{ roleError }}</p>
     <el-checkbox-group
       v-model="selectedRoles"
@@ -191,7 +205,7 @@ async function saveRoles() {
         v-for="(label, code) in labels"
         :key="code"
         :value="code"
-        :disabled="code === 'LEARNER'"
+        :disabled="code === 'LEARNER' || (code === 'REVIEWER' && !selected?.roles.includes('REVIEWER'))"
         >{{ label }}</el-checkbox
       ></el-checkbox-group
     ><template #footer

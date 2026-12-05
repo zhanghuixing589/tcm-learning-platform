@@ -323,7 +323,7 @@ public class CommunityArticleService {
 
     public Locked lockReview(long actor, long author, long resource, long revision) {
         writes.lockAccounts(actor, List.of(author));
-        sql.require(actor, MODERATE);
+        sql.require(actor, ARTICLE_HISTORY);
         Long section = nullableNumber(posts.revision(resource, revision).get("section_id"));
         return articles.lock(author, resource, section, false);
     }
@@ -427,7 +427,7 @@ public class CommunityArticleService {
         sql.db.update("UPDATE content_resources SET lock_version=lock_version+1 WHERE id=?", resource);
     }
 
-    private Grantee grantee(long actor) { return new Grantee(actor, sql.has(actor, POST), sql.has(actor, MODERATE)); }
+    private Grantee grantee(long actor) { return new Grantee(actor, sql.has(actor, POST), sql.has(actor, PIN)); }
 
     private static boolean blank(String text) { return text.codePoints().allMatch(CommunityTextValidator::whitespace); }
 

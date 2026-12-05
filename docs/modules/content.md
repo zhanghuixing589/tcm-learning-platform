@@ -1,5 +1,27 @@
 # 公共内容、版本与审核
 
+## P6最终权限（2026-12-04）
+
+V26后旧ARTICLE历史列表/详情使用community:article:history，仅内容运营默认持有；community:moderate不再作为鉴权消费者。裁决继续409暂停，历史读权限不提供写能力。来源/知识与科普仍走专业范围及独立任务门禁。下方过渡记录保留为历史。[最终契约](../../contracts/role-permission-cutover.md)。
+
+## P6 ARTICLE过渡只读（2026-12-04）
+
+用户已确认一般ARTICLE审核由内容运营负责，医学内容须专业复核。新流程接入前，ReviewService保留原授权的历史查询，暂停旧ARTICLE领取与批准/退回，统一409 `ARTICLE_REVIEW_PAUSED`；旧领取人、旧表单、ADMIN叠加旧角色也不能绕过。前端ReviewView在待审ARTICLE中展示暂停说明，不提供领取或裁决表单。来源、知识与科普专业流程不受此分支影响。
+
+业务职责与实际迁移授权分开，逐项清单和本次验证见[P6核实](../superpowers/plans/P6-migration-verification.md)。未删除旧角色/权限，未改写历史审核身份或结论。
+
+P5历史兼容记录：当时旧ARTICLE使用community:moderate受控审核；当前由上方P6暂停规则取代写审核行为。新COMMUNITY_MODERATOR仍仅通过独立community:post:pin维护置顶，不自动取得旧文章审核权。原历史、本人回避、事件与审计保留，不迁移文章为科普资源，见[当前契约](../../contracts/community-role-permissions.md)。
+
+## P4 科普目标分发（2026-12-02）
+
+ReviewService/ReviewDtos保留原来源、知识、提案与ARTICLE路径，按science_revision_id分发独立科普审核用途至ScienceReviewService；列表按当前运营/专业范围过滤。科普状态和发布事件不写content_resources。DTO追加可选scienceOpinions/scienceCaseOutcome并保留旧构造兼容。V22—V24目标复合外键/轮次、通知与状态机见[科普模块](science.md)和[流程契约](../../contracts/science-workflow.md)。共享审核与专业权限变更需原链安全回归。
+
+## P2专业任务范围（2026-12-01）
+
+ReviewService对SOURCE、KNOWLEDGE、KNOWLEDGE_PROPOSAL使用同一专业范围服务完成分页前过滤、详情、领取和事务内决定复核；ARTICLE仍走原社区审核。预审确认先冻结非空必审主题，多主题批准逐项保存意见，缺项/阻断不能通过。本人回避、领取/任务乐观锁、通知和正式发布事务保留；保存实际专业授权快照，撤回授权不改历史决定。归类补充/确认使用V20扩展的review_events，不重建审核系统。
+
+详情/页面入口见ReviewView、ProfessionalClassification，前端403后清除旧操作；具体契约与验收进度见[专业审核](../../contracts/professional-review.md)、[P2记录](../workflow/tasks/2026-12-01-role-permission-p2.md)。
+
 2026-11-27验收更新：来源覆盖确认、知识审核、独立提案审核及通知跳转已通过专项；本人回避、角色门禁、版权复查与冻结机制保留。当前交付及分次测试证据见[验收](../workflow/tasks/2026-11-26-source-reading/acceptance.md)。
 
 来源阅读V2集成（2026-11-26）：ReviewService新增KNOWLEDGE_PROPOSAL任务，绑定独立提案而非伪造正式revision；来源审核记录冻结阅读版本、警告确认、可靠文字批准覆盖和REFERENCE_ONLY/TEXT_CITABLE用途。提交和批准都复查当前版权/来源有效性，正式发布与RAG索引许可分离；未许可或无可靠锚点不建索引任务。权限/本人回避/领取/乐观锁保留，新增专项KnowledgeProposalIntegrationTest/SourceReadingIntegrationTest及共享回归策略。准确测试范围见DEVELOPMENT_STATE。

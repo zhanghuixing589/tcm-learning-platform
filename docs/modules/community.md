@@ -1,5 +1,15 @@
 # 社区与治理
 
+## P6切换（2026-12-04）
+
+V26后REVIEWER不再有全站置顶或其他业务权限；置顶仅按community:post:pin或精确本圈负责人关系，旧ARTICLE历史改用community:article:history，裁决保持暂停。管理员配置与治理细权限不变。下方P5兼容模板为历史，已由[最终契约](../../contracts/role-permission-cutover.md)收敛；完整G1—G6未实现范围仍不开放。
+
+## P5角色权限兼容（2026-12-04，已验收）
+
+独立community:post:pin取代全站置顶对community:moderate的依赖；V25仅新增权限和COMMUNITY_MODERATOR/旧REVIEWER模板映射，不迁移账号、负责人或内容。本圈profile/置顶继续按精确owner_id及当前可写状态，禁用清除负责人和成员、解禁不恢复；不向父子圈或其他圈扩散。API canPin和命令保持一致，Post/Article及PersonalCenter的间接Grantee统一使用pinManager。
+
+旧ARTICLE审核仍走community:moderate及原审计/本人回避/版本锁，新治理角色不获得旧审核和私人稿件读取权。分区配置与文本政策仍用section:manage，话题/额度分别保留原管理权限。五目的目录、旧文章路径保留，不提供建圈或G1—G6新入口。精确边界见[契约](../../contracts/community-role-permissions.md)，本次结果见[P5检查点](../workflow/tasks/2026-12-03-role-permission-p5.md)。测试策略保持社区全后端/前端/AI，并补齐个人中心能力的社区调用者。
+
 ## 四标签帖子信息流（2026-12-01，D33）
 
 共享PostFeed在首页/分区/话题请求固定type=POST，四标签为推荐/关注/最新/热门。推荐暂用NEWEST并可选原LATEST_REPLY，最新固定NEWEST；关注/热门明确占位、不发列表请求。切换清空列表与loaded事件、废弃旧响应，搜索/分页/重试/sectionId/topicId/includeChildren复用既有接口。列表total为服务端帖子筛选总数；话题summary仍统计历史有效公开内容，不拿其总数代替当前列表条数。

@@ -75,6 +75,7 @@ export interface SourceRights {
   ragUseAllowed: boolean;
 }
 export interface SourceDocument {
+  access?: { read: boolean; download: boolean; review: boolean };
   rightsStatus?: 'LEGACY_UNCONFIRMED'|'UNCONFIRMED'|'DECLARED';
   reviewedRights?: SourceRights | null;
   readerBuild?: {id:string;status:string;errorMessage?:string|null}|null;
@@ -248,7 +249,10 @@ export interface Review {
   revisionId: string | null;
   documentId: string | null;
   title: string;
-  kind: "SOURCE" | "KNOWLEDGE" | "ARTICLE" | "KNOWLEDGE_PROPOSAL";
+  kind: "SOURCE" | "KNOWLEDGE" | "ARTICLE" | "KNOWLEDGE_PROPOSAL" | "SCIENCE_OPERATIONS" | "SCIENCE_PROFESSIONAL" | "SCIENCE_DISPUTE" | "SCIENCE_TAKEDOWN" | "SCIENCE_TAKEDOWN_MEDICAL";
+  scienceRevisionId?: string;
+  sciencePurpose?: string;
+  scienceCaseId?: string;
   proposalId?: string;
   submittedBy: string;
   submitterName: string;
@@ -268,6 +272,9 @@ export interface ReviewEvent {
   action?: string;
 }
 export interface ReviewDetail extends Review {
+  science?: import("./scienceApi").ScienceResource;
+  case?: import("./scienceApi").ScienceCase;
+  professional?: import("./professionalApi").ProfessionalClassification;
   proposal?: import("./readerApi").KnowledgeProposal;
   document?: SourceDocument;
   knowledge?: KnowledgeDetail;
@@ -294,6 +301,8 @@ export interface Job {
   status: string;
   documentId?: string;
   revisionId?: string;
+  scienceRevisionId?: string | null;
+  productId?: string | null;
   attemptCount: number;
   maxAttempts?: number;
   attempts?: {
@@ -391,6 +400,7 @@ export const stageApi = {
     decision: "APPROVED" | "REJECTED",
     note: string,
     sourceDecision?: {
+      professionalOpinions?: { domainId: string; decision: "APPROVED" | "REJECTED"; note: string }[];
       acknowledgedWarnings?: string[];
       approvedUse?: "REFERENCE_ONLY" | "TEXT_CITABLE";
       approvedCoverage?: { unitIds: string[] };

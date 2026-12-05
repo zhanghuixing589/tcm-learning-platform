@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ScienceReviewPanel from "./ScienceReviewPanel.vue";
+import ProfessionalClassification from "./ProfessionalClassification.vue";
 import TopicLinks from '../community/TopicLinks.vue';
 import { computed, ref, watch } from "vue";
 import { useRoute } from "vue-router";
@@ -36,9 +38,22 @@ const pending = computed(
     !!item.value &&
     ["PENDING", "CLAIMED", "IN_PROGRESS"].includes(item.value.status),
 );
+const domainNotes = ref<Record<string, string>>({});
 const mine = computed(() => item.value?.reviewerId === session.user?.id);
+async function protectedCall<T>(request: () => Promise<T>): Promise<T> {
+  const displayed = item.value, actor = session.user?.id;
+  try { return await request(); }
+  catch (e) {
+    if ((e as { response?: { status?: number } }).response?.status === 403 && item.value === displayed && session.user?.id === actor) {
+      item.value = null; note.value = ''; segments.value = [];
+      void session.reload().catch(() => {});
+    }
+    throw e;
+  }
+}
 function refresh() {
   item.value = null;
+  domainNotes.value = {};
   note.value = "";
   acknowledgedWarnings.value = [];
   approvedUse.value = "REFERENCE_ONLY";
@@ -66,12 +81,12 @@ function refresh() {
   );
 }
 function claim() {
-  if (!item.value || self.value) return;
+  if (!item.value || self.value || item.value.professional && item.value.professional.state !== "CONFIRMED") return;
   const id = item.value.id,
     version = item.value.lockVersion;
   act(
     async () => {
-      await stageApi.claim(id, version);
+      await protectedCall(() => stageApi.claim(id, version));
       return stageApi.review(id);
     },
     (value) => (item.value = value),
@@ -111,6 +126,9 @@ function submit() {
     version = item.value.lockVersion;
   act(
     async () => {
+      const required = item.value?.professional?.requiredDomainIds || [];
+      const professionalOpinions = required.length > 1 ? required.map(domainId => ({ domainId, decision: decision.value, note: domainNotes.value[domainId]?.trim() || "" })) : undefined;
+      if (decision.value === "APPROVED" && professionalOpinions?.some(o => !o.note)) throw new Error("请逐主题填写专业意见");
       const sourceDecision =
         item.value?.kind === "SOURCE" && item.value.document?.processingSummary
           ? {
@@ -126,15 +144,16 @@ function submit() {
                 item.value.document.processingSummary.coverageSnapshotHash,
             }
           : undefined;
-      const result = sourceDecision
-        ? await stageApi.decide(
+      const reviewDecision = professionalOpinions ? { ...sourceDecision, professionalOpinions } : sourceDecision;
+      const result = reviewDecision
+        ? await protectedCall(() => stageApi.decide(
             id,
             version,
             decision.value,
             note.value.trim(),
-            sourceDecision,
-          )
-        : await stageApi.decide(id, version, decision.value, note.value.trim());
+            reviewDecision,
+          ))
+        : await protectedCall(() => stageApi.decide(id, version, decision.value, note.value.trim()));
       return result;
     },
     (value) => {
@@ -145,7 +164,7 @@ function submit() {
       : "审核已退回，作者可复制新稿后修订",
   );
 }
-watch(() => route.params.id, refresh, { immediate: true });
+watch([() => route.params.id, () => session.user?.id, () => session.user?.permissions.join(",")], refresh, { immediate: true });
 </script>
 <template>
   <section class="stage-page">
@@ -156,7 +175,7 @@ watch(() => route.params.id, refresh, { immediate: true });
       :action-error="actionError"
       :message="message"
       @retry="refresh"
-      ><template v-if="item"
+      ><ScienceReviewPanel v-if="item?.science" :key="`${item.id}-${item.lockVersion}-${item.science.lockVersion}`" :item="item" @changed="refresh" @invalid="item=null"/><template v-else-if="item"
         ><header class="stage-heading">
           <div>
             <span class="stage-tag">{{
@@ -248,6 +267,7 @@ watch(() => route.params.id, refresh, { immediate: true });
             :policy="articlePolicy"
           />
         </section>
+        <ProfessionalClassification v-if="item.professional && item.kind !== 'ARTICLE' && pending" :kind="item.documentId ? 'SOURCE' : item.proposalId ? 'PROPOSAL' : 'REVISION'" :target="item.documentId || item.proposalId || item.revisionId || ''" reviewer @changed="refresh" @invalid="refresh" />
         <section class="stage-section">
           <h2>审核处理</h2>
           <p v-if="!pending">
@@ -256,9 +276,15 @@ watch(() => route.params.id, refresh, { immediate: true });
               >审核意见：{{ item.reviewNote }}</span
             >
           </p>
+          <p v-else-if="item.kind === 'ARTICLE'" role="status">旧文章审核已暂停，历史记录可查询；待内容运营审核及必要专业复核新流程接入后处理。</p>
+          <p v-else-if="item.professional && item.professional.state !== 'CONFIRMED'">完成专业主题预审确认后才能领取和决定。</p>
           <template v-else-if="!self"
             ><p v-if="item.reviewerId && !mine" class="stage-file-note">
               该任务已被其他审核者领取。刷新后可查看最新处理结果。
+              <span>
+                仅在原领取人当前专业授权已失效时可接手。
+                <el-button :loading="busy" @click="claim">接手失效领取</el-button>
+              </span>
             </p>
             <div v-else-if="!mine">
               <p class="stage-hint">
@@ -269,6 +295,14 @@ watch(() => route.params.id, refresh, { immediate: true });
               >
             </div>
             <form v-else @submit.prevent="submit">
+              <fieldset v-if="item.professional && item.professional.requiredDomainIds.length > 1">
+                <legend>逐主题专业意见</legend>
+                <p>每个必审主题分别填写意见；缺项或存在阻断意见时不能整体批准。</p>
+                <label v-for="domain in item.professional.requiredDomainIds" :key="domain" class="stage-field">
+                  {{ item.professional.domainNames?.[domain] || `专业领域 ${domain}` }}
+                  <textarea v-model="domainNotes[domain]" maxlength="10000" :required="decision === 'APPROVED'" />
+                </label>
+              </fieldset>
               <fieldset
                 v-if="
                   item.kind === 'SOURCE' && item.document?.processingSummary

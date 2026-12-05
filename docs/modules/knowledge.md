@@ -1,5 +1,11 @@
 # 知识中心、药材与方剂
 
+## P2知识投稿与范围审核（2026-12-01）
+
+KnowledgeService、KnowledgeProposals、KnowledgeReading使用knowledge:submit处理稿件、提案、导入和引用追加。私有草稿/版本/提案及已绑定版本的反馈按有效专业范围过滤，不以旧knowledge:review全局放行；未绑定版本的知识申请只保留本人读取。提交时对冻结正文初判专业主题，投稿页补充、审核页专业预审确认，正式决定检查所需范围并保存授权/分项意见快照。
+
+publicationReady、indexable、来源证据和公开可见性原门禁保持；未实现AI索引执行器或新增科普流程。接口与准确测试见[专业审核契约](../../contracts/professional-review.md)、[P2记录](../workflow/tasks/2026-12-01-role-permission-p2.md)。
+
 社区文章冻结审核视图现带topics，ReviewView通过TopicLinks显示待审版本的Tag；知识条目/专业审核规则不变。版本关联与公开隔离归社区模块，见community.md和contracts/community-topics.md；新增字段没有自动授予ADMIN社区审核权。
 
 ## 当前目录视觉方案（2026-11-30，D23，待用户确认）

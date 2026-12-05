@@ -102,6 +102,12 @@ export const router = createRouter({
           component: () => import("../modules/knowledge/ScienceCenterView.vue"),
           meta: { requiresAuth: true, title: "科普中心" },
         },
+        { path: "science/contributions", component: () => import("../modules/knowledge/ScienceContributionsView.vue"), meta: { requiresAuth: true, title: "我的科普投稿" } },
+        { path: "science/contributions/new", component: () => import("../modules/knowledge/ScienceEditorView.vue"), meta: { requiresAuth: true, permission: "science:submit", title: "投稿科普资源" } },
+        { path: "science/contributions/:id/edit", component: () => import("../modules/knowledge/ScienceEditorView.vue"), meta: { requiresAuth: true, permission: "science:submit", title: "创建科普修订" } },
+        { path: "science/resources/:id", component: () => import("../modules/knowledge/ScienceOverviewView.vue"), meta: { requiresAuth: true, title: "科普资料" } },
+        { path: "science/operations", component: () => import("../modules/knowledge/ScienceOperationsView.vue"), meta: { requiresAuth: true, permission: "science:review", title: "科普运营" } },
+        { path: "science/cases", component: () => import("../modules/knowledge/ScienceCasesView.vue"), meta: { requiresAuth: true, title: "科普复核事项" } },
         {
           path: "knowledge",
           component: () => import("../modules/knowledge/KnowledgeListView.vue"),
@@ -141,7 +147,7 @@ export const router = createRouter({
           component: () => import("../modules/knowledge/SourceWizardView.vue"),
           meta: {
             requiresAuth: true,
-            permission: "contribution:submit",
+            permission: "source:submit",
             title: "上传来源资料",
           },
         },
@@ -150,7 +156,7 @@ export const router = createRouter({
           component: () => import("../modules/knowledge/SourceWizardView.vue"),
           meta: {
             requiresAuth: true,
-            permission: "contribution:submit",
+            permission: "source:submit",
             title: "编辑来源书目",
           },
         },
@@ -160,7 +166,7 @@ export const router = createRouter({
             import("../modules/knowledge/KnowledgeProposalView.vue"),
           meta: {
             requiresAuth: true,
-            permission: "contribution:submit",
+            permission: "knowledge:submit",
             title: "知识修订建议",
           },
         },
@@ -175,7 +181,7 @@ export const router = createRouter({
             import("../modules/knowledge/SourceOverviewView.vue"),
           meta: {
             requiresAuth: true,
-            permission: "contribution:submit",
+            permission: "source:submit",
             title: "来源资料",
           },
         },
@@ -185,7 +191,7 @@ export const router = createRouter({
             import("../modules/knowledge/KnowledgeEditorView.vue"),
           meta: {
             requiresAuth: true,
-            permission: "contribution:submit",
+            permission: "knowledge:submit",
             title: "知识稿件",
           },
         },
@@ -194,7 +200,7 @@ export const router = createRouter({
           component: () => import("../modules/knowledge/ImportView.vue"),
           meta: {
             requiresAuth: true,
-            permission: "contribution:submit",
+            permission: "knowledge:submit",
             title: "批量导入草稿",
           },
         },
@@ -203,7 +209,7 @@ export const router = createRouter({
           component: () => import("../modules/knowledge/ReviewsView.vue"),
           meta: {
             requiresAuth: true,
-            anyPermissions: ["knowledge:review", "community:moderate"],
+            anyPermissions: ["source:review", "knowledge:review", "community:article:history", "science:review", "science:professional:review"],
             title: "内容审核",
           },
         },
@@ -212,7 +218,7 @@ export const router = createRouter({
           component: () => import("../modules/knowledge/ReviewView.vue"),
           meta: {
             requiresAuth: true,
-            anyPermissions: ["knowledge:review", "community:moderate"],
+            anyPermissions: ["source:review", "knowledge:review", "community:article:history", "science:review", "science:professional:review"],
             title: "审核详情",
           },
         },
@@ -271,6 +277,11 @@ export const router = createRouter({
           path: "applications",
           component: () => import("../modules/admin/AdminApplicationsView.vue"),
           meta: { permission: "system:user:manage", title: "资格申请管理" },
+        },
+        {
+          path: "professional",
+          component: () => import("../modules/admin/AdminProfessionalView.vue"),
+          meta: { permission: "system:role:manage", title: "专业资格与领域" },
         },
         {
           path: "users",

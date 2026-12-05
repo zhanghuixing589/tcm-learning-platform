@@ -1,5 +1,6 @@
 package cn.tcm.platform;
 
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -58,14 +59,14 @@ class PersonalCenterIntegrationTest {
     }
     @Test void summaryAndPublicProfileProtectPrivateFields() throws Exception {
         User a=user(),b=user();
-        db.update("INSERT INTO sys_user_roles(user_id,role_id) SELECT ?,id FROM sys_roles WHERE code IN ('ADMIN','REVIEWER')",a.id());
+        db.update("INSERT INTO sys_user_roles(user_id,role_id) SELECT ?,id FROM sys_roles WHERE code IN ('ADMIN','REVIEWER','CONTENT_OPERATOR','PROFESSIONAL_REVIEWER','COMMUNITY_MODERATOR')",a.id());
         JsonNode summary=call(as(a,get("/api/v1/me/profile-summary")),200);
-        assertThat(summary.path("profile").path("roles").toString()).contains("ADMIN","REVIEWER");
-        assertThat(call(as(a,get("/api/v1/users/"+a.id()+"/profile")),200).path("profile").path("roles").toString()).doesNotContain("ADMIN","REVIEWER");
+        assertThat(summary.path("profile").path("roles").toString()).contains("ADMIN","REVIEWER","CONTENT_OPERATOR","PROFESSIONAL_REVIEWER","COMMUNITY_MODERATOR");
+        assertThat(call(as(a,get("/api/v1/users/"+a.id()+"/profile")),200).path("profile").path("roles").toString()).doesNotContain("ADMIN","REVIEWER","CONTENT_OPERATOR","PROFESSIONAL_REVIEWER","COMMUNITY_MODERATOR");
         assertThat(summary.path("profile").path("id").asText()).isEqualTo(""+a.id());
         assertThat(summary.path("followingCount").asInt()).isZero();
         JsonNode profile=call(as(b,get("/api/v1/users/"+a.id()+"/profile")),200);
-        assertThat(profile.path("profile").path("roles").toString()).doesNotContain("ADMIN","REVIEWER");
+        assertThat(profile.path("profile").path("roles").toString()).doesNotContain("ADMIN","REVIEWER","CONTENT_OPERATOR","PROFESSIONAL_REVIEWER","COMMUNITY_MODERATOR");
         assertThat(profile.path("profile").has("username")).isFalse();
         assertThat(profile.path("profile").has("permissions")).isFalse();
         mvc.perform(get("/api/v1/me/bookmarks")).andExpect(status().isUnauthorized());
@@ -363,7 +364,7 @@ class PersonalCenterIntegrationTest {
         User u=user();
         call(as(u,multipart("/api/v1/me/avatar")),400);
     }
-    @Autowired cn.tcm.platform.source.SourceLimits sourceLimits;
+    @Autowired cn.tcm.platform.source.domain.SourceLimits sourceLimits;
     @Test void transportLimitAllowsDocumentsWhileAvatarHasItsOwnLimit() {
         // Documents have a larger transport limit; AvatarService independently enforces its 2MB limit.
         assertThat(multipartProperties.getMaxFileSize().toBytes()).isEqualTo(sourceLimits.maxOriginalBytes());

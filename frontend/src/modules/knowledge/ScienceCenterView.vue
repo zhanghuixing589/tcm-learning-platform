@@ -2,7 +2,8 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AccountIcon from '../account/AccountIcon.vue';
-import { stageApi, sourceTypeLabels, type SourceDocument } from './api';
+import { scienceApi, type ScienceResource } from './scienceApi';
+const kindLabels: Record<string,string> = { BOOK: '书籍', DOCUMENT: '资料' };
 import './science-center.css';
 
 const route = useRoute(), router = useRouter();
@@ -10,7 +11,7 @@ type Kind = '' | 'books' | 'documents';
 const kind = computed<Kind>(() => ['books', 'documents'].includes(String(route.query.kind)) ? route.query.kind as Kind : '');
 const query = computed(() => String(route.query.q || '').trim().slice(0, 100));
 const currentPage = computed(() => /^[1-9]\d*$/.test(String(route.query.page)) ? Math.min(Number(route.query.page), 100000) : 1);
-const draftQuery = ref(''), items = ref<SourceDocument[]>([]), total = ref(0), pending = ref(false), failed = ref(false);
+const draftQuery = ref(''), items = ref<ScienceResource[]>([]), total = ref(0), pending = ref(false), failed = ref(false);
 const pageSize = 12;
 const pages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)));
 const heading = computed(() => kind.value === 'books' ? '经典书籍' : kind.value === 'documents' ? '科普文档' : '全部资源');
@@ -20,14 +21,12 @@ function selection(next: Kind = kind.value, q = query.value, page = 1) {
 }
 function search() { void router.push(selection(kind.value, draftQuery.value.trim())); }
 function reset() { void router.push(selection('', '')); }
-function canRead(item: SourceDocument) {
- return item.reviewState === 'APPROVED' && item.availability === 'ACTIVE' && !!item.readingEditionId && item.rights?.publicReadingAllowed === true;
-}
+function canRead(item: ScienceResource) { return item.access?.read && item.processingState === 'SUCCEEDED'; }
 async function load() {
  const ticket = ++epoch;
  pending.value = true; failed.value = false; items.value = [];
  try {
-  const result = await stageApi.sources({ approved: true, page: currentPage.value, pageSize, q: query.value || undefined, sourceTypes: kind.value === 'books' ? 'BOOK' : kind.value === 'documents' ? 'PAPER,WEB,COMMUNITY,OTHER' : undefined });
+  const result = await scienceApi.catalog({ page: currentPage.value, pageSize, q: query.value || undefined, kind: kind.value === 'books' ? 'BOOK' : kind.value === 'documents' ? 'DOCUMENT' : undefined });
   if (ticket !== epoch) return;
   total.value = result.total;
   const lastPage = Math.max(1, Math.ceil(result.total / pageSize));
@@ -80,8 +79,8 @@ onBeforeUnmount(() => { ++epoch; });
     <div v-else-if="!items.length" class="science-state"><AccountIcon name="book" :size="36" /><h3>{{ query || kind ? '没有找到匹配的资料' : '书架正在整理中' }}</h3><p>{{ query || kind ? '试试其他标题，或查看全部资源。' : '经审核的书籍和资料将在这里与你相见。' }}</p><button v-if="query || kind" type="button" data-reset @click="reset">查看全部资源</button></div>
     <div v-else class="science-resource-grid">
      <article v-for="item in items" :key="item.id" class="science-resource-card">
-      <RouterLink :to="'/sources/' + item.id" class="science-bookplate" :data-kind="item.sourceType" tabindex="-1" aria-hidden="true"><span class="science-bookplate-type">{{ sourceTypeLabels[item.sourceType] || '资料' }} · 书目</span><span class="science-bookplate-title">{{ item.title }}</span><span class="science-bookplate-author">{{ item.author || '作者未注明' }}</span><AccountIcon :name="item.sourceType === 'BOOK' ? 'book' : 'file'" :size="78" /></RouterLink>
-      <div class="science-card-content"><h3><RouterLink :to="'/sources/' + item.id">{{ item.title }}</RouterLink></h3><p class="science-card-author">{{ item.author || '作者未注明' }}<span v-if="item.publicationYear"> · {{ item.publicationYear }}</span></p><div class="science-card-bottom"><span>{{ sourceTypeLabels[item.sourceType] || '资料' }}</span><RouterLink v-if="canRead(item)" :to="'/sources/' + item.id + '/read'" :aria-label="'阅读：' + item.title">开始阅读 <span aria-hidden="true">→</span></RouterLink><RouterLink v-else :to="'/sources/' + item.id" :aria-label="'查看书目：' + item.title">查看书目 <span aria-hidden="true">→</span></RouterLink></div></div>
+      <RouterLink :to="'/science/resources/' + item.id + '?revisionId=' + item.revisionId" class="science-bookplate" :data-kind="item.catalogKind" tabindex="-1" aria-hidden="true"><img v-if="item.catalogConfig?.decorativeCoverUrl" class="science-decorative-cover" :src="String(item.catalogConfig.decorativeCoverUrl)" alt="" loading="lazy"><template v-else><span class="science-bookplate-type">{{ kindLabels[item.catalogKind] || '资料' }} · 书目</span><span class="science-bookplate-title">{{ item.title }}</span><span class="science-bookplate-author">{{ item.metadata?.author || '作者未注明' }}</span><AccountIcon :name="item.catalogKind === 'BOOK' ? 'book' : 'file'" :size="78" /></template></RouterLink>
+      <div class="science-card-content"><h3><RouterLink :to="'/science/resources/' + item.id + '?revisionId=' + item.revisionId">{{ item.title }}</RouterLink></h3><p class="science-card-author">{{ item.metadata?.author || '作者未注明' }}<span v-if="item.metadata?.publicationYear"> · {{ item.metadata?.publicationYear }}</span></p><div class="science-card-bottom"><span>{{ kindLabels[item.catalogKind] || '资料' }}</span><RouterLink v-if="canRead(item)" :to="'/science/resources/' + item.id + '?revisionId=' + item.revisionId + '&read=1'" :aria-label="'阅读：' + item.title">开始阅读 <span aria-hidden="true">→</span></RouterLink><RouterLink v-else :to="'/science/resources/' + item.id + '?revisionId=' + item.revisionId" :aria-label="'查看书目：' + item.title">查看书目 <span aria-hidden="true">→</span></RouterLink></div></div>
      </article>
     </div>
     <nav v-if="!pending && !failed && total > pageSize" class="science-pagination" aria-label="科普资料分页"><button type="button" aria-label="上一页资料" :disabled="currentPage <= 1" @click="router.push(selection(kind, query, currentPage - 1))">上一页</button><span>第 {{ currentPage }} / {{ pages }} 页</span><button type="button" aria-label="下一页资料" :disabled="currentPage >= pages" @click="router.push(selection(kind, query, currentPage + 1))">下一页</button></nav>

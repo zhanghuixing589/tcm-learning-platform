@@ -1,5 +1,33 @@
 # API与服务契约基线
 
+## P6最终切换
+
+当前角色模板、旧ARTICLE只读权限、本地测试账号映射与安全回退见[切换契约](role-permission-cutover.md)。P1—P5中的旧模板保留描述属于历史阶段，V26后不再作为运行权限。
+
+## P6 核实与过渡暂停（2026-12-04）
+
+用户确认本轮只读核实、集中待确认清单及隔离合成演练，不执行真实迁移或删除旧权限。旧ARTICLE的历史列表/详情查询保留原授权；`POST /reviews/{id}/claim` 和 `/decisions` 在原权限/本人回避校验后，对ARTICLE统一返回409 `ARTICLE_REVIEW_PAUSED`，包括已领取旧表单和批准/退回。不会修改任务、版本、结论、发布指针或审计；其他审核目标仍走各自专业门禁。新内容运营与必要专业复核流程接入前不恢复旧写入口。
+
+来源对象的专业审核和特权展示使用服务端`access`，不以平台权限码替代对象能力。只读工具、核实草案、确认职责、人工事项与正式迁移准入集中见[P6核实清单](../docs/superpowers/plans/P6-migration-verification.md)。接口URL和DTO未改，新增过渡错误码；不将职责确认当成学习、RAG或完整治理功能已实现。
+
+2026-12-04 结构整理仅调整 Java 包和内部租约类型：来源/科普 Controller 在各自 `api`，服务在 `application`，租约值为 `source/domain/SourceProcessing`；HTTP 路径、JSON、状态/错误和内部解析协议保持不变。完整当前路径见[来源模块](../docs/modules/source.md)、[科普模块](../docs/modules/science.md)。存储迁移 CLI 的 Java 全名同步到 `source.infrastructure.SourceStorageMigration`，仍经原脚本显式执行。
+
+## 科普审核、发布与下架复核（P4）
+
+当前独立目录、冻结科普任务、风险及专业范围、争议协调、显式发布/下架/复核/恢复、读下载门禁和V22—V24见[科普流程契约](science-workflow.md)。`/science`不再读取来源目录；旧来源API与路由保持。
+
+## 独立科普资源与文件阅读基础（P3历史）
+
+私人科普对象、修订、SCIENCE_PROCESS租约、共享固定产物与隔离进度见[科普基础契约](science-foundation.md)。不切换现有目录，不提供审核/发布接口，不复用来源业务身份或权限。
+
+## 专业范围与来源、知识审核（P2）
+
+新增专业资格管理、独立领域、三步归类及范围化读取/领取/决定见[专业审核契约](professional-review.md)。P2激活新专业角色knowledge:review，但每次均须有效主题及操作授权；P1的“暂未激活”仅指当时阶段。
+
+## 角色权限基础兼容（2026-12-01，P1）
+
+角色筛选、七角色兼容输入、停止新授旧REVIEWER及权限撤回行为见[角色权限基础契约](role-permission-foundation.md)。该条扩展下方11月27日的四角色枚举；P1的新专业角色暂不绑定knowledge:review，待P2范围门禁接入才激活目标映射。旧角色及已授权账号保持，不开放专业、科普或治理新业务。
+
 社区前台Tag发布、版本与聚合扩展见[社区话题契约](community-topics.md)的2026-11-30前台发布章节；普通元数据API和管理权限保持第一批约定。
 
 ## 用户管理搜索与角色展示（2026-11-27）
@@ -31,6 +59,8 @@
 类型专属目录、跨类型标签、管理权限、乐观版本、写入/筛选有效性及历史兼容按[实际分类契约](knowledge-taxonomy.md)实现。新增V10迁移，替代第二阶段独立平面知识分类的语义；知识审核、正式版本、来源与收藏规则保留。
 
 ## 第三阶段第一批接口（已实现，整体验收进行中）
+
+角色重构P5的置顶细权限、本圈负责人及旧ARTICLE受控兼容见[社区角色权限契约](community-role-permissions.md)。G1—G6的案件/申诉/生命周期仍按原治理计划推进。
 
 社区分区、成员、讨论、版本化评论，以及文章文献/扩容的字段、权限、并发和兼容规则按 [第一批数据库与接口详细设计](../docs/superpowers/specs/2026-11-20-stage-three-batch-one-data-api-design.md) 实现，实际验证见 [本批记录](../docs/11-第三阶段第一批实现与验收.md)。公开讨论路径为 `/posts`，分区为 `/community/sections`；原 `/me/articles` 与资源互动路径保留，文章写入统一检查版本锁、正文额度和文献。创建及显式状态命令需要 `Idempotency-Key`，草稿 PATCH 与 DELETE 按具体契约携带版本锁。
 

@@ -50,3 +50,38 @@ it("ignores an older search response and clears results when the current account
   await flushPromises();
   expect(wrapper.text()).not.toContain("新的结果");
 });
+
+it("offers target roles in filters and prevents new legacy assignments", async () => {
+  vi.spyOn(api.http, "get").mockResolvedValue(envelope("目标账号"));
+  const { wrapper } = await setup();
+  await wrapper.get("#user-role").setValue("PROFESSIONAL_REVIEWER");
+  await flushPromises();
+  expect(wrapper.get("#user-role").element).toHaveProperty("value", "PROFESSIONAL_REVIEWER");
+  expect(wrapper.text()).toContain("内容运营者");
+  (wrapper.vm as any).select(user("目标账号")); await flushPromises();
+  const legacy = wrapper.findAll('input[type="checkbox"]').find(input => (input.element as HTMLInputElement).value === "REVIEWER");
+  expect(legacy?.attributes("disabled")).toBeDefined();
+});
+
+it("clears an open role editor when the same account loses management permission", async () => {
+  vi.spyOn(api.http, "get").mockResolvedValue(envelope("目标账号"));
+  const { wrapper, session } = await setup();
+  (wrapper.vm as any).select(user("目标账号"));
+  await flushPromises();
+  session.user = { ...session.user!, permissions: [] };
+  await flushPromises();
+  expect(wrapper.text()).not.toContain("目标账号");
+  expect(wrapper.text()).toContain("用户管理权限已变化");
+  expect(wrapper.findAll('input[type="checkbox"]')).toHaveLength(0);
+});
+
+it("keeps an open editor and its input on a same-account refresh with unchanged management permissions", async () => {
+  vi.spyOn(api.http, "get").mockResolvedValue(envelope("目标账号"));
+  const { wrapper, session } = await setup();
+  (wrapper.vm as any).select(user("目标账号")); await flushPromises();
+  (wrapper.vm as any).selectedRoles = ["LEARNER", "CONTENT_OPERATOR"];
+  session.user = { ...session.user!, roles: [...session.user!.roles], permissions: [...session.user!.permissions] };
+  await flushPromises();
+  expect((wrapper.vm as any).dialog).toBe(true);
+  expect((wrapper.vm as any).selectedRoles).toEqual(["LEARNER", "CONTENT_OPERATOR"]);
+});

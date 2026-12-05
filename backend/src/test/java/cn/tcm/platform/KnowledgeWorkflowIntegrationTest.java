@@ -28,6 +28,8 @@ class KnowledgeWorkflowIntegrationTest {
         return new User(id,call(null,post("/api/v1/auth/login"),Map.of("username",name,"password","TestPass891!"),200).path("accessToken").asText());
     }
     private JsonNode call(User u,MockHttpServletRequestBuilder request,Object body,int status) throws Exception {
+        String requestPath=request.buildRequest(new org.springframework.mock.web.MockServletContext()).getRequestURI();
+        if(u!=null && (status==200||status==409) && requestPath.matches("/api/v1/reviews/[0-9]+(/(claim|decisions))?"))ProfessionalReviewFixtures.task(db,u.id(),requestPath.split("/")[4]);
         if(u!=null)request.header("Authorization","Bearer "+u.token());
         if(body!=null)request.contentType("application/json").content(json.writeValueAsString(body));
         return json.readTree(mvc.perform(request).andExpect(status().is(status)).andReturn().getResponse().getContentAsString()).path("data");
@@ -42,13 +44,13 @@ class KnowledgeWorkflowIntegrationTest {
     private JsonNode create(User u,Map<String,Object> input) throws Exception {return call(u,post("/api/v1/knowledge"),input,201);}
     private JsonNode task(User reviewer,String revision) throws Exception {
         String id=db.queryForObject("SELECT id FROM review_tasks WHERE revision_id=?",String.class,revision);
-        return call(reviewer,get("/api/v1/reviews/"+id),null,200);
+        ProfessionalReviewFixtures.task(db,reviewer.id(),id);return call(reviewer,get("/api/v1/reviews/"+id),null,200);
     }
     private JsonNode approve(User reviewer,JsonNode task) throws Exception {
         return call(reviewer,post("/api/v1/reviews/"+task.path("id").asText()+"/decisions"),Map.of("lockVersion",task.path("lockVersion").asInt(),"decision","APPROVED","note","已逐项核实依据"),200);
     }
     @Test void frozenOwnedDraftAndApprovalPublishAnImmutableSnapshot() throws Exception {
-        User author=user("CONTRIBUTOR"),other=user("CONTRIBUTOR"),reviewer=user("REVIEWER");
+        User author=user("CONTRIBUTOR"),other=user("CONTRIBUTOR"),reviewer=user("PROFESSIONAL_REVIEWER");
         String document=source(author);Map<String,Object> in=input(document,"概念"+UUID.randomUUID());
         JsonNode draft=create(author,in);String id=draft.path("id").asText(),revision=draft.path("revisionId").asText();
         call(other,patch("/api/v1/knowledge/"+id+"/draft"),in,404);
@@ -72,7 +74,7 @@ class KnowledgeWorkflowIntegrationTest {
         call(author,patch("/api/v1/knowledge/"+id+"/draft"),in,409);
     }
     @Test void reviewRejectsSelfAdminStaleClaimAndInvalidatedEvidence() throws Exception {
-        User author=user("CONTRIBUTOR"),reviewer=user("REVIEWER"),admin=user("ADMIN"),second=user("REVIEWER");
+        User author=user("CONTRIBUTOR"),reviewer=user("PROFESSIONAL_REVIEWER"),admin=user("ADMIN"),second=user("PROFESSIONAL_REVIEWER");
         db.update("INSERT INTO sys_user_roles(user_id,role_id) SELECT ?,id FROM sys_roles WHERE code='REVIEWER'",author.id());
         String document=source(author);JsonNode draft=create(author,input(document,"审核"+UUID.randomUUID()));
         call(author,post("/api/v1/revisions/"+draft.path("revisionId").asText()+"/submit"),null,200);
@@ -101,7 +103,7 @@ class KnowledgeWorkflowIntegrationTest {
     private void createRejected(User u,Map<String,Object> body,int code)throws Exception{call(u,post("/api/v1/knowledge"),body,code);}
 
     @Test void sourceApprovalHasAuditNotificationAndCannotBeSelfReviewed() throws Exception {
-        User author=user("CONTRIBUTOR"),reviewer=user("REVIEWER");String document=source(author);
+        User author=user("CONTRIBUTOR"),reviewer=user("PROFESSIONAL_REVIEWER");String document=source(author);
         db.update("UPDATE source_documents SET review_state='IN_REVIEW' WHERE id=?",document);
         db.update("INSERT INTO review_tasks(document_id,submitted_by) VALUES(?,?)",document,author.id());
         String task=db.queryForObject("SELECT id FROM review_tasks WHERE document_id=?",String.class,document);
@@ -113,7 +115,7 @@ class KnowledgeWorkflowIntegrationTest {
         call(reviewer,post("/api/v1/reviews/"+task+"/decisions"),Map.of("lockVersion",0,"decision","REJECTED","note","不能改判"),409);
     }
     @Test void formulaRelationsCopyOwnEvidenceAndHideSuspendedTargets() throws Exception {
-        User author=user("CONTRIBUTOR"),reviewer=user("REVIEWER"),reader=user("LEARNER");String document=source(author);
+        User author=user("CONTRIBUTOR"),reviewer=user("PROFESSIONAL_REVIEWER"),reader=user("LEARNER");String document=source(author);
         var herbInput=input(document,"药材"+UUID.randomUUID());herbInput.put("type","HERB");herbInput.put("herb",Map.of("nature","温","flavor","甘","precautions","按原文学习"));
         JsonNode herb=create(author,herbInput);call(author,post("/api/v1/revisions/"+herb.path("revisionId").asText()+"/submit"),null,200);approve(reviewer,task(reviewer,herb.path("revisionId").asText()));
         var formulaInput=input(document,"方剂"+UUID.randomUUID());formulaInput.put("type","FORMULA");formulaInput.put("formula",Map.of("originText","测试古籍","functionSummary","仅作知识学习","precautions","不可据此自行用药"));
@@ -135,7 +137,7 @@ class KnowledgeWorkflowIntegrationTest {
         call(reader,get("/api/v1/knowledge/"+formula.path("id").asText()+"/versions/"+formula.path("revisionId").asText()),null,404);
     }
     @Test void segmentExtractionRequiresActualDocumentAndProducesEditableDraftAndFeedbackPinsPublishedVersion() throws Exception {
-        User author=user("CONTRIBUTOR"),reviewer=user("REVIEWER"),reader=user("LEARNER");String document=source(author);
+        User author=user("CONTRIBUTOR"),reviewer=user("PROFESSIONAL_REVIEWER"),reader=user("LEARNER");String document=source(author);
         db.update("INSERT INTO document_parse_runs(document_id,parse_version,parser_name,status) VALUES(?,1,'test','SUCCEEDED')",document);
         String run=db.queryForObject("SELECT id FROM document_parse_runs WHERE document_id=?",String.class,document);
         db.update("INSERT INTO document_segments(document_id,parse_run_id,segment_no,body,content_hash) VALUES(?,?,1,'人工需校正的原始段落',REPEAT('a',64))",document,run);
@@ -152,7 +154,7 @@ class KnowledgeWorkflowIntegrationTest {
         createRejected(author,forged,400);
     }
     @Test void rejectionRemainsFrozenAndIdentityTypeCannotChangeAcrossRevisions() throws Exception {
-        User author=user("CONTRIBUTOR"),reviewer=user("REVIEWER"),reader=user("LEARNER");String document=source(author);var original=input(document,"退回"+UUID.randomUUID());
+        User author=user("CONTRIBUTOR"),reviewer=user("PROFESSIONAL_REVIEWER"),reader=user("LEARNER");String document=source(author);var original=input(document,"退回"+UUID.randomUUID());
         JsonNode draft=create(author,original);String id=draft.path("id").asText(),revision=draft.path("revisionId").asText();
         var wrongType=new LinkedHashMap<>(original);wrongType.put("type","HERB");call(author,patch("/api/v1/knowledge/"+id+"/draft"),wrongType,400);
         call(author,post("/api/v1/revisions/"+revision+"/submit"),null,200);
@@ -166,9 +168,10 @@ class KnowledgeWorkflowIntegrationTest {
     void concurrentDecisionsHaveOneWinnerAndOneOutboxPublication() throws Exception {
         var users=new ArrayList<User>();var pool=java.util.concurrent.Executors.newFixedThreadPool(2);
         try {
-            User author=user("CONTRIBUTOR");users.add(author);User one=user("REVIEWER");users.add(one);User two=user("REVIEWER");users.add(two);
+            User author=user("CONTRIBUTOR");users.add(author);User one=user("PROFESSIONAL_REVIEWER");users.add(one);User two=user("PROFESSIONAL_REVIEWER");users.add(two);
             String document=source(author);JsonNode draft=create(author,input(document,"并发"+UUID.randomUUID()));String revision=draft.path("revisionId").asText();
-            call(author,post("/api/v1/revisions/"+revision+"/submit"),null,200);String task=task(one,revision).path("id").asText();
+            call(author,post("/api/v1/revisions/"+revision+"/submit"),null,200);String task=task(one,revision).path("id").asText();ProfessionalReviewFixtures.task(db,two.id(),task);
+            ProfessionalReviewFixtures.task(db,two.id(),task);
             var ready=new java.util.concurrent.CountDownLatch(2);var start=new java.util.concurrent.CountDownLatch(1);
             var results=new ArrayList<java.util.concurrent.Future<Integer>>();for(User reviewer:List.of(one,two))results.add(pool.submit(()->{
                 ready.countDown();if(!start.await(15,java.util.concurrent.TimeUnit.SECONDS))throw new IllegalStateException("concurrency barrier timed out");
@@ -193,12 +196,12 @@ class KnowledgeWorkflowIntegrationTest {
                 db.update("UPDATE content_resources SET visibility_status='DRAFT',published_revision_id=NULL WHERE id=?",resource);
                 db.update("DELETE FROM content_revisions WHERE resource_id=?",resource);db.update("DELETE FROM knowledge_aliases WHERE knowledge_resource_id=?",resource);db.update("DELETE FROM knowledge_entries WHERE resource_id=?",resource);db.update("DELETE FROM content_resources WHERE id=?",resource);
             }
-            db.update("DELETE FROM source_documents WHERE submitted_by=?",user.id());db.update("DELETE FROM sys_audit_logs WHERE actor_id=?",user.id());db.update("DELETE FROM user_notifications WHERE user_id=?",user.id());db.update("DELETE FROM auth_refresh_tokens WHERE user_id=?",user.id());db.update("DELETE FROM sys_user_roles WHERE user_id=?",user.id());db.update("DELETE FROM sys_users WHERE id=?",user.id());
+            db.update("DELETE FROM source_documents WHERE submitted_by=?",user.id());db.update("DELETE FROM sys_audit_logs WHERE actor_id=?",user.id());db.update("DELETE FROM user_notifications WHERE user_id=?",user.id());db.update("DELETE FROM auth_refresh_tokens WHERE user_id=?",user.id());db.update("DELETE FROM sys_user_roles WHERE user_id=?",user.id());ProfessionalReviewFixtures.cleanupUser(db,user.id());ProfessionalReviewFixtures.cleanupUser(db,user.id());db.update("DELETE FROM sys_users WHERE id=?",user.id());
         }
     }
     @Test void professionalAndCommunityReviewPermissionsStaySeparate() throws Exception {
-        User author=user("CONTRIBUTOR"),professional=user("LEARNER"),community=user("LEARNER");
-        for(var permission:List.of(Map.entry(professional,"knowledge:review"),Map.entry(community,"community:moderate"))){String code="TEST_"+UUID.randomUUID().toString().replace("-","").substring(0,20);db.update("INSERT INTO sys_roles(code,name) VALUES(?,?)",code,"隔离测试角色");long role=db.queryForObject("SELECT id FROM sys_roles WHERE code=?",Long.class,code);db.update("INSERT INTO sys_role_permissions(role_id,permission_id) SELECT ?,id FROM sys_permissions WHERE code=?",role,permission.getValue());db.update("INSERT INTO sys_user_roles(user_id,role_id) VALUES(?,?)",permission.getKey().id(),role);}
+        User author=user("CONTRIBUTOR"),professional=user("PROFESSIONAL_REVIEWER"),community=user("LEARNER"),retired=user("LEARNER");
+        for(var permission:List.of(Map.entry(professional,"knowledge:review"),Map.entry(community,"community:article:history"),Map.entry(retired,"community:moderate"))){String code="TEST_"+UUID.randomUUID().toString().replace("-","").substring(0,20);db.update("INSERT INTO sys_roles(code,name) VALUES(?,?)",code,"隔离测试角色");long role=db.queryForObject("SELECT id FROM sys_roles WHERE code=?",Long.class,code);db.update("INSERT INTO sys_role_permissions(role_id,permission_id) SELECT ?,id FROM sys_permissions WHERE code=?",role,permission.getValue());db.update("INSERT INTO sys_user_roles(user_id,role_id) VALUES(?,?)",permission.getKey().id(),role);}
         String section=db.queryForObject("SELECT id FROM community_sections WHERE code='purpose-discussion'",String.class);
         JsonNode article=call(author,post("/api/v1/me/articles").header("Idempotency-Key",UUID.randomUUID().toString()),
                 Map.of("title","社区稿","body","社区稿件正文","sectionId",section),201);
@@ -206,7 +209,10 @@ class KnowledgeWorkflowIntegrationTest {
                 Map.of("baseRevisionId",article.path("revisionId").asText(),"lockVersion",article.path("lockVersion").asInt()),200);
         String articleTask=db.queryForObject("SELECT t.id FROM review_tasks t JOIN content_revisions v ON v.id=t.revision_id WHERE v.resource_id=?",String.class,article.path("id").asText());
         call(professional,get("/api/v1/reviews/"+articleTask),null,403);
-        call(community,post("/api/v1/reviews/"+articleTask+"/decisions"),Map.of("lockVersion",0,"decision","APPROVED","note","社区内容审核"),200);
+        call(retired,get("/api/v1/reviews/"+articleTask),null,403);
+        call(retired,post("/api/v1/reviews/"+articleTask+"/decisions"),Map.of("lockVersion",0,"decision","APPROVED","note","旧宽权限不可放行"),403);
+        call(community,post("/api/v1/reviews/"+articleTask+"/decisions"),Map.of("lockVersion",0,"decision","APPROVED","note","旧文章过渡暂停"),409);
+        assertThat(db.queryForObject("SELECT status FROM review_tasks WHERE id=?",String.class,articleTask)).isEqualTo("PENDING");
         String document=source(author);JsonNode draft=create(author,input(document,"专业稿"+UUID.randomUUID()));call(author,post("/api/v1/revisions/"+draft.path("revisionId").asText()+"/submit"),null,200);
         String knowledgeTask=db.queryForObject("SELECT id FROM review_tasks WHERE revision_id=?",String.class,draft.path("revisionId").asText());
         call(community,get("/api/v1/reviews/"+knowledgeTask),null,403);
@@ -214,7 +220,7 @@ class KnowledgeWorkflowIntegrationTest {
         approve(professional,task(professional,draft.path("revisionId").asText()));
     }
     @Test void duplicateOfficialNameRollsBackDecisionAndPublicSearchUsesOnlyPublishedAliases() throws Exception {
-        User author=user("CONTRIBUTOR"),reviewer=user("REVIEWER"),reader=user("LEARNER");String document=source(author),name="索引"+UUID.randomUUID();var in=input(document,name);
+        User author=user("CONTRIBUTOR"),reviewer=user("PROFESSIONAL_REVIEWER"),reader=user("LEARNER");String document=source(author),name="索引"+UUID.randomUUID();var in=input(document,name);
         JsonNode first=create(author,in);String id=first.path("id").asText(),revision=first.path("revisionId").asText();call(author,post("/api/v1/revisions/"+revision+"/submit"),null,200);approve(reviewer,task(reviewer,revision));
         JsonNode second=create(author,in);String duplicateRevision=second.path("revisionId").asText();call(author,post("/api/v1/revisions/"+duplicateRevision+"/submit"),null,200);JsonNode pending=task(reviewer,duplicateRevision);
         call(reviewer,post("/api/v1/reviews/"+pending.path("id").asText()+"/decisions"),Map.of("lockVersion",0,"decision","APPROVED","note","同名不得覆盖"),409);
@@ -226,7 +232,7 @@ class KnowledgeWorkflowIntegrationTest {
         assertThat(draft.path("revisionId").asText()).isNotEqualTo(revision);
     }
     @Test void feedbackStatusFilterPaginatesOldOpenRecordsWithoutLeakingOtherUsers() throws Exception {
-        User author=user("CONTRIBUTOR"),other=user("LEARNER"),reviewer=user("REVIEWER");
+        User author=user("CONTRIBUTOR"),other=user("LEARNER"),reviewer=user("PROFESSIONAL_REVIEWER");
         for(String content:List.of("旧待处理记录","新待处理记录"))db.update("INSERT INTO resource_feedback(user_id,kind,content,status) VALUES(?,'KNOWLEDGE_REQUEST',?,'OPEN')",author.id(),content);
         db.update("INSERT INTO resource_feedback(user_id,kind,content,status) VALUES(?,'KNOWLEDGE_REQUEST','已处理记录','RESOLVED')",author.id());
         db.update("INSERT INTO resource_feedback(user_id,kind,content,status) VALUES(?,'KNOWLEDGE_REQUEST','其他用户记录','OPEN')",other.id());
@@ -235,11 +241,11 @@ class KnowledgeWorkflowIntegrationTest {
         assertThat(call(author,get("/api/v1/contributions/feedback").param("status","RESOLVED"),null,200).path("total").asInt()).isEqualTo(1);
         assertThat(call(author,get("/api/v1/contributions/feedback"),null,200).path("total").asInt()).isEqualTo(3);
         JsonNode reviewed=call(reviewer,get("/api/v1/contributions/feedback").param("status","OPEN").param("pageSize","100"),null,200);
-        assertThat(reviewed.path("items").findValuesAsText("content")).contains("其他用户记录");
+        assertThat(reviewed.path("items").findValuesAsText("content")).doesNotContain("其他用户记录");
         call(author,get("/api/v1/contributions/feedback").param("status","UNKNOWN"),null,400);
     }
     @Test void detailAloneRecordsHistoryWhileRelationsFeedbackAndBookmarkStateReadsDoNot() throws Exception {
-        User author=user("CONTRIBUTOR"),reviewer=user("REVIEWER"),reader=user("LEARNER");String document=source(author);
+        User author=user("CONTRIBUTOR"),reviewer=user("PROFESSIONAL_REVIEWER"),reader=user("LEARNER");String document=source(author);
         JsonNode draft=create(author,input(document,"浏览记录"+UUID.randomUUID()));String resource=draft.path("id").asText(),revision=draft.path("revisionId").asText();
         call(author,post("/api/v1/revisions/"+revision+"/submit"),null,200);approve(reviewer,task(reviewer,revision));
         JsonNode first=call(reader,get("/api/v1/knowledge/"+resource),null,200);assertThat(first.path("bookmarked").asBoolean()).isFalse();

@@ -16,6 +16,7 @@ const props = defineProps<{
   documentId: string;
   pageNumber: number;
   scale: number;
+  blobLoader?: () => Promise<Blob>;
 }>();
 const canvas = ref<HTMLCanvasElement>(),
   layer = ref<HTMLDivElement>(),
@@ -34,7 +35,7 @@ async function render() {
   textLayer?.cancel();
   try {
     if (!pdf) {
-      const blob = await readerApi.blob(props.documentId);
+      const blob = await (props.blobLoader ? props.blobLoader() : readerApi.blob(props.documentId));
       if (ticket !== epoch) return;
       task = getDocument({
         data: new Uint8Array(await blob.arrayBuffer()),

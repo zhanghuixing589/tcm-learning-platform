@@ -146,6 +146,8 @@ public class IdentityService {
     @Transactional public UserView roles(long actor,long id,Roles input) {
         if(actor==id)throw ApiException.conflict("不能在此修改自己的管理角色");
         lockManagementTarget(actor,id,"system:role:manage");
+        if(input.roles().contains("REVIEWER")&&!mapper.roles(id).contains("REVIEWER"))
+            throw ApiException.invalid("旧审核者角色仅供已有账号兼容，请按实际职责选择新角色");
         mapper.clearRoles(id);mapper.grant(id,"LEARNER",actor);
         for(String code:input.roles())mapper.grant(id,code,actor);
 //    角色申请

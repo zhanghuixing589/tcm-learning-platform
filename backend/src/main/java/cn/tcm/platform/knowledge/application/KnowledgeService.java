@@ -1,5 +1,6 @@
 package cn.tcm.platform.knowledge.application;
 
+
 import cn.tcm.platform.common.*;
 import cn.tcm.platform.content.ContentSupport;
 import cn.tcm.platform.knowledge.api.KnowledgeDtos.*;
@@ -11,10 +12,11 @@ import static cn.tcm.platform.content.ContentSupport.*;
 @Service
 public class KnowledgeService {
     private final ContentSupport c;
+    private final cn.tcm.platform.identity.application.ProfessionalAuthorizationService professional;
     private final KnowledgeTaxonomy taxonomy;
-    private final cn.tcm.platform.source.SourceEvidence sourceEvidence;
-    private final cn.tcm.platform.source.SourceRights sourceRights;
-    private final cn.tcm.platform.source.SourceReadingData readingData;
+    private final cn.tcm.platform.source.application.SourceEvidence sourceEvidence;
+    private final cn.tcm.platform.source.application.SourceRights sourceRights;
+    private final cn.tcm.platform.source.infrastructure.SourceReadingData readingData;
 //    基础常量
 //    知识类型：概念、药材、方剂、功效、症状、经络
     private static final Set<String> TYPES=Set.of("CONCEPT","HERB","FORMULA","EFFECT","SYMPTOM","MERIDIAN");
@@ -27,7 +29,7 @@ public class KnowledgeService {
      *
      * @param c 内容支撑组件
      */
-    public KnowledgeService(ContentSupport c,KnowledgeTaxonomy taxonomy,cn.tcm.platform.source.SourceEvidence evidence,cn.tcm.platform.source.SourceRights rights,cn.tcm.platform.source.SourceReadingData readingData){this.c=c;this.taxonomy=taxonomy;sourceEvidence=evidence;sourceRights=rights;this.readingData=readingData;}
+    public KnowledgeService(ContentSupport c,KnowledgeTaxonomy taxonomy,cn.tcm.platform.source.application.SourceEvidence evidence,cn.tcm.platform.source.application.SourceRights rights,cn.tcm.platform.source.infrastructure.SourceReadingData readingData,cn.tcm.platform.identity.application.ProfessionalAuthorizationService professional){this.professional=professional;this.c=c;this.taxonomy=taxonomy;sourceEvidence=evidence;sourceRights=rights;this.readingData=readingData;}
     /** 查询知识分类目录。 */
     public List<Map<String,Object>> categories(String type){return taxonomy.directories(type);}
     /** 按资源编号查询知识资源，并根据需要申请数据库行锁。 */
@@ -37,7 +39,7 @@ public class KnowledgeService {
     /** 校验当前操作人是否为知识资源的所有者。 */
     private void owner(long actor,Map<String,Object> r){if(number(r.get("owner_id"))!=actor)throw ApiException.missing();}
     /** 校验当前操作人是否可读取草稿或审核中的知识内容。 */
-    private void readable(long actor,Map<String,Object> r){if(number(r.get("owner_id"))!=actor&&!c.has(actor,"knowledge:review"))throw ApiException.missing();}
+    private void readable(long actor,Map<String,Object> r){if(number(r.get("owner_id"))!=actor&&!professional.canTarget(actor,"REVISION",number(latest(number(r.get("id"))).get("id"))))throw ApiException.missing();}
     /** 将可为空的集合转换为空集合，避免后续遍历出现空指针。 */
     private static <T> List<T> list(List<T> input){return input==null?List.of():input;}
     /** 校验知识类型是否属于系统允许的枚举值。 */
@@ -87,7 +89,7 @@ public class KnowledgeService {
 //    生命周期方法
 //    创建方法
     /** 检查权限并校验输入后创建一份新的知识资源和草稿版本。 */
-    @Transactional public Map<String,Object> create(long actor,KnowledgeInput in){c.require(actor,"contribution:submit");validate(actor,in,0);return createValidated(actor,in);}
+    @Transactional public Map<String,Object> create(long actor,KnowledgeInput in){c.require(actor,"knowledge:submit");validate(actor,in,0);return createValidated(actor,in);}
     /** 在已通过校验的情况下创建知识资源、基础条目和初始修订版本。 */
     private Map<String,Object> createValidated(long actor,KnowledgeInput in){
         long resource=c.insert("INSERT INTO content_resources(resource_type,owner_id) VALUES('KNOWLEDGE',?)",actor);
@@ -113,7 +115,7 @@ public class KnowledgeService {
                     revision,f.originText(),f.functionSummary(),f.indicationSummary(),f.precautions());
         }
         var evidenceIds=new ArrayList<Long>();
-        for(Evidence original:list(in.evidence())){Evidence e=sourceEvidence.resolve(c.db.queryForObject("SELECT created_by FROM content_revisions WHERE id=?",Long.class,revision),original);evidenceIds.add(c.insert("INSERT INTO revision_evidence(revision_id,document_id,segment_id,location_label,quote_text,parse_run_id,reading_edition_id,locator,quote_hash) VALUES(?,?,?,?,?,?,?,?,?)",revision,id(e.documentId()),nullableId(e.segmentId()),e.locationLabel(),e.quoteText(),e.parseRunId()!=null?nullableId(e.parseRunId()):e.segmentId()!=null?c.db.queryForObject("SELECT parse_run_id FROM document_segments WHERE id=?",Long.class,id(e.segmentId())):null,nullableId(e.readingEditionId()),e.locator()==null?null:readingData.encoded(e.locator()),cn.tcm.platform.source.SourceFiles.hash(e.quoteText().getBytes(java.nio.charset.StandardCharsets.UTF_8))));}
+        for(Evidence original:list(in.evidence())){Evidence e=sourceEvidence.resolve(c.db.queryForObject("SELECT created_by FROM content_revisions WHERE id=?",Long.class,revision),original);evidenceIds.add(c.insert("INSERT INTO revision_evidence(revision_id,document_id,segment_id,location_label,quote_text,parse_run_id,reading_edition_id,locator,quote_hash) VALUES(?,?,?,?,?,?,?,?,?)",revision,id(e.documentId()),nullableId(e.segmentId()),e.locationLabel(),e.quoteText(),e.parseRunId()!=null?nullableId(e.parseRunId()):e.segmentId()!=null?c.db.queryForObject("SELECT parse_run_id FROM document_segments WHERE id=?",Long.class,id(e.segmentId())):null,nullableId(e.readingEditionId()),e.locator()==null?null:readingData.encoded(e.locator()),cn.tcm.platform.source.domain.SourceHash.hash(e.quoteText().getBytes(java.nio.charset.StandardCharsets.UTF_8))));}
         int order=0;
         for(Ingredient i:list(in.ingredients()))c.db.update("INSERT INTO formula_ingredients(formula_resource_id,formula_revision_id,herb_resource_id,herb_revision_id,role,dose_value,dose_unit,dose_text,sort_order,evidence_id) VALUES(?,?,?,?,?,?,?,?,?,?)",resource,revision,id(i.herbResourceId()),id(i.herbRevisionId()),i.role(),i.doseValue(),i.doseUnit(),i.doseText(),order++,evidenceIds.get(i.evidenceIndex()));
         for(Relation r:list(in.relations()))c.db.update("INSERT INTO knowledge_relations(source_resource_id,source_revision_id,target_resource_id,target_revision_id,relation_type,explanation,evidence_id) VALUES(?,?,?,?,?,?,?)",resource,revision,id(r.targetResourceId()),id(r.targetRevisionId()),r.relationType(),r.explanation(),evidenceIds.get(r.evidenceIndex()));
@@ -121,13 +123,13 @@ public class KnowledgeService {
     /** 清除指定修订版本下的别名、来源依据、组成、关系和类型属性子记录。 */
     private void clear(long revision){for(String table:List.of("formula_ingredients","knowledge_relations","herb_profiles","formula_profiles","knowledge_revision_aliases","knowledge_revision_names","revision_evidence")){String col=switch(table){case "formula_ingredients"->"formula_revision_id";case "knowledge_relations"->"source_revision_id";default->"revision_id";};c.db.update("DELETE FROM "+table+" WHERE "+col+"=?",revision);}}
     /** 修改本人已有草稿，并固定知识身份类型且更新资源锁版本。 */
-    @Transactional public Map<String,Object> update(long actor,long resource,KnowledgeInput in){c.require(actor,"contribution:submit");var r=resource(resource,true);owner(actor,r);if(in.expectedVersion()!=null&&number(r.get("lock_version"))!=in.expectedVersion())throw ApiException.conflict("Knowledge draft version changed");var v=latest(resource);if(!"DRAFT".equals(v.get("revision_state")))throw ApiException.conflict("仅本人草稿可以修改");String established=c.db.queryForObject("SELECT knowledge_type FROM knowledge_entries WHERE resource_id=?",String.class,resource);if(!Objects.equals(established,in.type()))throw ApiException.invalid("知识身份类型不可变，请新建相应类型的知识");validate(actor,in,resource);long revision=number(v.get("id"));if(in.tagIds()!=null)c.db.update("DELETE FROM revision_tags WHERE revision_id=?",revision);clear(revision);c.db.update("UPDATE content_revisions SET title=?,body=?,category_id=?,change_note=? WHERE id=?",in.title().trim(),in.body(),nullableId(in.categoryId()),in.changeNote(),revision);saveChildren(resource,revision,in);c.db.update("UPDATE content_resources SET lock_version=lock_version+1 WHERE id=?",resource);return detail(revision,false);}
+    @Transactional public Map<String,Object> update(long actor,long resource,KnowledgeInput in){c.require(actor,"knowledge:submit");var r=resource(resource,true);owner(actor,r);if(in.expectedVersion()!=null&&number(r.get("lock_version"))!=in.expectedVersion())throw ApiException.conflict("Knowledge draft version changed");var v=latest(resource);if(!"DRAFT".equals(v.get("revision_state")))throw ApiException.conflict("仅本人草稿可以修改");String established=c.db.queryForObject("SELECT knowledge_type FROM knowledge_entries WHERE resource_id=?",String.class,resource);if(!Objects.equals(established,in.type()))throw ApiException.invalid("知识身份类型不可变，请新建相应类型的知识");validate(actor,in,resource);long revision=number(v.get("id"));if(in.tagIds()!=null)c.db.update("DELETE FROM revision_tags WHERE revision_id=?",revision);clear(revision);c.db.update("UPDATE content_revisions SET title=?,body=?,category_id=?,change_note=? WHERE id=?",in.title().trim(),in.body(),nullableId(in.categoryId()),in.changeNote(),revision);saveChildren(resource,revision,in);c.db.update("UPDATE content_resources SET lock_version=lock_version+1 WHERE id=?",resource);return detail(revision,false);}
     /** 查询本人或审核人员可查看的知识草稿版本详情。 */
     public Map<String,Object> draft(long actor,long resource){var r=resource(resource,false);readable(actor,r);return detail(number(latest(resource).get("id")),false);}
 //    修订方法--版本分支复制
     /** 基于最新已审核版本复制一份新草稿修订，并复制其全部结构化数据。 */
     @Transactional public Map<String,Object> revise(long actor,long resource){
-        c.require(actor,"contribution:submit");
+        c.require(actor,"knowledge:submit");
         var r=resource(resource,true);
         owner(actor,r);
         var old=latest(resource);
@@ -183,7 +185,7 @@ public class KnowledgeService {
         if(docs.isEmpty()||docs.stream().anyMatch(d->!"APPROVED".equals(d.get("review_state"))||!"ACTIVE".equals(d.get("availability"))))throw ApiException.conflict("目标知识依据来源已经失效");
     }
     /** 提交草稿进入审核流程，并创建待处理的审核任务。 */
-    @Transactional public Map<String,Object> submit(long actor,long revision){c.require(actor,"contribution:submit");var v=c.row("SELECT * FROM content_revisions WHERE id=?",revision);long resource=number(v.get("resource_id"));var initial=resource(resource,false);owner(actor,initial);lockPublication(revision);var r=resource(resource,true);owner(actor,r);v=c.row("SELECT * FROM content_revisions WHERE id=? FOR UPDATE",revision);if(!"DRAFT".equals(v.get("revision_state")))throw ApiException.conflict("只有草稿可提交");publicationReady(revision);c.db.update("UPDATE content_revisions SET revision_state='IN_REVIEW',submitted_at=UTC_TIMESTAMP(3) WHERE id=?",revision);c.db.update("INSERT INTO review_tasks(revision_id,submitted_by) VALUES(?,?)",revision,actor);c.audit(actor,"KNOWLEDGE_SUBMIT","REVISION",revision);return detail(revision,false);}
+    @Transactional public Map<String,Object> submit(long actor,long revision){c.require(actor,"knowledge:submit");var v=c.row("SELECT * FROM content_revisions WHERE id=?",revision);long resource=number(v.get("resource_id"));var initial=resource(resource,false);owner(actor,initial);lockPublication(revision);var r=resource(resource,true);owner(actor,r);v=c.row("SELECT * FROM content_revisions WHERE id=? FOR UPDATE",revision);if(!"DRAFT".equals(v.get("revision_state")))throw ApiException.conflict("只有草稿可提交");publicationReady(revision);c.db.update("UPDATE content_revisions SET revision_state='IN_REVIEW',submitted_at=UTC_TIMESTAMP(3) WHERE id=?",revision);c.db.update("INSERT INTO review_tasks(revision_id,submitted_by) VALUES(?,?)",revision,actor);professional.initialize("REVISION",revision,Objects.toString(v.get("title"),"")+"\n"+Objects.toString(v.get("body"),""));c.audit(actor,"KNOWLEDGE_SUBMIT","REVISION",revision);return detail(revision,false);}
     /** 撤回仍处于待处理状态的审核任务，并将修订状态恢复为已撤回。 */
     @Transactional public Map<String,Object> withdraw(long actor,long revision){var v=c.row("SELECT * FROM content_revisions WHERE id=?",revision);var r=resource(number(v.get("resource_id")),true);owner(actor,r);var task=c.row("SELECT * FROM review_tasks WHERE revision_id=? FOR UPDATE",revision);if(!"PENDING".equals(task.get("status")))throw ApiException.conflict("审核任务已处理");c.db.update("UPDATE review_tasks SET status='WITHDRAWN',lock_version=lock_version+1 WHERE id=?",task.get("id"));c.db.update("UPDATE content_revisions SET revision_state='WITHDRAWN' WHERE id=?",revision);c.db.update("INSERT INTO review_events(review_task_id,actor_id,action) VALUES(?,?,'WITHDRAW')",task.get("id"),actor);c.audit(actor,"KNOWLEDGE_WITHDRAW","REVISION",revision);return detail(revision,false);}
     /** 公开查看已发布知识，并记录用户最近浏览时间和浏览次数。 */
@@ -193,9 +195,9 @@ public class KnowledgeService {
     /** 判断指定资源的修订版本是否符合公开可见规则。 */
     private boolean isVisible(long resource,long revision){return c.count("SELECT COUNT(*) FROM content_resources r JOIN content_revisions v ON v.resource_id=r.id WHERE r.id=? AND v.id=? AND "+visible("r","v"),resource,revision)>0;}
     /** 查询资源的全部可访问版本列表。 */
-    public List<Map<String,Object>> versions(long actor,long resource){var r=resource(resource,false);boolean all=number(r.get("owner_id"))==actor||c.has(actor,"knowledge:review");var rows=c.db.queryForList("SELECT id FROM content_revisions WHERE resource_id=? ORDER BY version_no DESC",resource);return rows.stream().filter(v->all||isVisible(resource,number(v.get("id")))).map(v->detail(number(v.get("id")),!all)).toList();}
+    public List<Map<String,Object>> versions(long actor,long resource){var r=resource(resource,false);boolean all=number(r.get("owner_id"))==actor;var rows=c.db.queryForList("SELECT id FROM content_revisions WHERE resource_id=? ORDER BY version_no DESC",resource);return rows.stream().filter(v->all||professional.canTarget(actor,"REVISION",number(v.get("id")))||isVisible(resource,number(v.get("id")))).map(v->detail(number(v.get("id")),!all&&!professional.canTarget(actor,"REVISION",number(v.get("id"))))).toList();}
     /** 查询指定资源的某个修订版本，并校验资源归属或公开可见权限。 */
-    public Map<String,Object> version(long actor,long resource,long revision){var r=resource(resource,false);if(c.count("SELECT COUNT(*) FROM content_revisions WHERE id=? AND resource_id=?",revision,resource)==0)throw ApiException.missing();boolean own=number(r.get("owner_id"))==actor||c.has(actor,"knowledge:review");if(!own&&!isVisible(resource,revision))throw ApiException.missing();return detail(revision,!own);}
+    public Map<String,Object> version(long actor,long resource,long revision){var r=resource(resource,false);if(c.count("SELECT COUNT(*) FROM content_revisions WHERE id=? AND resource_id=?",revision,resource)==0)throw ApiException.missing();boolean own=number(r.get("owner_id"))==actor||professional.canTarget(actor,"REVISION",revision);if(!own&&!isVisible(resource,revision))throw ApiException.missing();return detail(revision,!own);}
     /** 分页搜索公开知识或当前用户的贡献稿件，支持关键词、类型、分类和状态筛选。 */
     public PageResult<Map<String,Object>> search(long actor,boolean own,int page,int size,String q,String type,String category,String state){return search(actor,own,page,size,q,type,category,state,null);}
     public PageResult<Map<String,Object>> search(long actor,boolean own,int page,int size,String q,String type,String category,String state,String tagId){
@@ -226,16 +228,16 @@ public class KnowledgeService {
     /** 查询药材或方剂的类型专属属性并转换为接口返回结构。 */
     private Map<String,Object> profile(String table,long revision){var rows=c.db.queryForList("SELECT * FROM "+table+" WHERE revision_id=?",revision);if(rows.isEmpty())return null;var r=rows.get(0);return table.equals("herb_profiles")?map("nature",r.get("nature"),"flavor",r.get("flavor"),"originNote",r.get("origin_note"),"precautions",r.get("precautions")):map("originText",r.get("origin_text"),"functionSummary",r.get("function_summary"),"indicationSummary",r.get("indication_summary"),"precautions",r.get("precautions"));}
     /** 批量校验并导入最多 50 条知识稿件。 */
-    @Transactional public Map<String,Object> imports(long actor,ImportInput input){c.require(actor,"contribution:submit");if(input.items()==null||input.items().isEmpty()||input.items().size()>50)throw ApiException.invalid("每次导入1至50项");for(var in:input.items())validate(actor,in,0);return map("items",input.items().stream().map(in->createValidated(actor,in)).toList());}
+    @Transactional public Map<String,Object> imports(long actor,ImportInput input){c.require(actor,"knowledge:submit");if(input.items()==null||input.items().isEmpty()||input.items().size()>50)throw ApiException.invalid("每次导入1至50项");for(var in:input.items())validate(actor,in,0);return map("items",input.items().stream().map(in->createValidated(actor,in)).toList());}
     /** 从指定文档的成功解析片段中提取草稿，生成待人工校正的知识条目。 */
     @Transactional public Map<String,Object> extract(long actor,ExtractionInput input){
-        c.require(actor,"contribution:submit");type(input.type());long document=id(input.documentId());sourceRights.requireRead(actor,document);if(c.count("SELECT COUNT(*) FROM source_documents WHERE id=? AND availability='ACTIVE' AND (submitted_by=? OR review_state='APPROVED')",document,actor)==0)throw ApiException.missing();
+        c.require(actor,"knowledge:submit");type(input.type());long document=id(input.documentId());sourceRights.requireRead(actor,document);if(c.count("SELECT COUNT(*) FROM source_documents WHERE id=? AND availability='ACTIVE' AND (submitted_by=? OR review_state='APPROVED')",document,actor)==0)throw ApiException.missing();
         if(input.segmentIds()==null||input.segmentIds().isEmpty()||input.segmentIds().size()>50||new HashSet<>(input.segmentIds()).size()!=input.segmentIds().size())throw ApiException.invalid("选择1至50个不同片段");
         var inputs=new ArrayList<KnowledgeInput>();for(String segment:input.segmentIds()){var s=c.row("SELECT s.* FROM document_segments s JOIN document_parse_runs p ON p.id=s.parse_run_id AND p.status='SUCCEEDED' WHERE s.id=? AND s.document_id=?",id(segment),document);String body=text(sid(s.get("body")),20000,true);String title="待校正："+body.substring(0,Math.min(60,body.length()));inputs.add(new KnowledgeInput(input.type(),title,title,body,null,"从来源片段整理，待人工校正",List.of(),null,null,List.of(new Evidence(""+document,segment,sid(s.get("page_label")),body)),List.of(),List.of(),List.of()));}
         for(var in:inputs)validate(actor,in,0);return map("items",inputs.stream().map(in->createValidated(actor,in)).toList());
     }
     /** 暂停已发布知识的公开可见性，并记录原因和移除索引任务。 */
-    @Transactional public Map<String,Object> suspend(long actor,long resource,String reason){c.require(actor,"knowledge:review");var r=resource(resource,true);if(r.get("published_revision_id")==null)throw ApiException.conflict("此知识尚未发布");c.db.update("UPDATE content_resources SET visibility_status='SUSPENDED',suspended_reason=?,lock_version=lock_version+1 WHERE id=?",text(reason,1000,true),resource);c.job("REMOVE_INDEX",number(r.get("published_revision_id")),"suspend:"+r.get("lock_version"));c.audit(actor,"KNOWLEDGE_SUSPEND","RESOURCE",resource);return map("id",""+resource,"visibilityStatus","SUSPENDED");}
+    @Transactional public Map<String,Object> suspend(long actor,long resource,String reason){professional.lockActor(actor);var r=resource(resource,true);if(r.get("published_revision_id")==null)throw ApiException.conflict("此知识尚未发布");professional.requireTarget(actor,"REVISION",number(r.get("published_revision_id")));c.db.update("UPDATE content_resources SET visibility_status='SUSPENDED',suspended_reason=?,lock_version=lock_version+1 WHERE id=?",text(reason,1000,true),resource);c.job("REMOVE_INDEX",number(r.get("published_revision_id")),"suspend:"+r.get("lock_version"));c.audit(actor,"KNOWLEDGE_SUSPEND","RESOURCE",resource);return map("id",""+resource,"visibilityStatus","SUSPENDED");}
     /** 针对已发布知识提交纠错反馈，并关联用户、资源和修订版本。 */
     @Transactional public Map<String,Object> feedback(long actor,long resource,String content){c.require(actor,"content:feedback");var detail=publishedView(actor,resource);long feedback=c.insert("INSERT INTO resource_feedback(user_id,resource_id,revision_id,kind,content) VALUES(?,?,?,'CORRECTION',?)",actor,resource,id((String)detail.get("revisionId")),text(content,10000,true));return feedbackView(c.row("SELECT * FROM resource_feedback WHERE id=?",feedback));}
     /** 分页查询反馈；普通用户只能查看自己的反馈，审核人员可按状态查看全部反馈。 */
@@ -244,7 +246,7 @@ public class KnowledgeService {
         if(status==null||status.isBlank())status="ALL";
         if(!Set.of("OPEN","PROCESSING","RESOLVED","REJECTED","ALL").contains(status))throw ApiException.invalid("纠错状态不正确");
         var args=new ArrayList<Object>();String where=" WHERE 1=1";
-        if(!c.has(actor,"knowledge:review")){where+=" AND user_id=?";args.add(actor);}
+        where+=" AND (user_id=? OR "+professional.targetScopeSql(actor,"revision_id","resource_feedback.revision_id","KNOWLEDGE_REVIEW")+")";args.add(actor);
         if(!status.equals("ALL")){where+=" AND status=?";args.add(status);}
         long total=c.count("SELECT COUNT(*) FROM resource_feedback"+where,args.toArray());
         args.add(size);args.add(offset);
@@ -253,7 +255,7 @@ public class KnowledgeService {
     /** 将数据库反馈记录转换为统一的接口返回结构。 */
     private Map<String,Object> feedbackView(Map<String,Object> r){return map("id",sid(r.get("id")),"userId",sid(r.get("user_id")),"resourceId",sid(r.get("resource_id")),"revisionId",sid(r.get("revision_id")),"content",r.get("content"),"status",r.get("status"),"handlerId",sid(r.get("handler_id")),"resolution",r.get("resolution"),"createdAt",utc(r.get("created_at")),"resolvedAt",utc(r.get("resolved_at")));}
     /** 由审核人员更新反馈处理状态、处理人、解决说明和处理时间。 */
-    @Transactional public Map<String,Object> resolveFeedback(long actor,long feedback,FeedbackResolution input){c.require(actor,"knowledge:review");if(!Set.of("PROCESSING","RESOLVED","REJECTED").contains(input.status()))throw ApiException.invalid("处理状态不正确");c.row("SELECT id FROM resource_feedback WHERE id=? FOR UPDATE",feedback);c.db.update("UPDATE resource_feedback SET status=?,handler_id=?,resolution=?,resolved_at=IF(?='PROCESSING',NULL,UTC_TIMESTAMP(3)) WHERE id=?",input.status(),actor,text(input.resolution(),10000,true),input.status(),feedback);c.audit(actor,"FEEDBACK_RESOLVE","FEEDBACK",feedback);return feedbackView(c.row("SELECT * FROM resource_feedback WHERE id=?",feedback));}
+    @Transactional public Map<String,Object> resolveFeedback(long actor,long feedback,FeedbackResolution input){professional.lockActor(actor);var feedbackTarget=c.row("SELECT * FROM resource_feedback WHERE id=?",feedback);if(feedbackTarget.get("revision_id")==null)throw new ApiException(403,"PROFESSIONAL_SCOPE_REQUIRED","反馈尚未绑定可核验的知识版本范围");professional.requireTarget(actor,"REVISION",number(feedbackTarget.get("revision_id")));if(!Set.of("PROCESSING","RESOLVED","REJECTED").contains(input.status()))throw ApiException.invalid("处理状态不正确");c.row("SELECT id FROM resource_feedback WHERE id=? FOR UPDATE",feedback);c.db.update("UPDATE resource_feedback SET status=?,handler_id=?,resolution=?,resolved_at=IF(?='PROCESSING',NULL,UTC_TIMESTAMP(3)) WHERE id=?",input.status(),actor,text(input.resolution(),10000,true),input.status(),feedback);c.audit(actor,"FEEDBACK_RESOLVE","FEEDBACK",feedback);return feedbackView(c.row("SELECT * FROM resource_feedback WHERE id=?",feedback));}
     /** 校验并并排查询 2 至 3 个已公开方剂的完整详情。 */
     public Map<String,Object> compare(long actor,CompareInput input){if(input.ids()==null||input.ids().size()<2||input.ids().size()>3||new HashSet<>(input.ids()).size()!=input.ids().size())throw ApiException.invalid("请选择2至3个不同方剂");var items=new ArrayList<Map<String,Object>>();for(String value:input.ids()){var r=resource(id(value),false);if(r.get("published_revision_id")==null||!isVisible(id(value),number(r.get("published_revision_id"))))throw ApiException.missing();var detail=detail(number(r.get("published_revision_id")),true);if(!"FORMULA".equals(detail.get("type")))throw ApiException.invalid("只能比较已公开的方剂");items.add(detail);}return map("formulas",items);}
 }

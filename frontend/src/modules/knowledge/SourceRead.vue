@@ -5,9 +5,9 @@ import { api, errorMessage } from "../../shared/api/client";
 import { sourceTypeLabels, stateLabels, type SourceDocument } from "./api";
 const props=defineProps<{ item: SourceDocument }>();
 const session = useSessionStore();
-const privileged=computed(()=>props.item.submittedBy===session.user?.id||!!session.user?.permissions.includes('knowledge:review'));
-const canRead=computed(()=>props.item.availability==='ACTIVE'&&(privileged.value||props.item.reviewState==='APPROVED'&&props.item.rights?.publicReadingAllowed));
-const canDownload=computed(()=>props.item.availability==='ACTIVE'&&(privileged.value||props.item.reviewState==='APPROVED'&&props.item.rights?.publicDownloadAllowed));
+const privileged=computed(()=>props.item.submittedBy===session.user?.id);
+const canRead=computed(()=>props.item.access?.read ?? (props.item.availability==='ACTIVE'&&(privileged.value||props.item.reviewState==='APPROVED'&&props.item.rights?.publicReadingAllowed)));
+const canDownload=computed(()=>props.item.access?.download ?? (props.item.availability==='ACTIVE'&&(privileged.value||props.item.reviewState==='APPROVED'&&props.item.rights?.publicDownloadAllowed)));
 const downloading = ref(false),
   error = ref("");
 async function download(id: string, name: string) {

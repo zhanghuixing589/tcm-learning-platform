@@ -165,7 +165,7 @@ const modes = computed(() =>
 const id = computed(() => String(route.params.id)),
   pdf = computed(() => reader.value?.edition.format.toUpperCase() === "PDF"),
   canEdit = computed(
-    () => !!session.user?.permissions.includes("contribution:submit"),
+    () => !!session.user?.permissions.includes("knowledge:submit"),
   ),
   dirty = computed(
     () =>

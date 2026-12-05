@@ -261,21 +261,21 @@ class IdentityIntegrationTest {
         assertThat(refresh(u.refresh()).getResponse().getStatus()).isEqualTo(401);
     }
     @Test void flywayCreatedCompleteSchemaAndPaginationRejectsOversizedRequests() throws Exception {
-        assertThat(db.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name <> 'flyway_schema_history'",Integer.class)).isEqualTo(97);
-        assertThat(db.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1",Integer.class)).isEqualTo(17);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name <> 'flyway_schema_history'",Integer.class)).isEqualTo(108);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1",Integer.class)).isEqualTo(26);
         Login a=admin();
         mvc.perform(get("/api/v1/admin/users?pageSize=101").header("Authorization","Bearer "+a.access())).andExpect(status().isBadRequest());
     }
     @Test void explicitRoleGrantIsAuditedAndSelfReviewIsRejected() throws Exception {
         Login a=admin(), u=register();
         mvc.perform(put("/api/v1/admin/users/"+u.id()+"/roles").header("Authorization","Bearer "+a.access())
-                .contentType("application/json").content("{\"roles\":[\"LEARNER\",\"REVIEWER\"]}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.permissions").value(org.hamcrest.Matchers.hasItem("knowledge:review")));
+                .contentType("application/json").content("{\"roles\":[\"LEARNER\",\"CONTENT_OPERATOR\"]}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.permissions").value(org.hamcrest.Matchers.hasItem("science:review")));
         assertThat(db.queryForObject("SELECT COUNT(*) FROM sys_audit_logs WHERE actor_id=? AND object_key=? AND action='USER_ROLES_CHANGED'",Integer.class,a.id(),u.id())).isEqualTo(1);
         mvc.perform(put("/api/v1/admin/users/"+u.id()+"/roles").header("Authorization","Bearer "+a.access())
                 .contentType("application/json").content("{\"roles\":[null]}"))
                 .andExpect(status().isBadRequest());
-        assertThat(db.queryForObject("SELECT COUNT(*) FROM sys_user_roles ur JOIN sys_roles r ON r.id=ur.role_id WHERE ur.user_id=? AND r.code='REVIEWER'",Integer.class,u.id())).isEqualTo(1);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM sys_user_roles ur JOIN sys_roles r ON r.id=ur.role_id WHERE ur.user_id=? AND r.code='CONTENT_OPERATOR'",Integer.class,u.id())).isEqualTo(1);
         MvcResult r=mvc.perform(post("/api/v1/me/role-applications").header("Authorization","Bearer "+a.access())
                 .contentType("application/json").content("{\"roleCode\":\"CONTRIBUTOR\",\"statement\":\"本人申请\"}"))
                 .andExpect(status().isCreated()).andReturn();
@@ -283,5 +283,48 @@ class IdentityIntegrationTest {
         mvc.perform(patch("/api/v1/admin/role-applications/"+id).header("Authorization","Bearer "+a.access())
                 .contentType("application/json").content("{\"decision\":\"APPROVED\",\"note\":\"本人处理\"}"))
                 .andExpect(status().isConflict());
+    }
+
+    @Test void targetRolesFilterAndLegacyPreservationDoNotOpenProfessionalReview() throws Exception {
+        Login a=admin(), u=register();
+        var roles=java.util.List.of("LEARNER","CONTRIBUTOR","CONTENT_OPERATOR","PROFESSIONAL_REVIEWER","COMMUNITY_MODERATOR","ADMIN");
+        mvc.perform(put("/api/v1/admin/users/"+u.id()+"/roles").header("Authorization","Bearer "+a.access())
+                .contentType("application/json").content(json.writeValueAsString(Map.of("roles",roles))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.roles.length()").value(6))
+                .andExpect(jsonPath("$.data.permissions").value(org.hamcrest.Matchers.hasItem("knowledge:review")))
+                .andExpect(jsonPath("$.data.permissions").value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem("community:moderate"))));
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM professional_authorizations WHERE user_id=?",Long.class,u.id())).isZero();
+        mvc.perform(get("/api/v1/admin/users").param("role","PROFESSIONAL_REVIEWER").param("q",db.queryForObject("SELECT username FROM sys_users WHERE id=?",String.class,u.id()))
+                .header("Authorization","Bearer "+a.access())).andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1));
+        mvc.perform(put("/api/v1/admin/users/"+u.id()+"/roles").header("Authorization","Bearer "+a.access())
+                .contentType("application/json").content("{\"roles\":[\"REVIEWER\"]}"))
+                .andExpect(status().isBadRequest());
+        db.update("INSERT INTO sys_user_roles(user_id,role_id) SELECT ?,id FROM sys_roles WHERE code='REVIEWER'",u.id());
+        mvc.perform(put("/api/v1/admin/users/"+u.id()+"/roles").header("Authorization","Bearer "+a.access())
+                .contentType("application/json").content("{\"roles\":[\"REVIEWER\",\"CONTENT_OPERATOR\"]}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.roles").value(org.hamcrest.Matchers.hasItem("REVIEWER")));
+        mvc.perform(put("/api/v1/admin/users/"+u.id()+"/roles").header("Authorization","Bearer "+a.access())
+                .contentType("application/json").content("{\"roles\":[\"UNKNOWN\"]}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/v1/admin/users/"+a.id()+"/roles").header("Authorization","Bearer "+a.access())
+                .contentType("application/json").content("{\"roles\":[\"ADMIN\"]}"))
+                .andExpect(status().isConflict());
+    }
+
+    @Test void removingRolesChangesOldAccessAndRefreshWithoutChangingSessionDeadline() throws Exception {
+        Login a=admin(), u=admin();
+        mvc.perform(get("/api/v1/admin/users").header("Authorization","Bearer "+u.access())).andExpect(status().isOk());
+        Object deadline=db.queryForObject("SELECT absolute_expires_at FROM auth_refresh_tokens WHERE token_hash=?",Object.class,
+                new cn.tcm.platform.identity.infrastructure.TokenService(securityProperties).hash(u.refresh().getValue()));
+        mvc.perform(put("/api/v1/admin/users/"+u.id()+"/roles").header("Authorization","Bearer "+a.access())
+                .contentType("application/json").content("{\"roles\":[\"LEARNER\"]}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/admin/users").header("Authorization","Bearer "+u.access())).andExpect(status().isForbidden());
+        MvcResult refreshed=refresh(u.refresh());
+        assertThat(refreshed.getResponse().getStatus()).isEqualTo(200);
+        JsonNode payload=json.readTree(refreshed.getResponse().getContentAsString()).path("data");
+        assertThat(payload.path("user").path("roles").toString()).isEqualTo("[\"LEARNER\"]");
+        assertThat(db.queryForObject("SELECT absolute_expires_at FROM auth_refresh_tokens WHERE token_hash=?",Object.class,
+                new cn.tcm.platform.identity.infrastructure.TokenService(securityProperties).hash(refreshed.getResponse().getCookie("tcm_refresh").getValue()))).isEqualTo(deadline);
     }
 }

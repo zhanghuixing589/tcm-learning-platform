@@ -7,7 +7,7 @@ import java.util.Set;
 
 public final class IdentityDtos {
     public enum ApplicationFilter { ALL, PENDING, PROCESSED }
-    public enum UserRoleFilter { ALL, LEARNER, CONTRIBUTOR, REVIEWER, ADMIN }
+    public enum UserRoleFilter { ALL, LEARNER, CONTRIBUTOR, REVIEWER, ADMIN, CONTENT_OPERATOR, PROFESSIONAL_REVIEWER, COMMUNITY_MODERATOR }
     public enum UserStatusFilter { ALL, ACTIVE, DISABLED }
     private IdentityDtos() {}
 //    注册
@@ -27,7 +27,7 @@ public final class IdentityDtos {
 //    修改状态
     public record Status(@NotBlank @Pattern(regexp="ACTIVE|DISABLED") String status) {}
 //    修改角色
-    public record Roles(@NotEmpty @Size(max=4) Set<@NotNull @Pattern(regexp="LEARNER|CONTRIBUTOR|REVIEWER|ADMIN") String> roles) {}
+    public record Roles(@NotEmpty @Size(max=7) Set<@NotNull @Pattern(regexp="LEARNER|CONTRIBUTOR|REVIEWER|ADMIN|CONTENT_OPERATOR|PROFESSIONAL_REVIEWER|COMMUNITY_MODERATOR") String> roles) {}
 //    封装放回给前端的用户信息
     public record UserView(String id,String username,String nickname,String bio,String status,List<String> roles,List<String> permissions,String createdAt) {}
 //    封装放回给前端的申请信息

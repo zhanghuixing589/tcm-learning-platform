@@ -21,7 +21,7 @@ it("allows submitting a newly saved proposal after navigating to its persisted r
     { path: "/contribute/proposals/:id", component: KnowledgeProposalView },
   ] });
   await router.push("/contribute/proposals/new?resourceId=r");
-  const wrapper = mount(KnowledgeProposalView, { global: { plugins: [router], stubs: { EvidenceEditor: true, FactsEditor: true } } });
+  const wrapper = mount(KnowledgeProposalView, { global: { plugins: [router], stubs: { ProfessionalClassification: true, EvidenceEditor: true, FactsEditor: true } } });
   await flushPromises();
   await wrapper.get("form").trigger("submit");
   await flushPromises();
@@ -68,7 +68,7 @@ it("preserves local edits and proposal identity when optimistic save conflicts",
   const wrapper = mount(KnowledgeProposalView, {
     global: {
       plugins: [router],
-      stubs: { EvidenceEditor: true, FactsEditor: true },
+      stubs: { ProfessionalClassification: true, EvidenceEditor: true, FactsEditor: true },
     },
   });
   await flushPromises();

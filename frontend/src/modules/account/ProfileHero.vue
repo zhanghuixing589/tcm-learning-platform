@@ -4,6 +4,7 @@ import type { LibrarySection, ProfileSummary } from "./personalCenter";
 import { formatCount, formatDate } from "./personalCenter";
 import UserAvatar from "./UserAvatar.vue";
 import AccountIcon from "./AccountIcon.vue";
+import { roleLabels } from "../../shared/roles";
 const props = defineProps<{
   summary: ProfileSummary | null;
   nickname?: string;
@@ -30,11 +31,10 @@ const stats = computed(() => [
     value: props.summary?.followerCount,
   },
 ]);
-const roleLabels: Record<string, string> = { ADMIN: "平台管理员", REVIEWER: "内容审核者", CONTRIBUTOR: "内容贡献者", LEARNER: "学习者" };
 const roles = computed(() => {
   const assigned = props.summary?.profile.roles || [];
   const specialized = assigned.filter(role => role !== "LEARNER");
-  return (specialized.length ? specialized : assigned).map(role => roleLabels[role]).filter(Boolean);
+  return (specialized.length ? specialized : assigned).map(role => role === "ADMIN" ? "平台管理员" : role === "CONTRIBUTOR" ? "内容贡献者" : roleLabels[role]).filter(Boolean);
 });
 </script>
 <template>

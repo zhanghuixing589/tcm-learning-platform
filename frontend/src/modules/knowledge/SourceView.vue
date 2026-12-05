@@ -43,10 +43,11 @@ let timer: ReturnType<typeof setTimeout> | undefined,
 const isNew = computed(() => route.params.id === "new");
 const own = computed(() => item.value?.submittedBy === session.user?.id);
 const contributor = computed(
-  () => !!session.user?.permissions.includes("contribution:submit"),
+  () => !!session.user?.permissions.includes("source:submit"),
 );
+const organizer = computed(() => !!session.user?.permissions.includes("knowledge:submit"));
 const reviewer = computed(
-  () => !!session.user?.permissions.includes("knowledge:review"),
+  () => item.value?.access?.review === true,
 );
 const editable = computed(
   () =>
@@ -408,7 +409,7 @@ onBeforeUnmount(() => {
                 ><span>{{ segment.pageLabel }}</span
                 ><span>{{ segment.headingPath }}</span>
               </div>
-              <label v-if="contributor" class="stage-inline-label"
+              <label v-if="organizer" class="stage-inline-label"
                 ><input
                   v-model="selected"
                   type="checkbox"
@@ -425,7 +426,7 @@ onBeforeUnmount(() => {
             :total="segmentTotal"
             @change="loadSegments"
           />
-          <div v-if="segments.length && contributor" class="stage-toolbar">
+          <div v-if="segments.length && organizer" class="stage-toolbar">
             <label class="stage-field"
               >整理知识类型<select v-model="extractType">
                 <option

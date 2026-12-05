@@ -10,13 +10,24 @@ const wrappers: VueWrapper[] = [];
 afterEach(() => { wrappers.splice(0).forEach(w => w.unmount()); vi.restoreAllMocks(); });
 const user = (id='1',roles=['LEARNER']) => ({id,roles,permissions:[],nickname:'学习者'} as unknown as User);
 const envelope = (data: unknown) => ({ data: { data } });
+it('shows private target roles without granting contribution or opening a future workflow',async()=>{
+  vi.spyOn(api.http,'get').mockImplementation(async url=>envelope(url==='/me' ? {...user('1',['LEARNER','PROFESSIONAL_REVIEWER','CONTENT_OPERATOR']),permissions:['source:review','science:review']} : {items:[]}));
+  const {wrapper}=setup();await flushPromises();
+  expect(wrapper.text()).toContain('专业审核员');expect(wrapper.text()).toContain('内容运营者');
+  expect(wrapper.find('a[href="/contribute"]').exists()).toBe(false);
+});
 function setup() {
   const pinia=createPinia(), session=useSessionStore(pinia); session.user=user();
   const wrapper=mount(ContributionQualification,{global:{plugins:[pinia],stubs:{RouterLink:{props:['to'],template:'<a :href="to"><slot/></a>'}}}});
   wrappers.push(wrapper); return {wrapper,session};
 }
+it('does not use the retired broad permission as a contribution capability',async()=>{
+  vi.spyOn(api.http,'get').mockImplementation(async url=>envelope(url==='/me' ? {...user('1',['CONTRIBUTOR']),permissions:['contribution:submit']} : {items:[]}));
+  const {wrapper}=setup();await flushPromises();
+  expect(wrapper.find('a[href="/contribute"]').exists()).toBe(false);
+});
 it('refreshes actual roles and shows the granted state independently of old rejected history',async()=>{
-  vi.spyOn(api.http,'get').mockImplementation(async url => envelope(url==='/me' ? {...user('1',['CONTRIBUTOR']),permissions:['contribution:submit']} : {items:[{status:'REJECTED'}]}));
+  vi.spyOn(api.http,'get').mockImplementation(async url => envelope(url==='/me' ? {...user('1',['CONTRIBUTOR']),permissions:['source:submit']} : {items:[{status:'REJECTED'}]}));
   const {wrapper}=setup();await flushPromises();
   expect(wrapper.text()).toContain('身份与权限');expect(wrapper.text()).toContain('已获得资格');
   expect(wrapper.find('a[href="/applications"]').exists()).toBe(true);

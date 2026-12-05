@@ -173,9 +173,9 @@ test("actual mixed PDF, DOCX and TXT processing obeys per-unit capabilities and 
           .update(await download.body())
           .digest("hex"),
       ).toBe(createHash("sha256").update(original).digest("hex"));
-      mkdirSync("../runtime/source-reading-acceptance", { recursive: true });
+      mkdirSync((process.env.E2E_EVIDENCE_ROOT || "../runtime/source-reading-acceptance"), { recursive: true });
       writeFileSync(
-        "../runtime/source-reading-acceptance/actual-doc-result.json",
+        (process.env.E2E_EVIDENCE_ROOT || "../runtime/source-reading-acceptance") + "/actual-doc-result.json",
         JSON.stringify({
           sourceId: actualId,
           readingEditionId: reading.edition.id,
@@ -273,8 +273,8 @@ test("exact excerpts persist, all six shared forms save, and independent proposa
     expect(mobileDraft.evidence[0].locator).toEqual(saved.locator);
     await expect(page.getByRole("status")).toContainText("知识草稿已保存");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    mkdirSync("../runtime/source-reading-acceptance", { recursive: true });
-    await page.screenshot({ path: "../runtime/source-reading-acceptance/synthetic-mobile-curation.png" });
+    mkdirSync((process.env.E2E_EVIDENCE_ROOT || "../runtime/source-reading-acceptance"), { recursive: true });
+    await page.screenshot({ path: (process.env.E2E_EVIDENCE_ROOT || "../runtime/source-reading-acceptance") + "/synthetic-mobile-curation.png" });
     await mobileWorkspace.getByRole("button", { name: "收起", exact: true }).click();
     await page.setViewportSize({ width: 1440, height: 1000 });
     const secondTitle = `Private multi-book excerpt ${actors.suffix}`,

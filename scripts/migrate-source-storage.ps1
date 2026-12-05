@@ -17,6 +17,6 @@ if ($Apply) {
 }
 Push-Location $projectRoot
 try {
-    & (Join-Path $JavaHome 'bin\java.exe') -cp $classpath cn.tcm.platform.source.SourceStorageMigration @arguments
+    & (Join-Path $JavaHome 'bin\java.exe') -cp $classpath cn.tcm.platform.source.infrastructure.SourceStorageMigration @arguments
     if ($LASTEXITCODE -ne 0) { throw 'Storage migration failed; retain all snapshots and original files' }
 } finally { Pop-Location }

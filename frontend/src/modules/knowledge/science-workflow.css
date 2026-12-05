@@ -1,0 +1,27 @@
+.science-workflow { max-width: 1120px; margin-inline: auto; color: var(--ink, #253c32); }
+.science-workflow h1,.science-workflow h2,.science-workflow h3 { text-wrap: balance; }
+.science-workflow .science-form-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px 24px; }
+.science-workflow fieldset { min-inline-size: 0; padding: 20px 0; border: 0; border-top: 1px solid var(--border, #d7e0d9); }
+.science-workflow legend { padding-right: 12px; font-weight: 650; }
+.science-workflow textarea,.science-workflow input,.science-workflow select { box-sizing: border-box; min-width: 0; max-width: 100%; }
+.science-workflow textarea { min-height: 96px; resize: vertical; }
+.science-workflow .science-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-block: 16px; }
+.science-workflow button { min-height: 44px; padding: 9px 16px; border: 1px solid #a8bdb1; border-radius: 8px; background: #fff; color: #244d3b; font: inherit; cursor: pointer; }
+.science-workflow button.primary { background: #245d45; color: #fff; border-color: #245d45; }
+.science-workflow button:disabled { opacity: .55; cursor: default; }
+.science-workflow button:focus-visible,.science-workflow a:focus-visible { outline: 3px solid #76a489; outline-offset: 3px; }
+.science-workflow .science-status { color: #365d48; background: #edf3ed; padding: 10px 14px; border-left: 3px solid #789d83; }
+.science-workflow .science-error { color: #8b2d26; background: #fff3f0; padding: 12px; overflow-wrap: anywhere; }
+.science-workflow .science-row { padding-block: 20px; border-bottom: 1px solid #d7e0d9; overflow-wrap: anywhere; }
+.science-workflow .science-row h2 { margin-top: 0; }
+.science-workflow .science-meta { display: flex; flex-wrap: wrap; gap: 8px 20px; color: #45624f; font-size: .9rem; }
+.science-workflow .science-reader { display: grid; grid-template-columns: minmax(180px,220px) minmax(0,1fr); gap: 24px; margin-block: 24px; }
+.science-workflow .science-reader article { min-width: 0; overflow-wrap: anywhere; line-height: 1.85; }
+.science-workflow .science-reader img { max-width: 100%; height: auto; }
+.science-workflow .science-reader table { display: block; max-width: 100%; overflow: auto; }
+.science-workflow .science-reader aside { max-height: 65vh; overflow: auto; }
+.science-workflow .science-reader .reader-outline { padding-left: 16px; }
+.science-workflow .science-reader .reader-outline button { border: 0; text-align: left; padding: 8px; background: transparent; }
+.science-workflow .science-evidence { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 75ch; }
+.science-workflow .science-reading-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+@media(max-width: 760px) { .science-workflow .science-form-grid,.science-workflow .science-reader { grid-template-columns: 1fr; } .science-workflow .science-reader aside { max-height: 220px; } }

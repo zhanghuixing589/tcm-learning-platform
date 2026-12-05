@@ -115,6 +115,30 @@ class CommunityConcurrencyTest {
     }
 
     @Test
+    void independentPinPermissionRetainsVersionLocksAndCannotOutliveRevocation() throws Exception {
+        long author = account("LEARNER"), first = account("LEARNER", "COMMUNITY_MODERATOR"), second = account("LEARNER", "COMMUNITY_MODERATOR");
+        long section = section(null);
+        long resource = call(author, publication(section, UUID.randomUUID().toString())).data().path("id").asLong();
+        String path = "/api/v1/community/sections/" + section + "/posts/" + resource + "/pin";
+        var competing = concurrently(
+                () -> call(first, body(put(path), Map.of("lockVersion", 0, "pinned", true))),
+                () -> call(second, body(put(path), Map.of("lockVersion", 0, "pinned", true))));
+        assertThat(competing.stream().map(Response::status)).containsExactlyInAnyOrder(200, 409);
+        assertThat(sql.count("SELECT COUNT(*) FROM community_section_events WHERE section_id=? AND action='POST_PIN_CHANGED'", section)).isEqualTo(1);
+        var revoke = concurrently(
+                () -> call(first, body(put(path), Map.of("lockVersion", 1, "pinned", false))),
+                () -> new TransactionTemplate(transactions).execute(status -> {
+                    db.queryForObject("SELECT id FROM sys_users WHERE id=? FOR UPDATE", Long.class, first);
+                    db.update("DELETE FROM sys_user_roles WHERE user_id=? AND role_id=(SELECT id FROM sys_roles WHERE code='COMMUNITY_MODERATOR')", first);
+                    return new Response(200, json.createObjectNode());
+                }));
+        assertThat(revoke.get(0).status()).isIn(200, 403);
+        long events = revoke.get(0).status() == 200 ? 2 : 1;
+        assertThat(call(first, body(put(path), Map.of("lockVersion", 1, "pinned", false))).status()).isEqualTo(403);
+        assertThat(sql.count("SELECT COUNT(*) FROM community_section_events WHERE section_id=? AND action='POST_PIN_CHANGED'", section)).isEqualTo(events);
+    }
+
+    @Test
     void disableAndJoinCannotLeaveADisabledAccountJoined() throws Exception {
         long admin = account("ADMIN");
         long member = account("LEARNER");
@@ -192,7 +216,7 @@ class CommunityConcurrencyTest {
         long applicant = account("LEARNER");
         long application = application(applicant);
         var decision = reviewApplication(application);
-        var roles = body(put("/api/v1/admin/users/" + applicant + "/roles"), Map.of("roles", List.of("LEARNER", "REVIEWER")));
+        var roles = body(put("/api/v1/admin/users/" + applicant + "/roles"), Map.of("roles", List.of("LEARNER", "CONTENT_OPERATOR")));
         var executor = Executors.newSingleThreadExecutor();
         try {
             var approved = new TransactionTemplate(transactions).execute(tx -> {
@@ -208,7 +232,7 @@ class CommunityConcurrencyTest {
             var granted = db.queryForList("""
                     SELECT r.code FROM sys_roles r JOIN sys_user_roles ur ON ur.role_id=r.id WHERE ur.user_id=?
                     """, String.class, applicant);
-            assertThat(granted).containsExactlyInAnyOrder("LEARNER", "REVIEWER", "CONTRIBUTOR");
+            assertThat(granted).containsExactlyInAnyOrder("LEARNER", "CONTENT_OPERATOR", "CONTRIBUTOR");
         } finally {
             executor.shutdownNow();
             assertThat(executor.awaitTermination(20, TimeUnit.SECONDS)).isTrue();
@@ -275,7 +299,7 @@ class CommunityConcurrencyTest {
     }
 
     @Test
-    void articleClaimAndApprovalWaitForReviewerBeforeTakingAnyDomainLock() throws Exception {
+    void pausedArticleReviewDoesNotTakeDomainLocksOrWriteDuringAConcurrentTargetLock() throws Exception {
         long reviewer = moderator();
         long author = account("CONTRIBUTOR");
         long section = section(null);
@@ -289,20 +313,19 @@ class CommunityConcurrencyTest {
         assertThat(submit.status()).isEqualTo(200);
         long task = db.queryForObject("SELECT id FROM review_tasks WHERE revision_id=?", Long.class, revision);
         String path = "/api/v1/reviews/" + task;
-        var executor = Executors.newSingleThreadExecutor();
+        var executor=Executors.newSingleThreadExecutor();
         try {
-            var claim = body(post(path + "/claim"), Map.of("lockVersion", 0));
-            var claimed = waitForArticleReviewAccount(executor, reviewer, author, section, article, task, claim, false);
-            assertThat(claimed.status()).isEqualTo(200);
-            var decision = body(post(path + "/decisions"), Map.of("lockVersion", 1, "decision", "APPROVED", "note", "并发审批"));
-            var denied = waitForArticleReviewAccount(executor, reviewer, author, section, article, task, decision, true);
-            assertThat(denied.status()).isEqualTo(409);
-            assertThat(db.queryForObject("SELECT status FROM review_tasks WHERE id=?", String.class, task)).isEqualTo("PENDING");
-            assertThat(db.queryForObject("SELECT visibility_status FROM content_resources WHERE id=?", String.class, article)).isEqualTo("DRAFT");
-        } finally {
-            executor.shutdownNow();
-            assertThat(executor.awaitTermination(20, TimeUnit.SECONDS)).isTrue();
-        }
+            new TransactionTemplate(transactions).execute(tx->{
+                db.queryForObject("SELECT id FROM content_resources WHERE id=? FOR UPDATE",Long.class,article);
+                try {
+                    assertThat(executor.submit(()->call(reviewer,body(post(path+"/claim"),Map.of("lockVersion",0)))).get(10,TimeUnit.SECONDS).status()).isEqualTo(409);
+                    assertThat(executor.submit(()->call(reviewer,approval(task))).get(10,TimeUnit.SECONDS).status()).isEqualTo(409);
+                }catch(Exception e){throw new IllegalStateException(e);}
+                return null;
+            });
+        } finally {executor.shutdownNow();assertThat(executor.awaitTermination(20,TimeUnit.SECONDS)).isTrue();}
+        assertThat(db.queryForMap("SELECT status,lock_version,reviewer_id FROM review_tasks WHERE id=?",task)).containsEntry("status","PENDING").containsEntry("lock_version",0).containsEntry("reviewer_id",null);
+        assertThat(sql.count("SELECT COUNT(*) FROM review_events WHERE review_task_id=?",task)).isZero();
     }
 
     @ParameterizedTest
@@ -396,7 +419,12 @@ class CommunityConcurrencyTest {
         assertThat(first.status()).isEqualTo(200);
         long firstTask = db.queryForObject("SELECT id FROM review_tasks WHERE revision_id=?",
                 Long.class, first.data().path("revisionId").asText());
-        assertThat(call(reviewer, approval(firstTask)).status()).isEqualTo(200);
+        // Seed an accepted historical publication; P6 deliberately pauses the old approval API.
+        String acceptedRevision=first.data().path("revisionId").asText();
+        db.update("UPDATE content_revisions SET revision_state='APPROVED',approved_at=UTC_TIMESTAMP(3) WHERE id=?",acceptedRevision);
+        db.update("UPDATE community_revision_profiles SET release_method='MANUAL_REVIEW' WHERE revision_id=?",acceptedRevision);
+        db.update("UPDATE review_tasks SET status='APPROVED',reviewer_id=?,review_note='Historical fixture',reviewed_at=UTC_TIMESTAMP(3) WHERE id=?",reviewer,firstTask);
+        db.update("UPDATE content_resources SET published_revision_id=?,visibility_status='PUBLISHED',published_at=UTC_TIMESTAMP(3) WHERE id=?",acceptedRevision,article);
         var publicVersion = call(author, get("/api/v1" + path)).data();
         var next = call(author, command(path + "/revise", "hide-race-revise", articleLock(publicVersion)));
         assertThat(next.status()).isEqualTo(200);
@@ -410,7 +438,8 @@ class CommunityConcurrencyTest {
                 // Commit the resource update that represents governance hiding while the real approval request is blocked.
                 db.update("UPDATE content_resources SET visibility_status='SUSPENDED',suspended_reason='治理下架' WHERE id=?", article);
                 var attempt = executor.submit(() -> call(reviewer, approval(task)));
-                awaitSql(attempt, info -> waitingForArticle(info, article));
+                // Paused review rejects before taking a domain lock.
+                try {assertThat(attempt.get(10,TimeUnit.SECONDS).status()).isEqualTo(409);}catch(Exception e){throw new IllegalStateException(e);}
                 return attempt;
             });
             assertThat(pendingApproval.get(20, TimeUnit.SECONDS).status()).isEqualTo(409);
@@ -528,7 +557,7 @@ class CommunityConcurrencyTest {
         long role = sql.insert("INSERT INTO sys_roles(code,name) VALUES(?,'文章审核测试')",
                 "RACE_" + UUID.randomUUID().toString().replace("-", "").substring(0, 20));
         roles.add(role);
-        db.update("INSERT INTO sys_role_permissions(role_id,permission_id) SELECT ?,id FROM sys_permissions WHERE code='community:moderate'", role);
+        db.update("INSERT INTO sys_role_permissions(role_id,permission_id) SELECT ?,id FROM sys_permissions WHERE code='community:article:history'", role);
         db.update("INSERT INTO sys_user_roles(user_id,role_id) VALUES(?,?)", reviewer, role);
         return reviewer;
     }

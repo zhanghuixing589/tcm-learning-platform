@@ -20,6 +20,11 @@ describe("route access", () => {
       ),
     ).toBe(true);
   });
+  it("does not interpret dormant target permissions as access to legacy review routes", () => {
+    expect(canEnter({ anyPermissions: ["knowledge:review", "community:moderate"] }, {
+      permissions: ["source:review", "science:professional:review", "science:review", "community:case:manage"],
+    })).toBe(false);
+  });
   it("admits an existing reviewer or moderator without requiring administrator permissions", () => {
     const review = {
       requiresAuth: true,

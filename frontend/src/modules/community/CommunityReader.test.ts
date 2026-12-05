@@ -7,6 +7,7 @@ import ResourceView from "../account/ResourceView.vue";
 import CommunityDetailView from "./CommunityDetailView.vue";
 import CommunityReader from "./CommunityReader.vue";
 import { testPolicy } from "./testFixtures";
+import { useSessionStore } from "../../shared/stores/session";
 import type { Post } from "./types";
 
 afterEach(() => vi.restoreAllMocks());
@@ -22,6 +23,20 @@ const post: Post = {
   capabilities: { canEdit: false, canComment: false, canPin: false },
 };
 const body = "正文有 **学习笔记**。\n";
+
+it.each([true, false])('uses the server pin capability rather than the global role name: %s', async canPin => {
+  vi.spyOn(api.http, 'get').mockResolvedValue({ data: { data: testPolicy } });
+  const pinia = createPinia();
+  useSessionStore(pinia).user = { id: 'governor', roles: ['COMMUNITY_MODERATOR'], permissions: ['community:case:manage'] } as never;
+  const wrapper = mount(CommunityReader, { props: { post: { ...post, body, capabilities: { ...post.capabilities, canPin } } }, global: {
+    plugins: [pinia], stubs: { RouterLink: true, CommunityRelated: true, CommentThread: true },
+  } });
+  await flushPromises();
+  expect(wrapper.findAll('button').some(button => button.text() === '在本区置顶')).toBe(canPin);
+  await wrapper.setProps({ post: { ...post, body, capabilities: { ...post.capabilities, canPin: false } } });
+  expect(wrapper.findAll('button').some(button => button.text() === '在本区置顶')).toBe(false);
+  wrapper.unmount();
+});
 
 it.each([
   ["/resources/42", "/resources/:resourceId", "/resources/42", ResourceView],

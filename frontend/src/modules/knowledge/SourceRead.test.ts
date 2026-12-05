@@ -11,7 +11,11 @@ it('separates public reading and download while respecting source availability',
   expect(wrapper.find('a').exists()).toBe(false);expect(wrapper.find('button').exists()).toBe(false);
   await wrapper.setProps({item:{...item,rights:{...item.rights!,publicReadingAllowed:true}}});
   expect(wrapper.find('a').exists()).toBe(true);expect(wrapper.find('button').exists()).toBe(false);
-  session.user={id:'reviewer',permissions:['knowledge:review']} as never;await flushPromises();expect(wrapper.find('button').exists()).toBe(true);
+  session.user={id:'reviewer',permissions:['source:review']} as never;await flushPromises();expect(wrapper.find('button').exists()).toBe(false);
+  await wrapper.setProps({item:{...item,access:{read:true,download:true,review:true}}});
+  expect(wrapper.find('a').exists()).toBe(true);expect(wrapper.find('button').exists()).toBe(true);
+  await wrapper.setProps({item:{...item,access:{read:false,download:false,review:false}}});
+  expect(wrapper.find('a').exists()).toBe(false);expect(wrapper.find('button').exists()).toBe(false);
   await wrapper.setProps({item:{...item,availability:'SUSPENDED'}});expect(wrapper.find('a').exists()).toBe(false);expect(wrapper.find('button').exists()).toBe(false);
   wrapper.unmount();
 });

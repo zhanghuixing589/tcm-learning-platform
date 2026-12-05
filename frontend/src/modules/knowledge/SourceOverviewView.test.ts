@@ -4,6 +4,7 @@ import { createPinia } from 'pinia';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import SourceOverviewView from './SourceOverviewView.vue';
 import { stageApi } from './api';
+import { useSessionStore } from '../../shared/stores/session';
 
 afterEach(() => vi.restoreAllMocks());
 it.each([
@@ -24,4 +25,13 @@ it.each([
   await wrapper.get(`a[href="${target}"]`).trigger('click'); await flushPromises();
   expect(router.currentRoute.value.fullPath).toBe(target);
  } finally { wrapper.unmount(); }
+});
+it.each([undefined, false, true])('uses the object review capability, not a legacy permission, when access.review=%s',async(review)=>{
+ const pinia=createPinia();useSessionStore(pinia).user={id:'reviewer',permissions:['source:review']} as never;
+ vi.spyOn(stageApi,'source').mockResolvedValue({id:'75',title:'Scoped fixture',submittedBy:'owner',sourceType:'BOOK',availability:'ACTIVE',reviewState:'APPROVED',fileId:null,parseRun:null,access:review===undefined?undefined:{read:false,download:false,review}} as never);
+ const router=createRouter({history:createMemoryHistory(),routes:[{path:'/sources/:id',component:SourceOverviewView}]});
+ await router.push('/sources/75');await router.isReady();
+ const wrapper=mount(SourceOverviewView,{global:{plugins:[pinia,router],stubs:{SourceRead:true,SourceProcessingSummary:true,SourceRightsRestriction:true}}});
+ try {await flushPromises();expect(wrapper.text().includes('审核操作：停用来源')).toBe(review===true);expect(wrapper.findComponent({name:'SourceRightsRestriction'}).exists()).toBe(review===true);}
+ finally {wrapper.unmount();}
 });

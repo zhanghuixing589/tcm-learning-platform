@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProfessionalClassification from "./ProfessionalClassification.vue";
 import { computed, ref, watch } from "vue";
 import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
 import {
@@ -209,5 +210,7 @@ onBeforeRouteLeave(
       </form>
       <VersionCompare v-if="item" :resource-id="item.id"
     /></WorkspaceState>
+    <ProfessionalClassification v-if="item && (item.revisionState === 'IN_REVIEW')" kind="REVISION" :target="item.revisionId" />
   </section>
+
 </template>

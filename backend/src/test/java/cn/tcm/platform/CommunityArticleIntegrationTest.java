@@ -27,6 +27,37 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Transactional
 class CommunityArticleIntegrationTest extends CommunityArticleFixtures {
     @Test
+    void legacyArticleClaimAndBothDecisionsArePausedWithoutChangingHistory() throws Exception {
+        long author=account("CONTRIBUTOR"),reviewer=moderator();
+        var draft=call(author,command("/me/articles",Map.of("title","P6 archived review","sectionId",section(),"body","Synthetic clinical content")),201);
+        var submitted=call(author,command("/me/articles/"+draft.path("id").asText()+"/submit",lock(draft)),200);
+        String task=task(submitted),path=API+"/reviews/"+task;
+        assertThat(call(reviewer,get(path),200).path("article").path("title").asText()).isEqualTo("P6 archived review");
+        long events=sql.count("SELECT COUNT(*) FROM review_events WHERE review_task_id=?",task);
+        call(reviewer,body(post(path+"/claim"),Map.of("lockVersion",0)),409);
+        for(String decision:List.of("APPROVED","REJECTED"))
+            call(reviewer,body(post(path+"/decisions"),Map.of("lockVersion",0,"decision",decision,"note","P6 paused")),409);
+        db.update("UPDATE review_tasks SET reviewer_id=?,lock_version=1 WHERE id=?",reviewer,task);
+        call(reviewer,body(post(path+"/decisions"),Map.of("lockVersion",1,"decision","APPROVED","note","Old claimed form")),409);
+        assertThat(sql.count("SELECT COUNT(*) FROM review_events WHERE review_task_id=?",task)).isEqualTo(events);
+        assertThat(db.queryForMap("SELECT status,lock_version,reviewer_id FROM review_tasks WHERE id=?",task)).containsEntry("status","PENDING").containsEntry("lock_version",1).containsEntry("reviewer_id",reviewer);
+        assertThat(db.queryForObject("SELECT revision_state FROM content_revisions WHERE id=?",String.class,submitted.path("revisionId").asText())).isEqualTo("IN_REVIEW");
+        assertThat(sql.count("SELECT COUNT(*) FROM content_resources WHERE id=? AND published_revision_id IS NOT NULL",draft.path("id").asText())).isZero();
+    }
+    @Test
+    void governanceCannotReviewLegacyArticlesAndLegacyWritesStayPaused() throws Exception {
+        long author = account("CONTRIBUTOR"), governor = account("LEARNER", "COMMUNITY_MODERATOR"), reviewer = moderator();
+        var draft = call(author, command("/me/articles", Map.of("title", "P5 legacy review", "sectionId", section(), "body", "Synthetic article")), 201);
+        var submitted = call(author, command("/me/articles/" + draft.path("id").asText() + "/submit", lock(draft)), 200);
+        String path = API + "/reviews/" + task(submitted);
+        call(governor, get(path), 403);
+        call(governor, body(post(path + "/claim"), Map.of("lockVersion", 0)), 403);
+        call(governor, body(post(path + "/decisions"), Map.of("lockVersion", 0, "decision", "APPROVED", "note", "Forbidden")), 403);
+        call(reviewer, body(post(path + "/decisions"), Map.of("lockVersion", 0, "decision", "APPROVED", "note", "Controlled legacy review")), 409);
+        assertThat(sql.count("SELECT COUNT(*) FROM review_events WHERE review_task_id=? AND actor_id=? AND action='APPROVE'", task(submitted), reviewer)).isZero();
+        assertThat(sql.count("SELECT COUNT(*) FROM science_resources WHERE submitted_by=?", author)).isZero();
+    }
+    @Test
     void activePolicyCanAllowMoreThanLegacyDtoLimit() throws Exception {
         long author = account("CONTRIBUTOR");
         db.update("""
@@ -54,8 +85,7 @@ class CommunityArticleIntegrationTest extends CommunityArticleFixtures {
         String task = task(submitted);
         var frozen = call(reviewer, get(API + "/reviews/" + task), 200).path("article");
         assertThat(frozen.path("references").get(0).path("title").asText()).isEqualTo("正式文献");
-        call(reviewer, body(post(API + "/reviews/" + task + "/decisions"),
-                Map.of("lockVersion", 0, "decision", "APPROVED", "note", "通过")), 200);
+        historicalDecisionFixture(reviewer, task, "APPROVED");
         var approved = call(author, get(API + path), 200);
         assertThat(releaseMethod(approved)).isEqualTo("MANUAL_REVIEW");
         var candidate = call(author, command(path + "/revise", lock(approved)), 200);
@@ -207,8 +237,7 @@ class CommunityArticleIntegrationTest extends CommunityArticleFixtures {
                 "sectionId", section(), "references", List.of(reference(ref, 1, "初始文献")))), 201);
         String path = "/me/articles/" + first.path("id").asText();
         var submitted = call(author, command(path + "/submit", lock(first), "submit-original"), 200);
-        call(reviewer, body(post(API + "/reviews/" + task(submitted) + "/decisions"),
-                Map.of("lockVersion", 0, "decision", "APPROVED", "note", "通过")), 200);
+        historicalDecisionFixture(reviewer, task(submitted), "APPROVED");
         var approved = call(author, get(API + path), 200);
         var second = call(author, command(path + "/revise", lock(approved), "revise-second"), 200);
         var reorder = new java.util.HashMap<String, Object>(lock(second));
@@ -265,7 +294,7 @@ class CommunityArticleIntegrationTest extends CommunityArticleFixtures {
     }
 
     @Test
-    void migratedPublicArticleCanBeClassifiedOnceAtApproval() throws Exception {
+    void historicallyClassifiedPublicationKeepsOldSnapshotUntilAcceptedReplacement() throws Exception {
         long author = account("CONTRIBUTOR"), moderator = moderator(), reader = account("LEARNER");
         String legacy = legacySection();
         String formal = section();
@@ -298,8 +327,7 @@ class CommunityArticleIntegrationTest extends CommunityArticleFixtures {
         String task = task(submitted);
         assertThat(call(moderator, get(API + "/reviews/" + task), 200).path("article").path("sectionId").asText())
                 .isEqualTo(formal);
-        call(moderator, body(post(API + "/reviews/" + task + "/decisions"),
-                Map.of("lockVersion", 0, "decision", "REJECTED", "note", "补充引文细节")), 200);
+        historicalDecisionFixture(moderator, task, "REJECTED");
         assertThat(releaseMethod(submitted)).isEqualTo("NONE");
         assertThat(releaseMethod(oldPublic)).isEqualTo("LEGACY");
         var afterRejection = call(reader, get(publicPath), 200);
@@ -309,8 +337,7 @@ class CommunityArticleIntegrationTest extends CommunityArticleFixtures {
 
         var retryDraft = call(author, command(path + "/revise", lock(call(author, get(API + path), 200))), 200);
         var resubmitted = call(author, command(path + "/submit", lock(retryDraft)), 200);
-        call(moderator, body(post(API + "/reviews/" + task(resubmitted) + "/decisions"),
-                Map.of("lockVersion", 0, "decision", "APPROVED", "note", "首次正式归类")), 200);
+        historicalDecisionFixture(moderator, task(resubmitted), "APPROVED");
         var published = call(reader, get(publicPath), 200);
         assertThat(published.path("revisionId")).isEqualTo(resubmitted.path("revisionId"));
         assertThat(published.path("section").path("id").asText()).isEqualTo(formal);
@@ -329,7 +356,7 @@ class CommunityArticleIntegrationTest extends CommunityArticleFixtures {
     }
 
     @Test
-    void approvalMarksUpgradedPendingFormalArticleAsManuallyReleased() throws Exception {
+    void historicalApprovalKeepsManualReleaseAndItsFrozenSnapshot() throws Exception {
         long author = account("CONTRIBUTOR"), reviewer = moderator();
         String formal = section();
         long article = migratedPublishedArticle(author, formal, "LEGACY");
@@ -348,8 +375,7 @@ class CommunityArticleIntegrationTest extends CommunityArticleFixtures {
         long task = sql.insert("INSERT INTO review_tasks(revision_id,submitted_by) VALUES(?,?)", revision, author);
         String reviewPath = API + "/reviews/" + task;
         var frozen = call(reviewer, get(reviewPath), 200).path("article");
-        call(reviewer, body(post(reviewPath + "/decisions"),
-                Map.of("lockVersion", 0, "decision", "APPROVED", "note", "通过升级前的投稿")), 200);
+        historicalDecisionFixture(reviewer,Long.toString(task),"APPROVED");
 
         var published = call(author, get(API + "/resources/" + article), 200);
         assertThat(published.path("revisionId").asText()).isEqualTo(Long.toString(revision));
@@ -458,11 +484,27 @@ abstract class CommunityArticleFixtures {
         return account;
     }
 
+    // Test setup for publications accepted before the P6 pause; never calls the disabled review API.
+    void historicalDecisionFixture(long reviewer,String task,String decision) {
+        historicalDecisionFixture(db,reviewer,task,decision);
+    }
+    static void historicalDecisionFixture(JdbcTemplate db,long reviewer,String task,String decision) {
+        long revision=db.queryForObject("SELECT revision_id FROM review_tasks WHERE id=?",Long.class,task);
+        long resource=db.queryForObject("SELECT resource_id FROM content_revisions WHERE id=?",Long.class,revision);
+        db.update("UPDATE content_revisions SET revision_state=?,approved_at=IF(?='APPROVED',UTC_TIMESTAMP(3),NULL) WHERE id=?",decision,decision,revision);
+        db.update("UPDATE review_tasks SET status=?,reviewer_id=?,review_note='Historical fixture',reviewed_at=UTC_TIMESTAMP(3) WHERE id=?",decision,reviewer,task);
+        if("APPROVED".equals(decision)) {
+            db.update("UPDATE community_revision_profiles SET release_method='MANUAL_REVIEW' WHERE revision_id=?",revision);
+            db.update("UPDATE community_post_profiles SET section_id=(SELECT section_id FROM community_revision_profiles WHERE revision_id=?),public_edited_at=UTC_TIMESTAMP(3) WHERE resource_id=?",revision,resource);
+            db.update("UPDATE content_resources SET published_revision_id=?,visibility_status='PUBLISHED',published_at=COALESCE(published_at,UTC_TIMESTAMP(3)) WHERE id=?",revision,resource);
+        }
+    }
+
     long moderator() {
         long reviewer = account();
         long role = sql.insert("INSERT INTO sys_roles(code,name) VALUES(?,'社区审核测试')",
                 "TEST_" + UUID.randomUUID().toString().replace("-", "").substring(0, 20));
-        db.update("INSERT INTO sys_role_permissions(role_id,permission_id) SELECT ?,id FROM sys_permissions WHERE code='community:moderate'", role);
+        db.update("INSERT INTO sys_role_permissions(role_id,permission_id) SELECT ?,id FROM sys_permissions WHERE code='community:article:history'", role);
         db.update("INSERT INTO sys_user_roles(user_id,role_id) VALUES(?,?)", reviewer, role);
         return reviewer;
     }

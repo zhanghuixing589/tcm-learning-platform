@@ -33,7 +33,7 @@ const tab = computed(() =>
 );
 const page = computed(() => Math.max(1, Number(route.query.page) || 1));
 const contributor = computed(
-  () => !!session.user?.permissions.includes("contribution:submit"),
+  () => !!session.user?.permissions.some(p => ["source:submit", "knowledge:submit", "community:article:submit"].includes(p)),
 );
 function search(next = 1) {
   router.push({
@@ -85,10 +85,10 @@ watch(() => route.fullPath, refresh, { immediate: true });
         <p>从来源资料整理知识，追踪稿件审核和纠错处理。</p>
       </div>
       <div v-if="contributor" class="stage-actions">
-        <RouterLink class="primary-link" to="/contribute/sources/new"
+        <RouterLink v-if="session.user?.permissions.includes('source:submit')" class="primary-link" to="/contribute/sources/new"
           >添加来源</RouterLink
-        ><RouterLink to="/contribute/knowledge/new">新建知识草稿</RouterLink
-        ><RouterLink to="/contribute/import">批量导入</RouterLink>
+        ><RouterLink v-if="session.user?.permissions.includes('knowledge:submit')" to="/contribute/knowledge/new">新建知识草稿</RouterLink
+        ><RouterLink v-if="session.user?.permissions.includes('knowledge:submit')" to="/contribute/import">批量导入</RouterLink>
         <RouterLink v-if="session.user?.permissions.includes('community:article:submit')" to="/account/articles/new">写科普文章</RouterLink>
       </div>
     </header>

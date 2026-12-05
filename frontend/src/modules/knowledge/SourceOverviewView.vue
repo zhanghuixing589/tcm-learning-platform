@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProfessionalClassification from "./ProfessionalClassification.vue";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useSessionStore } from "../../shared/stores/session";
@@ -99,7 +100,7 @@ onBeforeUnmount(() => {
         </div>
       </header>
       <SourceRead :item="item" />
-      <SourceRightsRestriction v-if="item.reviewState==='APPROVED' && item.availability==='ACTIVE' && (item.submittedBy===session.user?.id || session.user?.permissions.includes('knowledge:review'))" :item="item" @changed="refresh" />
+      <SourceRightsRestriction v-if="item.reviewState==='APPROVED' && item.availability==='ACTIVE' && (item.submittedBy===session.user?.id || item.access?.review === true)" :item="item" @changed="refresh" />
       <section class="stage-section">
         <h2>解析与阅读版本</h2>
         <SourceProcessingSummary
@@ -163,7 +164,7 @@ onBeforeUnmount(() => {
       </section>
       <details
         v-if="
-          session.user?.permissions.includes('knowledge:review') &&
+          item.access?.review === true &&
           item.reviewState === 'APPROVED' &&
           item.availability === 'ACTIVE'
         "
@@ -194,5 +195,7 @@ onBeforeUnmount(() => {
       </section></template
     >
     <p v-else-if="!error" role="status">正在加载书目…</p>
+    <ProfessionalClassification v-if="item && (item.reviewState === 'IN_REVIEW' && item.submittedBy === session.user?.id)" kind="SOURCE" :target="item.id" />
   </section>
+
 </template>

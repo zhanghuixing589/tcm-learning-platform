@@ -38,7 +38,7 @@ const route = useRoute();
         ><RouterLink
           v-if="
             session.user?.permissions.some((p) =>
-              ['knowledge:review', 'community:moderate'].includes(p),
+              ['source:review', 'knowledge:review', 'community:article:history', 'science:review', 'science:professional:review'].includes(p),
             )
           "
           to="/reviews"

@@ -1,5 +1,9 @@
 # 个人中心与既有文章
 
+P6（2026-12-04）：贡献资格入口使用source:submit/knowledge:submit/science:submit或独立文章投稿权限，不再以contribution:submit放行；本人保留历史REVIEWER身份时明确显示“审核者（旧角色）”，不把它解释成有效审核权限。公开身份白名单不变。[最终契约](../../contracts/role-permission-cutover.md)。
+
+P5（2026-12-03）：PersonalCenterService.resource/ownArticle传给CommunityPostRepository.Grantee的第三项改为独立community:post:pin；与帖子/文章/分区canPin一致，不以旧community:moderate推断治理或稿件访问权。归属、公开版本和私人稿件权限不变；共享测试选择增加社区工作流/文章/写入守卫/并发回归。见[社区权限契约](../../contracts/community-role-permissions.md)。
+
 2026-12-01头像同步与主页留白：新增 avatarState.ts，仅保存当前登录者头像呈现状态。AccountView侧栏与app/AccountMenu共同消费，AccountSettingsView上传成功发布更新；revision强制同URL重新加载，latestRequest与actor隔离换号和旧响应，不改变session/后端授权。公开页封面88px（手机72px）、作者栏240px合成一张卡，原入口保留。avatarState.test.ts覆盖并发复用、同URL、旧响应与换号；e2e/avatar-sync.spec.ts用独立合成账号验证两次上传三处像素同步、刷新、公开页与多宽度。见[本次任务](../workflow/tasks/2026-12-01-avatar-profile-polish.md)。
 
 ## 当前职责与入口（2026-12-01，D32）

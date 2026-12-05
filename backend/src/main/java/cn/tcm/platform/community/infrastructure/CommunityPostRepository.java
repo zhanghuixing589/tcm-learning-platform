@@ -48,7 +48,7 @@ public class CommunityPostRepository {
     private final cn.tcm.platform.community.application.CommunityTopicAssignments topics;
     public CommunityPostRepository(ContentSupport sql, cn.tcm.platform.community.application.CommunityTopicAssignments topics) { this.sql = sql; this.topics = topics; }
 
-    public record Grantee(long id, boolean poster, boolean moderator) {}
+    public record Grantee(long id, boolean poster, boolean pinManager) {}
     public record Target(long id, long ownerId, long sectionId) {}
     public record LockedPost(Target target, String type, String status, Long publishedRevisionId, int lockVersion,
                              boolean pinned, int pinLockVersion, boolean commentsEnabled) {}
@@ -178,7 +178,7 @@ public class CommunityPostRepository {
         boolean writable = rs.getBoolean("writable");
         boolean comments = rs.getBoolean("comments_enabled");
         var capabilities = new PostCapabilities("POST".equals(type) && owns && viewer.poster() && writable,
-                comments && writable && viewer.poster(), writable && (sectionOwner || viewer.moderator()));
+                comments && writable && viewer.poster(), writable && (sectionOwner || viewer.pinManager()));
         var section = new SectionRef(rs.getString("section_id"), rs.getString("parent_id"), rs.getString("section_code"), rs.getString("section_name"));
         var author = person(rs.getString("owner_id"), rs.getString("nickname"), rs.getString("avatar_path"));
         return new PostView(rs.getString("id"), type, section, rs.getString("revision_id"), rs.getString("title"),

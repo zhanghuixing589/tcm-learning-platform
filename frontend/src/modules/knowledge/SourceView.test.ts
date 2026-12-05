@@ -35,7 +35,7 @@ async function setup() {
     bio: null,
     status: "ACTIVE",
     roles: ["CONTRIBUTOR"],
-    permissions: ["contribution:submit"],
+    permissions: ["source:submit"],
     createdAt: "",
   };
   const router = createRouter({
@@ -51,8 +51,14 @@ async function setup() {
     { global: { plugins: [pinia, router] } },
   );
   await flushPromises();
-  return { router, wrapper };
+  return { router, wrapper, pinia };
 }
+it.each([undefined, false, true])('requires the source review capability instead of a broad permission when access.review=%s',async(review)=>{
+  vi.spyOn(stageApi,'source').mockResolvedValue({...document('11'),reviewState:'APPROVED',access:review===undefined?undefined:{read:false,download:false,review}});
+  const {wrapper,pinia}=await setup();
+  try {useSessionStore(pinia).user={id:'other-reviewer',permissions:['source:review']} as never;await flushPromises();expect(wrapper.text().includes('审核操作：停用来源')).toBe(review===true);}
+  finally {wrapper.unmount();}
+});
 it.each(["new.txt", "中医.EPUB"])("never patches another source after navigation while %s is uploading", async (fileName) => {
   vi.spyOn(stageApi, "source").mockImplementation(async (id) => document(id));
   let resolveUpload!: (value: any) => void;

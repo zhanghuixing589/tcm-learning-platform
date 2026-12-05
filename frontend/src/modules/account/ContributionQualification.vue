@@ -6,12 +6,14 @@ import { useSessionStore } from '../../shared/stores/session';
 import { latestRequest } from './personalCenter';
 import { qualificationState } from './qualificationState';
 import AccountIcon from './AccountIcon.vue';
+import { roleLabels } from '../../shared/roles';
 
 const session = useSessionStore();
 const latest = ref<RoleApplication | null>(null), loading = ref(false), error = ref('');
 const requests = latestRequest();
 const qualification = computed(() => qualificationState(session.user, latest.value));
-const canContribute = computed(() => session.user?.permissions.some(p => ['contribution:submit', 'community:article:submit'].includes(p)));
+const canContribute = computed(() => session.user?.permissions.some(p => ['source:submit', 'knowledge:submit', 'science:submit', 'community:article:submit'].includes(p)));
+const assignedRoles = computed(() => (session.user?.roles || []).map(role => roleLabels[role] || role).join('、'));
 async function load() {
   const ticket = requests.begin(), actor = session.user?.id;
   latest.value = null; error.value = ''; loading.value = !!actor;
@@ -40,6 +42,8 @@ onBeforeUnmount(() => requests.invalidate());
     <p v-if="loading" role="status">正在同步资格状态…</p>
     <div v-else-if="error" class="rail-error" role="alert"><p>资格状态暂未加载：{{ error }}</p><button class="text-button" @click="load">重新加载</button></div>
     <template v-else>
+      <p>当前角色：{{ assignedRoles }}</p>
+      <p class="muted">角色按职责分别授予；具体操作以当前已开放权限为准，专业审核还需后续范围核验。</p>
       <span class="qualification-status" :data-state="qualification.state">{{ qualification.label }}</span>
       <p>{{ qualification.description }}</p>
       <p v-if="latest?.reviewNote && qualification.state === 'rejected'" class="qualification-review-note">处理意见：{{ latest.reviewNote }}</p>

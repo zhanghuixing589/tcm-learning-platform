@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProfessionalClassification from "./ProfessionalClassification.vue";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
 import {
@@ -192,5 +193,7 @@ onBeforeRouteLeave(
         </div>
       </form></template
     >
+    <ProfessionalClassification v-if="item && (item.status === 'IN_REVIEW')" kind="PROPOSAL" :target="item.id" />
   </section>
+
 </template>

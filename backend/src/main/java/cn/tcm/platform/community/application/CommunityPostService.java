@@ -212,7 +212,7 @@ public class CommunityPostService {
         if (located.sectionId() != sectionId) throw ApiException.missing();
         lockAccounts(actor, located.ownerId());
         var hierarchy = sections.lockHierarchy(sectionId);
-        if (!hierarchy.section().own(actor)) sql.require(actor, MODERATE);
+        if (!hierarchy.section().own(actor)) sql.require(actor, PIN);
         hierarchy.requireWritable();
         LockedPost post = posts.lock(located);
         if (!posts.isPublic(post)) throw ApiException.missing();
@@ -233,7 +233,7 @@ public class CommunityPostService {
         permissions.requireActive(actor);
     }
 
-    private Grantee grantee(long actor) { return new Grantee(actor, sql.has(actor, POST), sql.has(actor, MODERATE)); }
+    private Grantee grantee(long actor) { return new Grantee(actor, sql.has(actor, POST), sql.has(actor, PIN)); }
 
     private PostView requirePublic(long actor, long resource) {
         PostView view = posts.published(grantee(actor), resource);

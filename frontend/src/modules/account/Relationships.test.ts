@@ -21,7 +21,7 @@ it("shows the owner's current roles without repeating the base learner badge", a
   const wrapper = mount(ProfileHero, { props: { own: true, summary }, global: { stubs: { RouterLink: true } } });
   expect(wrapper.findAll(".profile-role").map(tag => tag.text())).toEqual(["平台管理员"]);
   await wrapper.setProps({ summary: { ...summary, profile: { ...summary.profile, roles: ["LEARNER", "CONTRIBUTOR", "REVIEWER"] } } });
-  expect(wrapper.findAll(".profile-role").map(tag => tag.text())).toEqual(["内容贡献者", "内容审核者"]);
+  expect(wrapper.findAll(".profile-role").map(tag => tag.text())).toEqual(["内容贡献者", "审核者（旧角色）"]);
   await wrapper.setProps({ summary: { ...summary, profile: { ...summary.profile, roles: ["LEARNER"] } } });
   expect(wrapper.findAll(".profile-role").map(tag => tag.text())).toEqual(["学习者"]);
   await wrapper.setProps({ summary: null });

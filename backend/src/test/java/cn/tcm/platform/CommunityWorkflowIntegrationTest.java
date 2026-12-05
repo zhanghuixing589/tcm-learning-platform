@@ -66,6 +66,43 @@ class CommunityWorkflowIntegrationTest {
     }
 
     @Test
+    void governancePinIsIndependentOfArticleReviewAndPlatformConfiguration() throws Exception {
+        long author = account("LEARNER"), governor = account("LEARNER", "COMMUNITY_MODERATOR");
+        var published = postIn(author, section(), "P5 scoped pin", "p5-pin-create");
+        String resource = published.path("id").asText();
+        assertThat(call(governor, get("/api/v1/posts/" + resource), 200).path("capabilities").path("canPin").asBoolean()).isTrue();
+        assertThat(call(governor, get("/api/v1/resources/" + resource), 200).path("community").path("capabilities").path("canPin").asBoolean()).isTrue();
+        var caps = call(governor, get("/api/v1/community/sections/" + section()), 200).path("capabilities");
+        assertThat(caps.path("canPin").asBoolean()).isTrue();
+        assertThat(caps.path("canEditProfile").asBoolean()).isFalse();
+        assertThat(caps.path("canManage").asBoolean()).isFalse();
+        String pin = "/api/v1/community/sections/" + section() + "/posts/" + resource + "/pin";
+        call(governor, body(put(pin), Map.of("lockVersion", 0, "pinned", true)), 200);
+        call(governor, get("/api/v1/reviews"), 403);
+        call(governor, body(patch("/api/v1/community/sections/" + section() + "/profile"), Map.of("lockVersion", 0, "description", "forbidden")), 403);
+        call(governor, body(patch("/api/v1/admin/community/sections/" + section()), Map.of("lockVersion", 0, "active", false)), 403);
+        call(governor, body(patch("/api/v1/admin/users/" + author + "/status"), Map.of("status", "DISABLED")), 403);
+        db.update("DELETE FROM sys_user_roles WHERE user_id=? AND role_id=(SELECT id FROM sys_roles WHERE code='COMMUNITY_MODERATOR')", governor);
+        mvc.perform(body(put(pin), Map.of("lockVersion", 1, "pinned", false)).with(user(Long.toString(governor)).authorities(new SimpleGrantedAuthority("community:post:pin"))))
+                .andExpect(status().isForbidden());
+        assertThat(call(governor, get("/api/v1/resources/" + resource), 200).path("community").path("capabilities").path("canPin").asBoolean()).isFalse();
+    }
+
+    @Test
+    void legacyArticlePermissionAloneCannotPinOrManageSections() throws Exception {
+        long author = account("LEARNER"), legacy = account("LEARNER");
+        String code = "p5_" + UUID.randomUUID().toString().replace("-", "").substring(0, 24);
+        long role = sql.insert("INSERT INTO sys_roles(code,name) VALUES(?,'P5 test scope')", code);
+        db.update("INSERT INTO sys_role_permissions(role_id,permission_id) SELECT ?,id FROM sys_permissions WHERE code='community:article:history'", role);
+        db.update("INSERT INTO sys_user_roles(user_id,role_id) VALUES(?,?)", legacy, role);
+        String resource = postIn(author, section(), "Legacy permission only", "p5-legacy-create").path("id").asText();
+        assertThat(call(legacy, get("/api/v1/posts/" + resource), 200).path("capabilities").path("canPin").asBoolean()).isFalse();
+        assertThat(call(legacy, get("/api/v1/resources/" + resource), 200).path("community").path("capabilities").path("canPin").asBoolean()).isFalse();
+        call(legacy, body(put("/api/v1/community/sections/" + section() + "/posts/" + resource + "/pin"), Map.of("lockVersion", 0, "pinned", true)), 403);
+        assertThat(call(legacy, get("/api/v1/reviews"), 200).path("items").isArray()).isTrue();
+    }
+
+    @Test
     void unknownCommunityEndpointReturnsStandardNotFound() throws Exception {
         long viewer = account("LEARNER");
         var response = mvc.perform(get("/api/v1/community/no-such-route").with(user(Long.toString(viewer))))
@@ -118,6 +155,11 @@ class CommunityWorkflowIntegrationTest {
                 String.class, root, owner)).isEqualTo("REMOVED");
         assertThat(db.queryForObject("SELECT management_status FROM community_sections WHERE id=? AND owner_id IS NULL",
                 String.class, root)).isEqualTo("UNOWNED");
+        call(owner, body(patch(path + "/profile"), Map.of("lockVersion", 3, "description", "stale owner form")), 403);
+        call(owner, body(put(path + "/posts/" + localPost + "/pin"), Map.of("lockVersion", 1, "pinned", false)), 403);
+        var revoked = call(owner, get(path), 200).path("capabilities");
+        assertThat(revoked.path("canEditProfile").asBoolean()).isFalse();
+        assertThat(revoked.path("canPin").asBoolean()).isFalse();
     }
 
     @Test

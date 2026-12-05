@@ -5,6 +5,7 @@ import {
   type Page,
 } from "@playwright/test";
 import { execFileSync } from "node:child_process";
+const readingReviewDomains = new WeakMap<BrowserContext, string>();
 export async function createReadingActors(
   browser: Browser,
   context: BrowserContext,
@@ -25,12 +26,7 @@ export async function createReadingActors(
   }
   execFileSync(
     "python",
-    ["e2e/grant-stage-two-roles.py", ids[0]!, ids[1]!, ids[4]!],
-    { windowsHide: true, stdio: "pipe" },
-  );
-  execFileSync(
-    "python",
-    ["e2e/grant-stage-two-roles.py", ids[3]!, ids[1]!, ids[4]!],
+    ["e2e/seed-reading-manager.py", ids[4]!, String(suffix)],
     { windowsHide: true, stdio: "pipe" },
   );
   const reviewer = await browser.newContext({ baseURL }),
@@ -45,6 +41,26 @@ export async function createReadingActors(
       Authorization: `Bearer ${(await response.json()).data.accessToken}`,
     };
   };
+  const manager = await browser.newContext({ baseURL });
+  const domainName = `ReadingFixture${suffix}`;
+  try {
+    const headers = await login(manager, names[4]!);
+    for (const [id, roles] of [[ids[0]!, ["CONTRIBUTOR"]], [ids[3]!, ["CONTRIBUTOR"]], [ids[1]!, ["PROFESSIONAL_REVIEWER"]]] as const) {
+      expect((await manager.request.put(`/api/v1/admin/users/${id}/roles`, { headers, data: { roles } })).status()).toBe(200);
+    }
+    const domain = await manager.request.post("/api/v1/admin/professional/domains", {
+      headers, data: { code: `reading-${suffix}`, name: domainName, keywords: [], active: true },
+    });
+    expect(domain.status()).toBe(201);
+    const domainId = String((await domain.json()).data.id);
+    for (const operation of ["SOURCE_ADMISSION", "KNOWLEDGE_REVIEW"]) {
+      const grant = await manager.request.post("/api/v1/admin/professional/authorizations", {
+        headers, data: { userId: ids[1], domainId, operation, startsAt: new Date(Date.now() - 60000).toISOString(), expiresAt: new Date(Date.now() + 3600000).toISOString(), status: "ACTIVE", evidence: "Synthetic reading acceptance scope only", reason: "Current-run isolated fixture" },
+      });
+      expect(grant.status()).toBe(201);
+    }
+    readingReviewDomains.set(reviewer, domainName);
+  } finally { await manager.close(); }
   const ownerHeaders = await login(context, names[0]!),
     reviewerHeaders = await login(reviewer, names[1]!),
     readerHeaders = await login(reader, names[2]!),
@@ -138,6 +154,11 @@ export async function approveByTitle(
   const page = await ctx.newPage();
   await page.goto("/reviews");
   await page.getByRole("link", { name: title, exact: true }).click();
+  const domainName = readingReviewDomains.get(ctx);
+  if (!domainName) throw new Error("Reading review requires this run's explicit synthetic scope");
+  await page.getByRole("group", { name: "确认涉及领域", exact: true }).getByLabel(domainName, { exact: true }).check();
+  await page.getByLabel("归类依据", { exact: true }).fill("Synthetic frozen reading content checked within this run's explicit domain");
+  await page.getByRole("button", { name: "确认专业主题", exact: true }).click();
   await page.getByRole("button", { name: "领取审核任务", exact: true }).click();
   if (source) {
     const use = page.getByRole("combobox", { name: "批准用途", exact: true });

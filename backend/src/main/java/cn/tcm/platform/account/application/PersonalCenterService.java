@@ -16,7 +16,7 @@ import java.time.ZoneOffset;
 import java.util.*;
 import static cn.tcm.platform.content.application.PublishedResourceAccess.*;
 import static cn.tcm.platform.community.application.CommunitySectionService.POST;
-import static cn.tcm.platform.community.application.CommunitySectionService.MODERATE;
+import static cn.tcm.platform.community.application.CommunitySectionService.PIN;
 
 /** Queries always resolve the approved publication pointer separately from the latest owner revision. */
 @Service
@@ -165,7 +165,7 @@ public class PersonalCenterService {
         String type = (String) row.get("resource_type");
         if (isCommunityResource(type)) {
             var detail = posts.published(new CommunityPostRepository.Grantee(viewer, sql.has(viewer, POST),
-                    sql.has(viewer, MODERATE)), id, false);
+                    sql.has(viewer, PIN)), id, false);
             result.put("sourceFormat", detail == null ? "PLAIN_TEXT" : detail.sourceFormat());
             result.put("formatPolicyId", detail == null ? null : detail.formatPolicyId());
             result.put("section", detail == null ? null : detail.section());
@@ -207,7 +207,7 @@ public class PersonalCenterService {
         if ("ARTICLE".equals(row.get("resource_type"))) return articles.own(owner, id);
         var latest = posts.source(posts.latest(id), false);
         var published = posts.published(new CommunityPostRepository.Grantee(owner, sql.has(owner, POST),
-                sql.has(owner, MODERATE)), id);
+                sql.has(owner, PIN)), id);
         var notes = db.queryForList("""
                 SELECT t.review_note FROM review_tasks t JOIN content_revisions v ON v.id=t.revision_id
                 WHERE v.resource_id=? ORDER BY v.version_no DESC LIMIT 1

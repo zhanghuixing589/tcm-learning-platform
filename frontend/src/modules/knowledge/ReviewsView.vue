@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { scienceLabels } from "./scienceApi";
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { stageApi, stateLabels, type Review } from "./api";
@@ -69,7 +70,7 @@ watch(() => route.fullPath, refresh, { immediate: true });
         <li v-for="item in items" :key="item.id">
           <div class="stage-meta">
             <span class="stage-tag">{{
-              item.kind === "SOURCE"
+              item.sciencePurpose ? `科普 · ${scienceLabels[item.sciencePurpose]||item.sciencePurpose}` : item.kind === "SOURCE"
                 ? "来源"
                 : item.kind === "ARTICLE"
                   ? "文章"
