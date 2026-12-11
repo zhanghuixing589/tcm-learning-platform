@@ -18,6 +18,7 @@ public class ProfessionalAuthorizationController {
     @GetMapping("/admin/professional/authorizations") public ApiResponse<?> grants(Principal p,@RequestParam long userId){return ApiResponse.ok(service.grants(actor(p),userId));}
     @PostMapping("/admin/professional/authorizations") @ResponseStatus(HttpStatus.CREATED) public ApiResponse<?> grant(Principal p,@RequestBody ProfessionalAuthorizationService.GrantInput input){return ApiResponse.ok(service.saveGrant(actor(p),null,input));}
     @PatchMapping("/admin/professional/authorizations/{id}") public ApiResponse<?> grant(Principal p,@PathVariable long id,@RequestBody ProfessionalAuthorizationService.GrantInput input){return ApiResponse.ok(service.saveGrant(actor(p),id,input));}
+    @GetMapping("/professional/submission-domains") public ApiResponse<?> submissionDomains(Principal p){return ApiResponse.ok(service.submissionDomains(actor(p)));}
     @GetMapping("/professional/domains") public ApiResponse<?> domains(Principal p){return ApiResponse.ok(service.domainList(actor(p),false));}
     @GetMapping("/admin/professional/domains") public ApiResponse<?> adminDomains(Principal p){return ApiResponse.ok(service.domainList(actor(p),true));}
     @PatchMapping("/admin/professional/domains/{id}") public ApiResponse<?> updateDomain(Principal p,@PathVariable long id,@RequestBody ProfessionalAuthorizationService.DomainInput input){return ApiResponse.ok(service.saveDomain(actor(p),id,input));}

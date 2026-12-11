@@ -1,5 +1,11 @@
 # API与服务契约基线
 
+- [G4 独立专题圈与观察期](community-circles.md)：独立圈/申请/成员/政策/冻结统计、POST可选归属及身份禁用联动；G5仍关闭。
+
+- [科普投稿专业领域目录](professional-submission-catalog.md)：D41正式12类目录，与历史审核/授权读取分开，V32无自动授权。
+
+G1固定版本举报、本人记录与治理只读待办见[举报受理契约](community-governance.md)：POST /community/reports、GET /me/community/reports及/{id}、GET /community/governance/cases及/{id}。V27保留旧未绑定举报，新报告固定版本；案件读取按当前community:case:manage，不能由旧REVIEWER或ADMIN名称推导权限。无裁决/申诉写入口，准确验收以G1任务记录为准。
+
 ## P6最终切换
 
 当前角色模板、旧ARTICLE只读权限、本地测试账号映射与安全回退见[切换契约](role-permission-cutover.md)。P1—P5中的旧模板保留描述属于历史阶段，V26后不再作为运行权限。
@@ -108,3 +114,8 @@ Python接口：POST /internal/v1/parse、/extract、/indexes/upsert、/indexes/r
 错误分类：VALIDATION_ERROR→400、UNAUTHENTICATED→401、FORBIDDEN→403、NOT_FOUND→404、STATE_CONFLICT→409、RATE_LIMITED→429、UPSTREAM_UNAVAILABLE→503。内部堆栈不返回浏览器。
 
 异步任务领取和回写：领取生成runToken；回写携带jobId、runToken及artifactGeneration。Java以WHERE id=? AND run_token=? AND status='RUNNING'更新，受影响行数0表示过期回写，不能覆盖新执行结果。
+# G2补充
+
+[普通裁决、通知与申诉](community-governance-workflow.md)扩展G1能力、状态、输入与隐私投影；原G1受理契约保留其阶段范围描述，当前运行能力以联合验收记录为准。
+
+- [社区风险分流](community-risk.md)：G3不可变政策、候选、私有记录、普通处理与显式重查；专业最终放行关闭。

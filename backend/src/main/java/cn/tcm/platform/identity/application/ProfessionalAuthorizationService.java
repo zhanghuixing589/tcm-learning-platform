@@ -34,6 +34,15 @@ public class ProfessionalAuthorizationService {
         if(value==null)return List.of();try{var n=json.readTree(value.toString());if(!n.isArray())throw new IllegalArgumentException();var out=new ArrayList<String>();for(var x:n)out.add(x.asText());return out;}catch(Exception e){throw ApiException.conflict("专业范围数据损坏，请联系管理员");}
     }
     public List<Map<String,Object>> domainList(long actor,boolean all){if(all)admin(actor);return c.db.queryForList("SELECT * FROM professional_domains"+(all?"":" WHERE active=1")+" ORDER BY id").stream().map(this::domainView).toList();}
+    // D41 is a contributor-facing directory, separate from historical authorization scopes.
+    private static final List<String> SUBMISSION_DOMAIN_CODES=List.of("tcm-basic-theory","tcm-clinical-foundations","tcm-formula-science","tcm-diagnostics","tcm-internal-medicine","tcm-external-medicine","tcm-orthopedics","tcm-gynecology","tcm-pediatrics","tcm-five-senses","tcm-acupuncture-tuina","tcm-materia-medica");
+    public List<Map<String,Object>> submissionDomains(long actor){
+        if(c.count("SELECT COUNT(*) FROM sys_users WHERE id=? AND status='ACTIVE'",actor)!=1)throw ApiException.unauthorized();
+        String slots=String.join(",",Collections.nCopies(SUBMISSION_DOMAIN_CODES.size(),"?"));
+        var rows=c.db.queryForList("SELECT * FROM professional_domains WHERE active=1 AND code IN ("+slots+")",SUBMISSION_DOMAIN_CODES.toArray());
+        var byCode=new HashMap<String,Map<String,Object>>();for(var row:rows)byCode.put(row.get("code").toString(),row);
+        return SUBMISSION_DOMAIN_CODES.stream().map(byCode::get).filter(Objects::nonNull).map(this::domainView).toList();
+    }
     private Map<String,Object> domainView(Map<String,Object> d){return map("id",sid(d.get("id")),"code",d.get("code"),"name",d.get("name"),"keywords",domains(d.get("keywords")),"active",Boolean.TRUE.equals(d.get("active"))||d.get("active") instanceof Number n&&n.intValue()!=0,"lockVersion",d.get("lock_version"));}
     @Transactional public Map<String,Object> saveDomain(long actor,Long domain,DomainInput input){
         lockActor(actor);admin(actor);String code=text(input.code(),64,true),name=text(input.name(),100,true);

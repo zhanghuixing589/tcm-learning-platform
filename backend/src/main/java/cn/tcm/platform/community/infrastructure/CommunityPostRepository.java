@@ -11,6 +11,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import static cn.tcm.platform.community.api.CommunityDtos.*;
 import static cn.tcm.platform.content.ContentSupport.*;
@@ -23,19 +24,21 @@ public class CommunityPostRepository {
              JOIN community_post_profiles cp ON cp.resource_id=r.id
              JOIN community_sections s ON s.id=cp.section_id
              LEFT JOIN community_sections par ON par.id=s.parent_id
+             LEFT JOIN community_circles circle ON circle.id=cp.circle_id
             """;
     private static final String PUBLISHED_PROFILE = """
              LEFT JOIN community_revision_profiles rp ON rp.revision_id=p.id AND rp.resource_id=r.id
             """;
     private static final String WRITABLE = """
             (s.active=1 AND s.lifecycle<>'ARCHIVED' AND s.code<>'legacy-content'
+             AND NOT EXISTS(SELECT 1 FROM community_circles cc WHERE cc.id=cp.circle_id AND cc.lifecycle='ARCHIVED')
              AND (s.parent_id IS NULL OR (par.active=1 AND par.lifecycle<>'ARCHIVED' AND par.code<>'legacy-content')))
             """;
     private static final String COMMENT_FROM = """
             FROM community_comments c JOIN sys_users cu ON cu.id=c.user_id AND cu.status='ACTIVE'
             JOIN community_comment_revisions cv ON cv.comment_id=c.id AND cv.id=c.published_revision_id AND cv.revision_state='APPROVED'
             WHERE c.resource_id=r.id AND c.status='VISIBLE'
-            """;
+            """ + " AND " + CommunityVisibility.commentAllowed("c","cv");
     private static final String LAST_REPLY = "(SELECT MAX(c.created_at) " + COMMENT_FROM + ")";
     private static final String PUBLIC_SELECT = select("p", "cp.public_edited_at");
     private static final String REVISION_FIELDS = """
@@ -58,7 +61,7 @@ public class CommunityPostRepository {
                 SELECT r.id,r.resource_type,r.owner_id,r.published_at,%1$s.id revision_id,%1$s.title,
                        LEFT(%1$s.body,180) summary,o.nickname,o.avatar_path,cp.comments_enabled,cp.is_pinned,cp.lock_version pin_lock,
                        %2$s public_edited_at,s.id section_id,s.parent_id,s.name section_name,s.code section_code,s.owner_id section_owner,
-                       rp.source_format,rp.format_policy_id,rp.release_method,
+                       rp.source_format,rp.format_policy_id,rp.release_method,cp.circle_id,circle.name circle_name,circle.owner_id circle_owner,cp.circle_pinned,cp.circle_pin_version,
                        EXISTS(SELECT 1 FROM resource_likes a WHERE a.resource_id=r.id AND a.user_id=?) liked,
                        EXISTS(SELECT 1 FROM resource_bookmarks b WHERE b.resource_id=r.id AND b.user_id=?) bookmarked,
                 """.formatted(revisionAlias, editedAt) + LIKES + " AS like_count," + BOOKMARKS + " AS bookmark_count,"
@@ -99,6 +102,7 @@ public class CommunityPostRepository {
         var revisions = sql.db.queryForList("SELECT revision_state FROM content_revisions WHERE resource_id=? AND id=? FOR UPDATE",
                 String.class, post.target().id(), post.publishedRevisionId());
         return !revisions.isEmpty() && "APPROVED".equals(revisions.get(0))
+                && sql.count("SELECT COUNT(*) FROM content_resources r JOIN content_revisions p ON p.id=? AND p.resource_id=r.id WHERE r.id=? AND " + CommunityVisibility.resourceAllowed("r","p"),post.publishedRevisionId(),post.target().id())==1
                 && sql.count("SELECT COUNT(*) FROM sys_users WHERE id=? AND status='ACTIVE'", post.target().ownerId()) == 1;
     }
 
@@ -111,8 +115,13 @@ public class CommunityPostRepository {
 
     public PageResult<PostView> list(Grantee viewer, Long sectionId, boolean includeChildren, String type, String term,
                                      boolean replyOrder, int page, int size, int offset, Long topicId) {
+        return listFiltered(viewer,sectionId,includeChildren,type,term,replyOrder,page,size,offset,topicId,null);
+    }
+    public PageResult<PostView> listCircle(Grantee viewer,long circle,Long section,Long topic,String term,boolean replyOrder,int page,int size,int offset){return listFiltered(viewer,section,false,"POST",term,replyOrder,page,size,offset,topic,circle);}
+    private PageResult<PostView> listFiltered(Grantee viewer,Long sectionId,boolean includeChildren,String type,String term,boolean replyOrder,int page,int size,int offset,Long topicId,Long circle) {
         String where = " WHERE " + AVAILABLE + " AND " + TYPES;
         List<Object> filters = new ArrayList<>();
+        if(circle!=null){where+=" AND cp.circle_id=?";filters.add(circle);}
         if (topicId != null) {
             where += " AND EXISTS(SELECT 1 FROM community_revision_topics rt WHERE rt.revision_id=p.id AND rt.topic_id=?)";
             filters.add(topicId);
@@ -139,7 +148,7 @@ public class CommunityPostRepository {
         args.addAll(filters);
         args.add(size);
         args.add(offset);
-        String order = " ORDER BY cp.is_pinned DESC," + (replyOrder ? "last_reply DESC," : "") + "r.published_at DESC,r.id DESC";
+        String order = " ORDER BY "+(circle==null?"cp.is_pinned":"cp.circle_pinned")+" DESC," + (replyOrder ? "last_reply DESC," : "") + "r.published_at DESC,r.id DESC";
         List<PostView> items = sql.db.query(PUBLIC_SELECT + ",NULL body" + PROFILE_JOINS + PUBLISHED_PROFILE + where + order + " LIMIT ? OFFSET ?",
                 (rs, n) -> publicView(rs, viewer, List.of()), args.toArray());
         return new PageResult<>(page, size, total, items);
@@ -161,7 +170,7 @@ public class CommunityPostRepository {
     public PostView writtenRevision(Grantee viewer, long resource, long revision) {
         String joins = PROFILE_JOINS + """
                  JOIN content_revisions w ON w.resource_id=r.id AND w.id=? AND w.created_by=r.owner_id AND w.revision_state='APPROVED'
-                 JOIN community_revision_profiles rp ON rp.revision_id=w.id AND rp.resource_id=r.id AND rp.release_method='DIRECT'
+                 JOIN community_revision_profiles rp ON rp.revision_id=w.id AND rp.resource_id=r.id AND rp.release_method IN ('DIRECT','MANUAL_REVIEW')
                  WHERE r.id=? AND r.owner_id=? AND r.resource_type='POST' AND
                 """ + AVAILABLE;
         var rows = sql.db.query(select("w", "w.approved_at") + ",w.body" + joins,
@@ -186,7 +195,7 @@ public class CommunityPostRepository {
                 rs.getString("format_policy_id"), release(rs.getString("release_method")), references, author,
                 time(rs, "published_at"), time(rs, "public_edited_at"), time(rs, "last_reply"), rs.getLong("comment_count"),
                 rs.getLong("like_count"), rs.getLong("bookmark_count"), rs.getBoolean("liked"), rs.getBoolean("bookmarked"),
-                comments, rs.getBoolean("is_pinned"), rs.getInt("pin_lock"), capabilities, topics.read(rs.getLong("revision_id")));
+                comments, rs.getBoolean("is_pinned"), rs.getInt("pin_lock"), capabilities, topics.read(rs.getLong("revision_id")), "PUBLISHED", null).withCircle(rs.getObject("circle_id")==null?null:new CircleRef(rs.getString("circle_id"),rs.getString("circle_name"),rs.getBoolean("circle_pinned"),rs.getInt("circle_pin_version"),writable&&Objects.equals(rs.getObject("circle_owner",Long.class),viewer.id())));
     }
 
     public Map<String, Object> own(long owner, long resource) {

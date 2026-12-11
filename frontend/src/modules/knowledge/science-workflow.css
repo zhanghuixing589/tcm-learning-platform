@@ -25,3 +25,5 @@
 .science-workflow .science-evidence { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 75ch; }
 .science-workflow .science-reading-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
 @media(max-width: 760px) { .science-workflow .science-form-grid,.science-workflow .science-reader { grid-template-columns: 1fr; } .science-workflow .science-reader aside { max-height: 220px; } }
+
+.science-workflow .science-domain-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 10px 18px; }

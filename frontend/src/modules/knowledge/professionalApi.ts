@@ -6,6 +6,7 @@ export interface ProfessionalGrant { id: string; userId: string; domainId: strin
 async function get<T>(url: string, params?: object) { return (await api.http.get<Envelope<T>>(url, { params })).data.data; }
 async function write<T>(url: string, body: object, patch = false) { return (await api.http[patch ? 'patch' : 'post']<Envelope<T>>(url, body)).data.data; }
 export const professionalApi = {
+  submissionDomains: () => get<ProfessionalDomain[]>('/professional/submission-domains'),
   domains: (admin = false) => get<ProfessionalDomain[]>(admin ? '/admin/professional/domains' : '/professional/domains'),
   saveDomain: (body: object, id?: string) => write<ProfessionalDomain>(`/admin/professional/domains${id ? '/' + id : ''}`, body, !!id),
   grants: (userId: string) => get<ProfessionalGrant[]>('/admin/professional/authorizations', { userId }),

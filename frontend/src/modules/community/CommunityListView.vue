@@ -55,6 +55,7 @@ onBeforeUnmount(requests.invalidate);
         </header>
         <PostFeed compact @loaded="posts = $event?.items || []">
           <template #actions>
+            <RouterLink to="/community/circles" class="community-button">专题圈</RouterLink>
             <RouterLink v-if="session.user?.permissions.includes('community:post')" to="/community/posts/new" class="community-button community-primary"><AccountIcon name="plus" :size="17" />发起讨论</RouterLink>
           </template>
         </PostFeed>

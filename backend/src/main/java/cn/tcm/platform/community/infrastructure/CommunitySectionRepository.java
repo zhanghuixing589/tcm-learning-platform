@@ -21,8 +21,9 @@ public class CommunitySectionRepository {
     public static final String LEGACY = "legacy-content";
     public static final String LEGACY_NAME = "历史内容";
     private final ContentSupport sql;
+    private final cn.tcm.platform.community.application.CommunityCircleService circles;
 
-    public CommunitySectionRepository(ContentSupport sql) { this.sql = sql; }
+    public CommunitySectionRepository(ContentSupport sql,cn.tcm.platform.community.application.CommunityCircleService circles) { this.sql = sql;this.circles=circles; }
 
     public record Section(long id, Long parentId, String name, String code, String description, String rulesText,
                           Long ownerId, String lifecycle, String managementStatus, boolean active,
@@ -150,6 +151,7 @@ public class CommunitySectionRepository {
     }
 
     public void removeDisabledAccount(long actor, long user) {
+        circles.disabled(actor,user);
         var ids = new TreeSet<>(sql.db.queryForList("""
                 SELECT section_id FROM community_section_members WHERE user_id=? AND state='JOINED'
                 UNION SELECT id FROM community_sections WHERE owner_id=?

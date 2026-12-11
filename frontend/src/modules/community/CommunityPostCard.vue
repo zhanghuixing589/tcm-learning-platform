@@ -18,7 +18,7 @@ const excerpt = computed(() => communityExcerpt(props.item.summary || '', props.
       <RouterLink :to="'/users/' + item.owner.id">{{ item.owner.nickname }}</RouterLink>
       <span v-if="compact" class="post-card-type">{{ item.resourceType === 'ARTICLE' ? '科普文章' : '学习讨论' }}</span>
       <span class="post-card-verb">{{ item.resourceType === 'ARTICLE' ? '分享了文章' : '发起了讨论' }}</span>
-      <time :datetime="item.publishedAt">{{ formatDate(item.publishedAt) }}</time>
+      <time :datetime="item.publishedAt || undefined">{{ formatDate(item.publishedAt || undefined) }}</time>
     </div>
     <div class="post-card-body">
       <div class="post-card-copy">
@@ -32,6 +32,7 @@ const excerpt = computed(() => communityExcerpt(props.item.summary || '', props.
       </div>
     </div>
     <TopicLinks :topics="item.topics" />
+    <RouterLink v-if="item.circle" :to="'/community/circles/'+item.circle.id">{{item.circle.name}}<span v-if="item.circle.pinned"> · 圈内置顶</span></RouterLink>
     <footer class="post-card-footer">
       <div class="post-card-interactions">
         <RouterLink class="post-comment-link" :to="'/community/posts/' + item.id + '#community-comments-' + item.id"><CommunityGlyph kind="comment" /> {{ item.commentCount }} 条评论</RouterLink>

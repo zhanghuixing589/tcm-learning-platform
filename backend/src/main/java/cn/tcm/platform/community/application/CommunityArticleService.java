@@ -39,11 +39,13 @@ public class CommunityArticleService {
     private final CommunityTextPolicy policies;
     private final CommunityWriteGuard writes;
     private final CommunityTopicAssignments topics;
+    private final cn.tcm.platform.community.infrastructure.CommunityRiskRepository risks;
 
     public CommunityArticleService(ContentSupport sql, CommunityArticleRepository articles, CommunityPostRepository posts,
                                    CommunitySectionRepository sections, CommunityReferenceService references,
                                    CommunityQuotaService quotas, CommunityTextValidator validator,
-                                   CommunityTextPolicy policies, CommunityWriteGuard writes, CommunityTopicAssignments topics) {
+                                   CommunityTextPolicy policies, CommunityWriteGuard writes, CommunityTopicAssignments topics, cn.tcm.platform.community.infrastructure.CommunityRiskRepository risks) {
+        this.risks = risks;
         this.topics = topics;
         this.sql = sql;
         this.articles = articles;
@@ -104,7 +106,8 @@ public class CommunityArticleService {
                 "sectionId", sid(sectionId), "topics", latest.topics(), "sourceFormat", latest.sourceFormat(), "references", latest.references(),
                 "publishedRevisionId", sid(row.get("published_revision_id")), "published", publishedView, "latestRevision", latest,
                 "lockVersion", row.get("lock_version"), "quota", quota, "capabilities", capabilities,
-                "danglingReferenceNumbers", warnings);
+                "danglingReferenceNumbers", warnings,
+                "riskEvaluationId", sid(sql.db.queryForList("SELECT id FROM community_risk_evaluations WHERE resource_id=? AND resource_revision_id=? AND active=1",Long.class,resource,Long.parseLong(latest.revisionId())).stream().findFirst().orElse(null)));
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -228,6 +231,9 @@ public class CommunityArticleService {
             sql.db.update("UPDATE content_revisions SET body=?,revision_state='IN_REVIEW',submitted_at=UTC_TIMESTAMP(3) WHERE id=?",
                     body, revision);
             sql.db.update("INSERT INTO review_tasks(revision_id,submitted_by) VALUES(?,?)", revision, actor);
+            var risk = risks.check("ARTICLE", saved.title(), body);
+            risks.record(actor,"ARTICLE",resource,revision,target.resource().get("published_revision_id")==null?null:number(target.resource().get("published_revision_id")),saved.title(),body,risk);
+            if (risk.result().disposition().equals("HOLD")) sql.db.update("UPDATE content_resources SET candidate_revision_id=? WHERE id=?",revision,resource);
             sql.audit(actor, "ARTICLE_SUBMITTED", "ARTICLE", resource);
             bump(resource);
             return revision;
@@ -248,6 +254,9 @@ public class CommunityArticleService {
             sql.db.update("UPDATE review_tasks SET status='WITHDRAWN',lock_version=lock_version+1 WHERE id=?", task.get("id"));
             sql.db.update("INSERT INTO review_events(review_task_id,actor_id,action) VALUES(?,?,'WITHDRAW')", task.get("id"), actor);
             sql.db.update("UPDATE content_revisions SET revision_state='WITHDRAWN' WHERE id=?", revision);
+            sql.db.update("UPDATE content_resources SET candidate_revision_id=NULL WHERE id=?",resource);
+            sql.db.update("INSERT INTO community_risk_events(evaluation_id,actor_id,event_type,reason,payload) SELECT id,?,'WITHDRAWN','Author withdrew article',JSON_OBJECT() FROM community_risk_evaluations WHERE resource_revision_id=? AND active=1 AND status IN ('HELD','WAITING_PROFESSIONAL','WARN_PENDING')",actor,revision);
+            sql.db.update("UPDATE community_risk_evaluations SET status='WITHDRAWN',lock_version=lock_version+1 WHERE resource_revision_id=? AND active=1 AND status IN ('HELD','WAITING_PROFESSIONAL','WARN_PENDING')",revision);
             bump(resource);
             return revision;
         });

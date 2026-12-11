@@ -12,6 +12,7 @@ it.each([false,true])('keeps the community browse page free of standing qualific
  await flushPromises();
  expect(wrapper.find('a[href="/applications"]').exists()).toBe(false);
  expect(wrapper.find('a[href="/community/posts/new"]').exists()).toBe(true);
+ expect(wrapper.find('a[href="/community/circles"]').exists()).toBe(true);
  expect(wrapper.find('a[href="/contribute"]').exists()).toBe(false);
  expect(wrapper.find('h1').text()).toBe('科普社区');
  expect(wrapper.find('.community-welcome').exists()).toBe(false);

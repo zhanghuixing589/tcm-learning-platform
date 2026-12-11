@@ -1,5 +1,31 @@
 # 社区与治理
 
+## G4 独立专题圈（D42，2026-12-11验收完成）
+
+五目的分区及独立话题保持，新增独立无层级圈子，POST创建可选circleId且之后归属固定。普通建圈实时检查7天/3篇公开POST/最多一个观察圈；需要专业/高敏感复核的申请保持私有待处理。资料变更保存独立冻结申请，普通治理不得绕过专业复核或本人回避；ADMIN只维护政策，无自动治理资格。
+
+观察期按创建政策冻结5成员/3资历成员/3作者/5有效公开POST集合。未处理案件暂缓、不耗延期；首次不足延7天，二次不足只读归档，重复扫描不重复事件/通知。治理专属统计依据查询与公开汇总分离。账号禁用在原identity事务内撤销成员/负责人、保存剩余观察秒数，无主暂停，解禁不恢复。圈内帖子/评论/风险放行/置顶不能从原目的入口绕过只读，举报/申诉/删除沿原规则。
+
+入口与表见MODULE_INDEX的G4段，精确路由/错误/幂等/字段见[圈子契约](../../contracts/community-circles.md)，执行与证据见[G4记录](../workflow/tasks/2026-12-07-governance-g4.md)。G5交接、静默归档/恢复、合并及专业最终放行不纳入此包。
+
+观察扫描要求全局后台任务开启（`JOBS_ENABLED=true`，默认开启）且未关闭`tcm.circles.scheduler-enabled`；全局调度由现有SourceScheduler配置启用。隔离浏览器验收也必须开启该总开关，不能以直接调用Evaluation的单元/集成测试替代真实定时触发验证。CircleDetail显式加载共享community.css，仅在圈子帖子流上添加community-page样式上下文，圈内标签样式限定circle-post-feed，不重构首页。
+## G3 风险分流增量（2026-12-06）
+
+D40：ADMIN独立维护不可变风险政策，独立治理员处理普通候选，医学/高敏感等待复核，初始空规则。具体API/状态/能力/幂等见[风险契约](../../contracts/community-risk.md)。V29独立政策/头/评估/命中/事件，V30私有评论公开楼层投影，V31资源候选指针；旧迁移不可修改。
+
+锁序：当前账号与相关作者升序→分区→资源→评论→评估→共享政策头；政策启用不反向锁目标。提交与处理通过WriteGuard事务，固定原文不可覆盖；相反并发仅一次成功，通知失败全部回滚。WARN关联G2实际版本，无虚构举报；HOLD保留安全旧公开头。ARTICLE提交仅检查，旧内容审核暂停；退回/撤回同步关闭旧待审任务。作者私有记录/治理私有队列与ADMIN配置权限分开，申诉权限不替代风险处理权限。
+
+公开列表/详情/楼层/回复数不得返回私有候选，根评论猜测也404。public_floor默认1保留旧占位，首次暂存为0，仅明确公开时置1。前端复用治理视觉，冲突留输入、撤权净化、切换主体丢弃晚响应，不改首页或账户五项菜单。专项测试和当前联合验收结果以G3任务记录为准。
+
+
+## G1举报受理（2026-12-05，已实现并验收）
+
+CommunityReportService以当前有效主体受理帖子/评论固定公开版本，CommunityWriteGuard持账号升序锁，继而分区/资源/评论锁；CommunityGovernanceRepository以版本唯一约束归并案件，报告/事件/审计/回执同事务。旧community_reports保留LEGACY_UNBOUND，新记录BOUND，复合外键防错对象/错案件；不消耗帖子/评论发布额度，不新增频率阈值。帖子编辑后已有报告不漂移，过期新举报409，不可读目标404；归档仍可举报可读内容。
+
+本人/me/community/reports仅本人材料；治理/community/governance/cases读当前community:case:manage，案件详情只读取已受理固定版本，举报材料与受理事件独立分页；旧REVIEWER、ADMIN及本圈身份不自动获权。前端ReportDialog在失败时保留输入和焦点，身份/目标切换废弃旧请求，useGovernancePage在撤权时清空详情；工作空间接我的举报/治理待办，现有正文及可见评论提供入口。
+
+V27和三类CommunityReport专项、ReportDialog/GovernancePages组件及定向Edge承接验收；契约见[community-governance](../../contracts/community-governance.md)，准确结果见[执行记录](../workflow/tasks/2026-12-05-governance-g1.md)。仅受理核查，未实现G2裁决/通知/申诉或G3风险规则，旧ARTICLE裁决继续暂停，不把科普复核当社区治理闭环。
+
 ## P6切换（2026-12-04）
 
 V26后REVIEWER不再有全站置顶或其他业务权限；置顶仅按community:post:pin或精确本圈负责人关系，旧ARTICLE历史改用community:article:history，裁决保持暂停。管理员配置与治理细权限不变。下方P5兼容模板为历史，已由[最终契约](../../contracts/role-permission-cutover.md)收敛；完整G1—G6未实现范围仍不开放。
@@ -86,3 +112,10 @@ CommunityListView浏览首页移除普通用户常驻“成为内容贡献者”
 ## 2026-11-24 视觉入口补充
 
 当前代码已有第三阶段第一批社区页面（旧文档待实现状态不适用于本节）：CommunityListView/SectionNavigation/PostFeed、分区、讨论编辑/阅读、文章版本文献、评论及管理路由均沿既有实现。此次只重组页头、分区与筛选比例和文章/讨论呈现，保留社区分页文案与所有请求/权限条件。DTO 无封面字段，文章采用 ContentGlyph 文稿标识；真实头像仍使用 UserAvatar，不从正文推断封面。样式 community.css 覆盖桌面和手机，后台继续按AdminLayout呈现。
+# G2普通治理核心（2026-12-05，已完成）
+
+按D39提供普通裁决、私有通知、作者两轮申诉、逾期受理及举报人补证纠错。入口和七张V28新表见[模块索引](../../MODULE_INDEX.md)，精确路由/DTO/状态/分页/回避/幂等见[G2契约](../../contracts/community-governance-workflow.md)。独立投影限制固定版本或整条目标，解除只作用于本案，不改发布指针/删除/原下架/其他限制。医学或高敏感停在待专业/独立复核；来源复用缺少影响复核时显式阻断。无账号禁用、禁言、关闭评论新动作，不重开旧ARTICLE审核或G3—G6。
+
+测试按共享公开可见性、账号权限、迁移、状态机和事务风险扩大；不复用G1结果冒称G2完成。实时命令/失败/完成边界见[G2执行记录](../workflow/tasks/2026-12-05-governance-g2.md)。
+
+G3 D40核心于2026-12-06完成分次验收，准确命令、首轮失败和最终包/Edge证据见[执行与验收](../workflow/tasks/2026-12-05-governance-g3.md)。专业最终复核和G4—G6仍关闭。

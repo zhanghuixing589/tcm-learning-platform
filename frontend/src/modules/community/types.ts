@@ -84,6 +84,9 @@ export interface PostCapabilities {
 }
 import type { TopicRef } from './topicApi';
 export interface Post {
+  circle?: {id:string;name:string;pinned:boolean;pinLockVersion:number;canPin:boolean}|null;
+  submissionState?:string;
+  riskEvaluationId?:string|null;
   topics?: TopicRef[];
   id: string;
   resourceType: PostType;
@@ -97,7 +100,7 @@ export interface Post {
   releaseMethod: ReleaseMethod;
   references: Reference[];
   owner: Person;
-  publishedAt: string;
+  publishedAt: string|null;
   publicEditedAt: string | null;
   lastPublicCommentAt: string | null;
   commentCount: number;
@@ -111,6 +114,7 @@ export interface Post {
   capabilities: PostCapabilities;
 }
 export interface PostQuery {
+  circleId?: string;
   topicId?: string;
   sectionId?: string;
   includeChildren?: boolean;
@@ -121,6 +125,7 @@ export interface PostQuery {
   pageSize?: number;
 }
 export interface PostCreate {
+  circleId?: string;
   topicIds?: string[];
   title: string;
   body: string;
@@ -194,7 +199,9 @@ export interface Comment {
   revisionId: string | null;
   author: Person | null;
   body: string | null;
-  displayState: "VISIBLE" | "HIDDEN" | "DELETED";
+  displayState: "VISIBLE" | "HIDDEN" | "DELETED" | "PRIVATE_PENDING";
+  submissionState?:string;
+  riskEvaluationId?:string|null;
   sourceFormat: "PLAIN_TEXT";
   formatPolicyId: string | null;
   createdAt: string | null;
@@ -245,6 +252,7 @@ export interface QuotaDecision {
   note: string;
 }
 export interface Article {
+    riskEvaluationId?:string|null;
   id: string;
   resourceType: "ARTICLE";
   title: string;

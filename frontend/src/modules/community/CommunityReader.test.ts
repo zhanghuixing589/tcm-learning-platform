@@ -84,3 +84,9 @@ it.each([
  const wrapper=mount(CommunityReader,{props:{post:{...post,body:'正文',publicEditedAt:updated}},global:{plugins:[createPinia()],stubs:{RouterLink:true,CommunityRelated:true,CommentThread:true}}});
  await flushPromises();expect(wrapper.get('.reader-author-line').text().includes('更新于')).toBe(visible);wrapper.unmount();
 });
+
+it('offers reporting even when archived content cannot be commented on', async () => {
+ vi.spyOn(api.http,'get').mockResolvedValue({data:{data:testPolicy}});
+ const wrapper=mount(CommunityReader,{props:{post:{...post,body:'public'}},global:{plugins:[createPinia()],stubs:{RouterLink:true,CommunityRelated:true,CommentThread:true,ReportDialog:true}}});
+ await flushPromises();expect(wrapper.find('[data-testid="report-content"]').exists()).toBe(true);wrapper.unmount();
+});

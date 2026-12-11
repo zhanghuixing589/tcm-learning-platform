@@ -1,0 +1,4 @@
+export interface SubmissionMetadata {submissionState?:string; riskEvaluationId?:string|null}
+export function isPublishedSubmission(result:SubmissionMetadata){return !result.submissionState||['PUBLISHED','WARN'].includes(result.submissionState);}
+export function submissionPath(result:SubmissionMetadata){return result.riskEvaluationId&&/^[1-9][0-9]*$/.test(result.riskEvaluationId)?'/account/community/risks/'+result.riskEvaluationId:null;}
+export function submissionMessage(result:SubmissionMetadata){switch(result.submissionState){case 'HELD':return '本次版本已暂存，尚未公开，等待独立治理人员核查。';case 'WAITING_PROFESSIONAL':return '本次版本已暂存，等待专业或独立复核；不会自动放行。';case 'WARN':return '本次版本已公开，已记录规则提示供后续核查。';case 'WITHDRAWN':return '该候选已撤回，请核对私人记录后重新提交。';case 'RETURNED':return '该候选已退回修改，请核对私人记录。';case 'SUPERSEDED':return '检查记录已更新，请核对最新私人记录。';default:return isPublishedSubmission(result)?'本次版本已公开。':'本次提交已记录，请核对私人记录中的最新状态。';}}

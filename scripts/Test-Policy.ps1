@@ -6,7 +6,7 @@ function New-TestPlan {
     foreach ($item in $Modules) { if ($item -notin $known) { throw "Unknown module: $item" } }
     foreach ($item in $Layers) { if ($item -notin @('backend','frontend','ai')) { throw "Unknown layer: $item" } }
     # Community has implemented suites; keep its conservative full-layer boundary.
-    # Deferred G1-G6 flows are tracked by their own acceptance plan, not as absent tests for existing community code.
+    # G1/G2 have dedicated governance suites; deferred G4-G6 retain their acceptance plans.
     $global = @($Modules | Where-Object { $_ -in @('all','common','identity','operations','community') }).Count -gt 0
     $future = @($Modules | Where-Object { $_ -in @('qa','learning','recommendation') })
     $chain = @($Modules | Where-Object { $_ -in @('account','source','science','content','knowledge') }).Count -gt 0
@@ -18,10 +18,10 @@ function New-TestPlan {
         if ($global -or $future.Count -gt 0) { $backend = @('*') }
         elseif ($chain) { $backend = @('IdentityIntegrationTest','PersonalCenterIntegrationTest','CommunityWorkflowIntegrationTest','CommunityArticleIntegrationTest','CommunityWriteGuardIntegrationTest','CommunityConcurrencyTest','SourceWorkflowIntegrationTest','SourceReadingIntegrationTest','SourceProcessingIntegrationTest','ScienceResourceIntegrationTest','ScienceReviewIntegrationTest','SciencePublicationIntegrationTest','ScienceNotificationRollbackIntegrationTest','ScienceSafetyIntegrationTest','ScienceConcurrencyIntegrationTest','ScienceReaderTest','ScienceMigrationTest','SourceParserBundleTest','SourceObjectStoreTest','SourceStorageMigrationTest','SourceFileMetadataTest','SourceValidationV2Test','EpubValidationTest','KnowledgeWorkflowIntegrationTest','KnowledgeProposalIntegrationTest','ProfessionalAuthorizationIntegrationTest','KnowledgeTaxonomyIntegrationTest','KnowledgeTaxonomyMigrationTest') }
     }
-    if ($chain -and 'backend' -in $Layers -and $backend -notcontains '*') { $backend += @('ScienceRiskRulesTest','SourceArchiveTest','P6MigrationVerificationTest','CommunityTopicIntegrationTest') }
+    if ($chain -and 'backend' -in $Layers -and $backend -notcontains '*') { $backend += @('ScienceRiskRulesTest','SourceArchiveTest','P6MigrationVerificationTest','CommunityTopicIntegrationTest','CommunityReportIntegrationTest','CommunityReportMigrationTest','CommunityReportConcurrencyTest','CommunityDecisionIntegrationTest','CommunityDecisionConcurrencyTest','CommunityGovernanceMigrationTest','GovernanceNotificationIntegrationTest','GovernanceTimePolicyTest','CommunityRiskEvaluatorTest','CommunityRiskMigrationTest','CommunityRiskPolicyIntegrationTest','CommunityRiskSubmissionIntegrationTest','CommunityRiskReviewIntegrationTest','CommunityRiskConcurrencyTest','CommunityCircleIntegrationTest','CommunityCircleMigrationTest') }
     if ('frontend' -in $Layers) {
         if ($global -or $future.Count -gt 0) { $front = @('*') }
-        elseif ($chain) { $front = @('src/modules/account','src/modules/knowledge','src/shared/api/client.test.ts','src/router/access.test.ts') }
+        elseif ($chain) { $front = @('src/modules/community','src/modules/account','src/modules/knowledge','src/shared/api/client.test.ts','src/router/access.test.ts') }
     }
     if ('ai' -in $Layers -and ($global -or @($Modules | Where-Object { $_ -in @('source','science','content','knowledge','qa') }).Count -gt 0 -or $future.Count -gt 0)) { $ai = @('tests') }
     [pscustomobject][ordered]@{

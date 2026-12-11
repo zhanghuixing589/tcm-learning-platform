@@ -38,7 +38,7 @@ public class CommunityTopicService {
   long count=sql.count("SELECT COUNT(*)"+joined+visible,id);
   String commenters=" JOIN community_comments c ON c.resource_id=r.id AND c.status='VISIBLE'"
     + " JOIN sys_users cu ON cu.id=c.user_id AND cu.status='ACTIVE'"
-    + " JOIN community_comment_revisions cv ON cv.comment_id=c.id AND cv.id=c.published_revision_id AND cv.revision_state='APPROVED'";
+    + " JOIN community_comment_revisions cv ON cv.comment_id=c.id AND cv.id=c.published_revision_id AND cv.revision_state='APPROVED' AND " + cn.tcm.platform.community.infrastructure.CommunityVisibility.commentAllowed("c","cv");
   long participants=sql.count("SELECT COUNT(*) FROM (SELECT r.owner_id user_id"+joined+visible
     + " UNION SELECT c.user_id"+joined+commenters+visible+") participants",id,id);
   return map("postCount",count,"participantCount",participants);

@@ -5,8 +5,10 @@ import { useSessionStore } from "../../shared/stores/session";
 import { communityApi } from "../community/api";
 import type { Section } from "../community/types";
 import AccountCircles from "./AccountCircles.vue";
+import {circleApi} from '../community/circleApi';
 const group = (name: string) => ({ id: "3", name, description: null } as Section);
 function setup() {
+ vi.spyOn(circleApi,'list').mockResolvedValue({page:1,pageSize:20,total:0,items:[]});
  const pinia=createPinia(),session=useSessionStore(pinia);
  session.user={id:"1",username:"reader",nickname:"学习者",bio:null,roles:["LEARNER"],permissions:[],status:"ACTIVE",createdAt:"2026-11-27T00:00:00Z"};
  const wrapper=mount(AccountCircles,{global:{plugins:[pinia],stubs:{RouterLink:{props:["to"],template:'<a :href="to"><slot/></a>'}}}});return{wrapper,session};

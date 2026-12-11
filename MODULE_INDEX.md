@@ -1,5 +1,32 @@
 # 模块索引
 
+> 2026-12-11，D43：当前开发入口转到qa检索与问答，按Q0—Q4后接学习、推荐；G5/G6及专业治理增强延后。见[Q0接续记录](docs/workflow/tasks/2026-12-11-core-mainline-q0.md)，当前业务仍待实现。
+
+## G4 独立专题圈（D42，2026-12-11已验收）
+
+V33追加community_circles、community_circle_policies/head、community_circle_applications/members/evaluations/events共7表与POST.circle_id/圈内置顶。community/api/CommunityCircleController，application/CommunityCircle{Service,Applications,Policies,Evaluation,Pins}，domain/CommunityCirclePolicy，infrastructure/CommunityCircle{Repository,Scheduler}。消费者：Post/CommentService、RiskLocks、CaseLocks、ReportService、SectionRepository.removeDisabledAccount及identity禁用事务。锁序为账号、圈、目的分区、资源/评论。
+
+前端community/circleApi、Circle{DirectoryView,DetailView,ApplyView,ApplicationsView,PolicyView,Select}、circles.css，account/AccountTopicCircles；/community/circles、/account/community/circle-applications、/community/governance/circle-applications、/admin/community/circle-policies。PostFeed/DiscussionEditor/useDiscussionDraft/CommunityReader/PostCard消费circleId与circle引用。
+
+契约[专题圈](contracts/community-circles.md)。J/CommunityCircleIntegrationTest、CommunityCircleMigrationTest，F/Circles.test、useDiscussionDraft、AccountCircles及社区消费者；frontend/e2e/community-circles.spec.ts与seed-g4-isolated.py仅在独立UUID浏览器库验收，不向主站写合成资料。共享资源策略包含两个后端专项。G5交接、恢复、静默归档、合并及专业最终处理仍关闭；准确验证见[G4任务](docs/workflow/tasks/2026-12-07-governance-g4.md)。
+
+## D41 科普投稿专业领域目录（2026-12-06实现，2026-12-07验收完成）
+
+V32__professional_submission_catalog.sql；ProfessionalAuthorizationService.submissionDomains、ProfessionalAuthorizationController.GET /professional/submission-domains；frontend/knowledge/professionalApi.submissionDomains、ScienceEditorView、ScienceSubmissionDomains.test。独立12类正式中文目录，原完整领域/历史授权保留。ProfessionalAuthorizationIntegrationTest与RolePermissionMigrationTest覆盖无自动授权和V31升级，ScienceWorkflow和新组件测试覆盖旧修订/元数据。identity、契约及迁移的现有保守选择已覆盖，无新测试策略入口。见[契约](contracts/professional-submission-catalog.md)。
+
+## G3 风险分流（2026-12-06，D40核心已验收）
+
+社区 domain/CommunityRisk{Policy,Evaluator}；application/CommunityRisk{Policy,Submission,Read,Review}Service、CommunityRiskLocks；infrastructure/CommunityRisk{PolicyRepository,Repository}；api/CommunityRisk{PolicyController,Controller}。提交消费者：CommunityPostService/CommentService/ArticleService；可见性消费者：PostRepository/CommentRepository与PublishedResourceAccess。V29五表、V30 public_floor、V31资源候选指针。前端community/{riskApi,useRiskCommand,RiskListView,RiskDetailView,GovernancePolicyView,riskSubmission}及作者/治理/ADMIN路由，编辑器/评论接真实暂存状态。契约[风险分流](contracts/community-risk.md)，测试CommunityRiskEvaluator/Migration/PolicyIntegration/SubmissionIntegration/ReviewIntegration/Concurrency及RiskPages/RiskPolicy；共享资源测试链保留这些入口。专业最终放行、ARTICLE新审核与G4—G6仍关闭。详细状态见DEVELOPMENT_STATE。
+
+
+## G1固定版本举报与案件受理（2026-12-05，已实现并验收）
+
+V27新增community_governance_cases/community_report_events及community_reports版本/案件绑定，旧记录LEGACY_UNBOUND保留。community/api/{CommunityReportController,CommunityGovernanceController,CommunityReportDtos}、application/{CommunityReportService,CommunityGovernanceService}、infrastructure/CommunityGovernanceRepository；复用账号→分区→资源→评论锁与CommunityWriteGuard。前端community/{ReportDialog,MyReportsView,governanceApi,useGovernancePage}、governance/{CasesView,CaseView}接入正文/评论、工作空间及/account/reports、/community/governance/cases。契约见[举报受理](contracts/community-governance.md)，测试CommunityReportIntegration/Migration/Concurrency及ReportDialog/GovernancePages/CommunityReader；共享后端策略补齐三个专项，社区仍保守全层。无裁决/申诉写入口，当前进度/验证见[执行记录](docs/workflow/tasks/2026-12-05-governance-g1.md)。
+
+## 后续软件交付规划入口（2026-12-05，仅计划）
+
+[后续开发与软件交付计划书](docs/12-后续开发与软件交付计划书.md)按2027-01-17软件截止安排治理核心、真实检索问答、学习测验、推荐及集成恢复；[G1新版实施准备](docs/superpowers/plans/2026-12-05-governance-g1.md)更新V26/当前路径与固定版本举报验收。仅文档提案，未新增模块/表/API/测试或修改选择策略，不替代原业务决策；未确认建圈/旧ARTICLE/专业增强保持各自边界。
+
 ## P6最终角色切换入口（2026-12-04）
 
 V26__retire_legacy_role_permissions.sql、ReviewService/CommunityArticleService的community:article:history、ProfessionalAuthorizationService专业身份门禁；前端AdminLayout/PortalLayout/router及资格入口同步。显式本地账号计划/apply/rollback为scripts/role_permission_cutover.py，真实MySQL工具回归在scripts/tests/test_role_permission_cutover.py（P6_MYSQL_TESTS=1），追加迁移回归RolePermissionMigrationTest。Test-Policy将该工具归入permissionAudit与workflow；身份/迁移/契约保守全层覆盖。[契约](contracts/role-permission-cutover.md)，[本轮记录](docs/workflow/tasks/2026-12-04-role-permission-p6-cutover.md)。其余P0—P5段落保留历史阶段状态。
@@ -155,3 +182,8 @@ source新增backend/.../source/EpubFiles.java与ai-service/app/epub.py；由Sour
 ## 社区第三轮局部体验（2026-11-25）
 
 社区第三轮入口：community/MarkdownEditor新增kind区分讨论/文章，MarkdownToolIcon呈现工具；ReferenceEditor保留编号/模型并加入删除确认；useDiscussionDraft.draftState标记实际浏览器写入结果；ArticleEditorView.draftSaveLabel与saveBar提供服务器保存状态。SectionNavigation支持大量分区检索，列表讨论收藏与详情一致。详见 docs/workflow/tasks/2026-11-25-community-round-three.md；新增社区测试由现有全前端规则覆盖，无Test-Policy更改。
+# G2开发入口（2026-12-05，普通核心已完成）
+
+V28追加决定/限制/申诉/逾期受理/纠错/事件/回避七表。community/api/CommunityWorkflowController、CommunityWorkflowDtos；application/Community{CaseLocks,CaseReadService,DecisionWriter,DecisionService,AppealService,CorrectionService,GovernanceReminders}、GovernanceClock、domain/GovernanceTimePolicy；infrastructure/CommunityWorkflowRepository、CommunityVisibility。通知复用operations/{api/NotificationController,application/NotificationService,infrastructure/NotificationRepository}及user_notifications。公开消费者PublishedResourceAccess、CommunityPostRepository/CommentRepository和TopicService共享限制查询。
+
+前端community/{MyCasesView,WorkflowHistory,useWorkflowCommand}、governance/WorkflowActions；account/{NotificationsView,notificationApi}、app/NotificationBell；/account/community/cases[/:caseId]、/account/notifications及原治理页。契约[ G2 ](contracts/community-governance-workflow.md)，计划/真实验证见[G2记录](docs/workflow/tasks/2026-12-05-governance-g2.md)。新增CommunityDecisionIntegration/Concurrency、CommunityGovernanceMigration、GovernanceNotificationIntegration、GovernanceTimePolicy及GovernanceWorkflow.test；共享资源回归补齐五项，社区/operations仍保守全层。本包最终运行与分次验收已完成，G1历史段落保留；完整专业复核及G3-G6仍未实现。

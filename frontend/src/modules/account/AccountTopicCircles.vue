@@ -1,0 +1,7 @@
+<script setup lang="ts">
+import {onBeforeUnmount,ref,watch} from 'vue';import {useSessionStore} from '../../shared/stores/session';import {errorMessage} from '../../shared/api/client';import {circleApi,circleStatus,type Circle} from '../community/circleApi';
+const session=useSessionStore(),items=ref<Circle[]>([]),error=ref(''),loading=ref(false);let epoch=0;
+async function load(){const ticket=++epoch;items.value=[];error.value='';if(!session.user){loading.value=false;return;}loading.value=true;try{const r=await circleApi.list({mine:true});if(ticket===epoch)items.value=r.items;}catch(e){if(ticket===epoch)error.value=errorMessage(e);}finally{if(ticket===epoch)loading.value=false;}}
+watch(()=>session.user?.id,load,{immediate:true});onBeforeUnmount(()=>epoch++);
+</script>
+<template><section aria-label="我的专题圈"><h2>专题圈</h2><p><RouterLink to="/community/circles?mine=1">浏览我的专题圈</RouterLink> · <RouterLink to="/account/community/circle-applications">我的建圈申请</RouterLink></p><p v-if="loading" role="status">正在读取专题圈…</p><p v-else-if="error" role="alert">{{error}} <button @click="load">重试专题圈</button></p><ul v-else-if="items.length" class="account-circle-list"><li v-for="item in items" :key="item.id"><RouterLink :to="'/community/circles/'+item.id"><span><strong>{{item.name}}</strong><p>{{circleStatus(item.lifecycle)}} · {{item.ownerId===session.user?.id?'我管理的圈子':'已加入'}}</p></span></RouterLink></li></ul><p v-else>尚未加入专题圈，现有目的分区仍保留在下方。</p></section></template>

@@ -31,10 +31,14 @@ public class CommunityPostService {
     private final CommunityTextValidator validator;
     private final ContentSupport sql;
     private final CommunityTopicAssignments topics;
+    private final CommunityRiskSubmissionService risks;
+    private final cn.tcm.platform.community.infrastructure.CommunityCircleRepository circles;
 
     public CommunityPostService(CommunityPostRepository posts, CommunitySectionRepository sections, CommunitySectionService permissions,
                                 PublishedResourceAccess publications, CommunityWriteGuard writes, CommunityTextValidator validator,
-                                ContentSupport sql, CommunityTopicAssignments topics) {
+                                ContentSupport sql, CommunityTopicAssignments topics,CommunityRiskSubmissionService risks,cn.tcm.platform.community.infrastructure.CommunityCircleRepository circles) {
+        this.circles=circles;
+        this.risks=risks;
         this.topics = topics;
         this.posts = posts;
         this.sections = sections;
@@ -69,28 +73,33 @@ public class CommunityPostService {
 
     public PostView create(long actor, String key, PostCreate input) {
         long section = id(input.sectionId());
+        Long circle=CommunityControllerId(input.circleId());
         String requestedBody = CommunityTextValidator.lf(input.body());
         String format = input.sourceFormat() == null ? "MARKDOWN" : input.sourceFormat();
         String hash = CommunitySourceHash.canonicalTopics(map("sectionId", Long.toString(section), "title", input.title(),
-                "body", requestedBody, "sourceFormat", format), input.topicIds());
+                "body", requestedBody, "sourceFormat", format,"circleId",sid(circle)), input.topicIds());
         return writes.executeLocked(actor, List.of(), "POST_CREATE", key, hash, "POST_CREATE",
                 () -> sql.require(actor, POST), gate -> {
+                    if(circle!=null)circles.writable(circle);
                     sections.lockHierarchy(section).requireWritable();
                     var policy = gate.policy();
                     String title = validator.title(input.title(), null, policy);
                     String body = validator.body(requestedBody, format, policy.limit("maxPostChars"), policy);
                     gate.charge();
                     long resource = sql.insert("INSERT INTO content_resources(resource_type,owner_id) VALUES('POST',?)", actor);
-                    sql.db.update("INSERT INTO community_post_profiles(resource_id,section_id) VALUES(?,?)", resource, section);
+                    sql.db.update("INSERT INTO community_post_profiles(resource_id,section_id,circle_id) VALUES(?,?,?)", resource, section,circle);
                     long revision = freeze(actor, resource, 1, null, section, title, body, format, policy.id(), null);
                     topics.replace(revision, input.topicIds(), null);
+                    var risk=risks.post(actor,resource,revision,null,title,body,false);
+                    if(risk.held())return new CommunityWriteGuard.Result("RISK_POST",risk.evaluation(),201);
                     sql.db.update("""
                             UPDATE content_resources SET visibility_status='PUBLISHED',published_revision_id=?,published_at=UTC_TIMESTAMP(3)
                             WHERE id=?
                             """, revision, resource);
                     sql.audit(actor, "POST_PUBLISHED", "POST", resource);
-                    return new CommunityWriteGuard.Result("POST", resource, 201);
+                    return new CommunityWriteGuard.Result("RISK_POST", risk.evaluation(), 201);
                 }, result -> {
+                    if(result.kind().equals("RISK_POST"))return risks.postReceipt(actor,result.id());
                     posts.own(actor, result.id());
                     return requirePublic(actor, result.id());
                 });
@@ -107,13 +116,16 @@ public class CommunityPostService {
                     sql.require(actor, POST);
                 }, gate -> {
                     Target target = posts.locate(resource);
+                    circles.lockResource(resource,true);
                     sections.lockHierarchy(target.sectionId()).requireWritable();
                     LockedPost post = posts.lock(target);
                     if (post.target().ownerId() != actor || !"POST".equals(post.type())) throw ApiException.missing();
-                    if (!posts.isPublic(post)) throw ApiException.conflict("当前状态不能重新公开讨论");
+                    if(sql.count("SELECT COUNT(*) FROM content_resources WHERE id=? AND candidate_revision_id IS NOT NULL",resource)>0)throw ApiException.conflict("已有冻结候选，请先核对或撤回");
                     requireVersion(post.lockVersion(), input.lockVersion());
                     Map<String, Object> latest = posts.latestLocked(resource);
-                    if (number(latest.get("id")) != base || post.publishedRevisionId() != base)
+                    boolean resubmit=Set.of("REJECTED","WITHDRAWN").contains(latest.get("revision_state"));
+                    if(!posts.isPublic(post)&&!(resubmit&&post.status().equals("DRAFT")&&post.publishedRevisionId()==null))throw ApiException.conflict("当前状态不能重新公开讨论");
+                    if (number(latest.get("id")) != base || (!resubmit&&!Long.valueOf(base).equals(post.publishedRevisionId())))
                         throw ApiException.conflict("修订基于过期版本，请刷新后重试");
                     var policy = gate.policy();
                     String format = format((String) latest.get("source_format"));
@@ -127,11 +139,13 @@ public class CommunityPostService {
                     long revision = freeze(actor, resource, intValue(latest.get("version_no")) + 1, base, target.sectionId(),
                             title, body, format, policyId, note);
                     topics.replace(revision, input.topicIds(), base);
-                    sql.db.update("UPDATE content_resources SET published_revision_id=?,lock_version=lock_version+1 WHERE id=?", revision, resource);
-                    sql.db.update("UPDATE community_post_profiles SET public_edited_at=UTC_TIMESTAMP(3) WHERE resource_id=?", resource);
+                    var risk=risks.post(actor,resource,revision,post.publishedRevisionId(),title,body,true);
+                    if(risk.held())return new CommunityWriteGuard.Result("RISK_POST",risk.evaluation(),201);
+                    sql.db.update("UPDATE content_resources SET published_revision_id=?,visibility_status='PUBLISHED',published_at=COALESCE(published_at,UTC_TIMESTAMP(3)),lock_version=lock_version+1 WHERE id=?", revision, resource);
+                    sql.db.update("UPDATE community_post_profiles SET public_edited_at=CASE WHEN ? IS NULL THEN public_edited_at ELSE UTC_TIMESTAMP(3) END WHERE resource_id=?",post.publishedRevisionId(),resource);
                     sql.audit(actor, "POST_REVISED", "POST", resource);
-                    return new CommunityWriteGuard.Result("POST_REVISION", revision, 201);
-                }, result -> posts.writtenRevision(grantee(actor), resource, result.id()));
+                    return new CommunityWriteGuard.Result("RISK_POST", risk.evaluation(), 201);
+                }, result -> result.kind().equals("RISK_POST")?risks.postReceipt(actor,result.id()):posts.writtenRevision(grantee(actor), resource, result.id()));
     }
 
     private long freeze(long actor, long resource, int version, Long base, long section, String title, String body,
@@ -157,6 +171,11 @@ public class CommunityPostService {
         var capabilities = published == null ? new PostCapabilities(false, false, false) : published.capabilities();
         if (!latest.revisionId().equals(sid(row.get("published_revision_id")))) {
             capabilities = new PostCapabilities(false, capabilities.canComment(), capabilities.canPin());
+        }
+        if(row.get("candidate_revision_id")==null&&Set.of("REJECTED","WITHDRAWN").contains(latest.state())&&sql.has(actor,POST)){
+            boolean writable=published!=null&&published.capabilities().canEdit();
+            if(published==null&&"DRAFT".equals(row.get("visibility_status"))&&row.get("published_revision_id")==null){var section=sections.find(posts.locate(resource).sectionId());writable=section.writable()&&(section.parentId()==null||sections.find(section.parentId()).writable());}
+            capabilities=new PostCapabilities(writable,capabilities.canComment(),capabilities.canPin());
         }
         return new OwnPost(Long.toString(resource), "POST", (String) row.get("visibility_status"),
                 sid(row.get("published_revision_id")), published, latest, intValue(row.get("lock_version")), capabilities);
@@ -211,6 +230,7 @@ public class CommunityPostService {
         Target located = posts.locatePublic(resource);
         if (located.sectionId() != sectionId) throw ApiException.missing();
         lockAccounts(actor, located.ownerId());
+        circles.lockResource(resource,true);
         var hierarchy = sections.lockHierarchy(sectionId);
         if (!hierarchy.section().own(actor)) sql.require(actor, PIN);
         hierarchy.requireWritable();
@@ -234,6 +254,13 @@ public class CommunityPostService {
     }
 
     private Grantee grantee(long actor) { return new Grantee(actor, sql.has(actor, POST), sql.has(actor, PIN)); }
+
+    private static Long CommunityControllerId(String value){return value==null?null:id(value);}
+    @Transactional(readOnly=true)
+    public PageResult<PostView> listInCircle(long actor,long circle,Long section,Long topic,String q,String sort,int page,int size){
+        circles.detail(actor,circle);int offset=PageResult.offset(page,size);String term=q==null?"":q.strip();if(term.length()>100)throw ApiException.invalid("搜索词最多100字");
+        if(!Set.of("NEWEST","LATEST_REPLY").contains(sort))throw ApiException.invalid("排序方式无效");return posts.listCircle(grantee(actor),circle,section,topic,term,sort.equals("LATEST_REPLY"),page,size,offset);
+    }
 
     private PostView requirePublic(long actor, long resource) {
         PostView view = posts.published(grantee(actor), resource);

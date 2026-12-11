@@ -1,0 +1,15 @@
+.governance-page { max-width: 960px; margin: 0 auto; padding: 28px 20px 60px; overflow-wrap: anywhere; color: var(--text-color, #273c31); }
+.governance-card { background: var(--surface-color, #fffdf7); border: 1px solid #d9e1d5; border-radius: 12px; padding: 20px; margin: 18px 0; }
+.governance-literal { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+.governance-dialog { box-sizing: border-box; width: min(540px, calc(100vw - 32px)); max-height: calc(100dvh - 40px); overflow: auto; border: 1px solid #cad6c5; border-radius: 16px; padding: 24px; background: #fffdf7; color: #273c31; }
+.governance-dialog::backdrop { background: rgb(22 40 29 / 45%); }
+.governance-dialog form { display: grid; gap: 12px; }
+.governance-dialog select, .governance-dialog textarea { width: 100%; box-sizing: border-box; padding: 10px; font: inherit; border: 1px solid #82967d; border-radius: 6px; background: white; color: #273c31; }
+.governance-page button, .governance-dialog button { min-height: 40px; }
+.governance-form { display:grid; gap:14px; }
+.governance-form label { display:grid; gap:6px; }
+.governance-form textarea,.governance-form select { width:100%;min-width:0;box-sizing:border-box;padding:10px;font:inherit;color:inherit;background:#fff;border:1px solid #82967d;border-radius:6px; }
+.governance-form .governance-check { display:flex;align-items:flex-start;gap:10px; }
+.governance-form input[type=checkbox] { width:20px;height:20px;flex:none; }
+.governance-page :focus-visible, .governance-dialog :focus-visible { outline: 3px solid #477b48; outline-offset: 3px; }
+@media (max-width: 480px) { .governance-page { padding: 20px 12px 40px; } .governance-card { padding: 16px; } }

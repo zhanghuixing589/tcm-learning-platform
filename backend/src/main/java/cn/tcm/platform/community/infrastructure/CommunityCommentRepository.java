@@ -16,7 +16,7 @@ import static cn.tcm.platform.community.infrastructure.CommunityPostRepository.*
 
 @Repository
 public class CommunityCommentRepository {
-    private static final String VISIBLE = "(c.status='VISIBLE' AND u.status='ACTIVE' AND v.revision_state='APPROVED')";
+    private static final String VISIBLE = "(c.status='VISIBLE' AND u.status='ACTIVE' AND v.revision_state='APPROVED' AND " + CommunityVisibility.commentAllowed("c","v") + ")";
     private static final String JOIN = """
             FROM community_comments c JOIN sys_users u ON u.id=c.user_id
             LEFT JOIN community_comment_revisions v ON v.id=c.published_revision_id AND v.comment_id=c.id
@@ -36,7 +36,7 @@ public class CommunityCommentRepository {
                     c.created_at,u.nickname,u.avatar_path,%1$s.id revision_id,%1$s.body,%1$s.format_policy_id,
                     CASE WHEN %1$s.version_no>1 THEN %1$s.created_at END edited_at,
                     CASE WHEN c.root_comment_id IS NULL THEN
-                        (SELECT COUNT(*) FROM community_comments replies WHERE replies.resource_id=c.resource_id AND replies.root_comment_id=c.id)
+                        (SELECT COUNT(*) FROM community_comments replies WHERE replies.resource_id=c.resource_id AND replies.root_comment_id=c.id AND replies.public_floor=1)
                         ELSE 0 END reply_count,
                     CASE WHEN c.status='DELETED' THEN 'DELETED' WHEN
                 """.formatted(revisionAlias) + VISIBLE + " THEN 'VISIBLE' ELSE 'HIDDEN' END display_state ";
@@ -76,11 +76,11 @@ public class CommunityCommentRepository {
         return sql.count("""
                 SELECT COUNT(*) FROM community_comment_revisions v JOIN sys_users u ON u.id=?
                 WHERE v.comment_id=? AND v.id=? AND v.revision_state='APPROVED' AND u.status='ACTIVE'
-                """, comment.location().authorId(), comment.location().id(), comment.publishedRevisionId()) == 1;
+                """ + " AND NOT EXISTS(SELECT 1 FROM community_content_restrictions restriction WHERE restriction.comment_id=v.comment_id AND restriction.active=1 AND (restriction.scope='RESOURCE' OR restriction.comment_revision_id=v.id))", comment.location().authorId(), comment.location().id(), comment.publishedRevisionId()) == 1;
     }
 
     public PageResult<CommentView> list(Viewer viewer, long resource, Long rootId, int page, int size, int offset) {
-        String where = " WHERE c.resource_id=? AND c.root_comment_id" + (rootId == null ? " IS NULL" : "=?");
+        String where = " WHERE c.resource_id=? AND c.public_floor=1 AND c.root_comment_id" + (rootId == null ? " IS NULL" : "=?");
         Object[] filter = rootId == null ? new Object[]{resource} : new Object[]{resource, rootId};
         long total = sql.count("SELECT COUNT(*) FROM community_comments c" + where, filter);
         String query = SELECT + JOIN + where + " ORDER BY c.created_at,c.id LIMIT ? OFFSET ?";
@@ -100,7 +100,7 @@ public class CommunityCommentRepository {
     public CommentView writtenRevision(Viewer viewer, long comment, long revision) {
         var rows = sql.db.query(select("w") + JOIN + """
                  JOIN community_comment_revisions w ON w.comment_id=c.id AND w.id=? AND w.created_by=c.user_id
-                     AND w.revision_state='APPROVED' AND w.release_method='DIRECT'
+                     AND w.revision_state='APPROVED' AND w.release_method IN ('DIRECT','MANUAL_REVIEW')
                  WHERE c.id=? AND c.user_id=?
                 """, (rs, n) -> view(rs, viewer), revision, comment, viewer.id());
         if (rows.isEmpty()) throw ApiException.missing();
@@ -119,7 +119,7 @@ public class CommunityCommentRepository {
                 visible ? person(rs.getString("user_id"), rs.getString("nickname"), rs.getString("avatar_path")) : null,
                 visible ? rs.getString("body") : null, state, "PLAIN_TEXT",
                 visible ? rs.getString("format_policy_id") : null, time(rs, "created_at"),
-                visible ? time(rs, "edited_at") : null, rs.getLong("reply_count"), rs.getInt("lock_version"), capabilities);
+                visible ? time(rs, "edited_at") : null, rs.getLong("reply_count"), rs.getInt("lock_version"), capabilities, visible ? "PUBLISHED" : "UNAVAILABLE", null);
     }
 
     public long create(long resource, long actor, Long root, Long parent) {
@@ -140,7 +140,7 @@ public class CommunityCommentRepository {
     }
 
     public void publish(long comment, long revision, boolean edited) {
-        sql.db.update("UPDATE community_comments SET published_revision_id=?,lock_version=lock_version+? WHERE id=?",
+        sql.db.update("UPDATE community_comments SET published_revision_id=?,candidate_revision_id=NULL,public_floor=1,lock_version=lock_version+? WHERE id=?",
                 revision, edited ? 1 : 0, comment);
     }
 

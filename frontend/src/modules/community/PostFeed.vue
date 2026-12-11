@@ -8,7 +8,7 @@ import type { Post, PostQuery, PostSort, Section } from "./types";
 import CommunityPageBar from "./CommunityPageBar.vue";
 import CommunityPostCard from "./CommunityPostCard.vue";
 
-const props = defineProps<{ section?: Section; compact?: boolean; topicId?: string }>();
+const props = defineProps<{ section?: Section; compact?: boolean; topicId?: string; circleId?: string }>();
 const emit = defineEmits<{ loaded: [result: Page<Post> | null] }>();
 const form = reactive({ q: "", sort: "NEWEST" as PostSort, includeChildren: true });
 type FeedTab = "recommended" | "following" | "latest" | "hot";
@@ -33,7 +33,7 @@ async function load(page = 1) {
   error.value = "";
   emit("loaded", null);
   try {
-    const result = await communityApi.posts({ ...submitted.value, sectionId: props.section?.id, topicId: props.topicId, page });
+    const result = await communityApi.posts({ ...submitted.value, sectionId: props.section?.id, topicId: props.topicId, circleId: props.circleId, page });
     if (requests.isCurrent(ticket)) { list.value = result; emit("loaded", result); }
   } catch (cause) {
     if (requests.isCurrent(ticket)) error.value = communityError(cause);
@@ -58,12 +58,13 @@ function search() {
   submitted.value = { q: q || undefined, type: "POST", sort: activeTab.value === "latest" ? "NEWEST" : form.sort, includeChildren: form.includeChildren };
   void load();
 }
-watch(() => [activeTab.value, form.sort, form.includeChildren, props.section?.id, props.topicId], () => {
+watch(() => [activeTab.value, form.sort, form.includeChildren, props.section?.id, props.topicId, props.circleId], () => {
   requests.invalidate();
   list.value = null;
   search();
 }, { immediate: true });
 onBeforeUnmount(requests.invalidate);
+defineExpose({reload:()=>load(requestedPage.value)});
 </script>
 
 <template>
@@ -111,6 +112,7 @@ onBeforeUnmount(requests.invalidate);
       <ul class="community-rows community-discovery-feed">
         <li v-for="item in list.items" :key="item.id">
           <CommunityPostCard :item="item" :compact="compact" />
+          <slot name="post-actions" :post="item" />
         </li>
       </ul>
       <CommunityPageBar :result="list" :disabled="loading" @change="load" />

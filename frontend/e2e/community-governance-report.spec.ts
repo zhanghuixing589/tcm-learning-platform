@@ -1,0 +1,54 @@
+import { test, expect, type BrowserContext, type APIResponse } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
+
+test.use({ actionTimeout: 15000, navigationTimeout: 30000 });
+test('G1 real report intake, fixed-version cases, private records, stale form and current permission', async ({browser,baseURL}) => {
+ test.setTimeout(240000);
+ const contexts: BrowserContext[] = [];
+ const ctx = async () => { const c=await browser.newContext({baseURL});contexts.push(c);return c; };
+ const manager=await ctx(),owner=await ctx(),reporter=await ctx(),other=await ctx(),governor=await ctx();
+ const prefix=`rp_${Date.now()}`,password='G1Report891!', errors:string[]=[];
+ const output=process.env.E2E_EVIDENCE_ROOT || '../runtime/governance-g1/browser-evidence';mkdirSync(output,{recursive:true});
+ const data=async(r:APIResponse,code=200)=>{expect(r.status()).toBe(code);return (await r.json()).data;};
+ const register=async(c:BrowserContext,suffix:string)=>{const username=`${prefix}_${suffix}`;return {...await data(await c.request.post('/api/v1/auth/register',{data:{username,password,nickname:'G1合成验收'}}),201),username};};
+ const login=async(c:BrowserContext,username:string)=>({Authorization:`Bearer ${(await data(await c.request.post('/api/v1/auth/login',{data:{username,password}}))).accessToken}`});
+ try {
+  const a=await register(manager,'manager'),o=await register(owner,'target'),r=await register(reporter,'reporter'),b=await register(other,'other'),g=await register(governor,'governor');
+  execFileSync('python',['e2e/seed-role-permission.py',a.id,o.id,prefix],{windowsHide:true,stdio:'pipe'});
+  const ah=await login(manager,a.username);
+  await data(await manager.request.put(`/api/v1/admin/users/${g.id}/roles`,{headers:ah,data:{roles:['LEARNER','COMMUNITY_MODERATOR']}}));
+  const oh=await login(owner,o.username),rh=await login(reporter,r.username),bh=await login(other,b.username),gh=await login(governor,g.username);
+  const sections=await data(await owner.request.get('/api/v1/community/purposes',{headers:oh}));
+  const section=sections.find((s:{code:string})=>s.code==='purpose-discussion');
+  const title=`G1 ${prefix}`,original=`原始公开材料 ${prefix}`;
+  const post=await data(await owner.request.post('/api/v1/posts',{headers:{...oh,'Idempotency-Key':randomUUID()},data:{sectionId:section.id,title,body:original,sourceFormat:'MARKDOWN'}}),201);
+  const comment=await data(await owner.request.post(`/api/v1/posts/${post.id}/comments`,{headers:{...oh,'Idempotency-Key':randomUUID()},data:{body:`被举报评论 ${prefix}`}}),201);
+  const page=await reporter.newPage();page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(`/community/posts/${post.id}`);await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'举报内容',exact:true}).click();
+  const dialog=page.getByRole('dialog');await expect(dialog).toBeVisible();
+  await dialog.getByLabel('补充说明',{exact:false}).fill('固定版本材料A');await dialog.getByRole('button',{name:'提交举报',exact:true}).click();
+  await expect(dialog).toHaveCount(0);await expect(page.getByRole('status').filter({hasText:'举报已受理'})).toBeVisible();
+  const mine=await data(await reporter.request.get('/api/v1/me/community/reports',{headers:rh}));const report=mine.items.find((x:{description:string})=>x.description==='固定版本材料A');expect(report.observedRevisionId).toBe(post.revisionId);
+  const second=await data(await other.request.post('/api/v1/community/reports',{headers:{...bh,'Idempotency-Key':randomUUID()},data:{targetKind:'RESOURCE',targetId:post.id,observedRevisionId:post.revisionId,reasonCode:'OTHER',description:'独立材料B'}}),201);expect(second.caseId).toBe(report.caseId);
+  await page.getByRole('button',{name:'举报评论',exact:true}).first().click();await dialog.getByRole('button',{name:'提交举报',exact:true}).click();await expect(dialog).toHaveCount(0);
+  const afterComment=await data(await reporter.request.get('/api/v1/me/community/reports',{headers:rh}));expect(afterComment.items.some((x:{targetId:string;observedRevisionId:string})=>x.targetId===comment.id&&x.observedRevisionId===comment.revisionId)).toBe(true);
+  await page.locator('summary').filter({hasText:'工作空间'}).click();await page.getByRole('link',{name:'我的举报',exact:true}).click();await expect(page.getByRole('heading',{name:'我的举报',exact:true})).toBeVisible();await expect(page.getByText('固定版本材料A',{exact:true})).toBeVisible();
+  expect((await other.request.get(`/api/v1/me/community/reports/${report.id}`,{headers:bh})).status()).toBe(404);
+  expect((await manager.request.get('/api/v1/community/governance/cases',{headers:ah})).status()).toBe(403);
+  const review=await governor.newPage();review.on('pageerror',e=>errors.push(e.message));await review.goto('/community/governance/cases');await expect(review.getByRole('heading',{name:'治理待办',exact:true})).toBeVisible();await review.getByRole('link',{name:`案件 #${report.caseId}`,exact:true}).click();
+  await expect(review.getByRole('heading',{name:'举报案件',exact:true})).toBeVisible();await expect(review.getByText('固定版本材料A',{exact:true})).toBeVisible();await expect(review.getByText('独立材料B',{exact:true})).toBeVisible();await expect(review.locator('pre')).toHaveText(original);expect(await review.getByRole('button',{name:'裁决',exact:true}).count()).toBe(0);
+  await review.screenshot({path:output+'/case-desktop.png',fullPage:true});await review.setViewportSize({width:390,height:844});expect(await review.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await review.screenshot({path:output+'/case-mobile.png',fullPage:true});
+  await page.goto(`/community/posts/${post.id}`);await page.getByRole('button',{name:'举报内容',exact:true}).click();await dialog.getByLabel('补充说明',{exact:false}).fill('旧版本表单保留');
+  await data(await owner.request.post(`/api/v1/posts/${post.id}/revisions`,{headers:{...oh,'Idempotency-Key':randomUUID()},data:{baseRevisionId:post.revisionId,lockVersion:0,title,body:'作者已发布新版本'}}),201);
+  await dialog.getByRole('button',{name:'提交举报',exact:true}).click();await expect(dialog.getByRole('alert')).toContainText('版本');await expect(dialog.getByLabel('补充说明',{exact:false})).toHaveValue('旧版本表单保留');
+  await page.setViewportSize({width:390,height:844});await page.screenshot({path:output+'/stale-form-mobile.png',fullPage:true});await dialog.getByRole('button',{name:'取消',exact:true}).click();
+  await review.reload();await expect(review.locator('pre')).toHaveText(original);
+  await data(await manager.request.put(`/api/v1/admin/users/${g.id}/roles`,{headers:ah,data:{roles:['LEARNER']}}));
+  expect((await governor.request.get(`/api/v1/community/governance/cases/${report.caseId}`,{headers:gh})).status()).toBe(403);
+  await review.reload();await expect(review).not.toHaveURL(/community\/governance\/cases/);await expect(review.getByText('固定版本材料A',{exact:true})).toHaveCount(0);
+  expect(errors).toEqual([]);
+ } finally {await Promise.all(contexts.map(c=>c.close()));}
+});

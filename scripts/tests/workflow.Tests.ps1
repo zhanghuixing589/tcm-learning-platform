@@ -10,6 +10,11 @@ function Assert([bool]$Condition, [string]$Message) {
 }
 function Invoke-FixtureGit([string[]]$Arguments) { & git @Arguments 2>&1 | Out-Null; if ($LASTEXITCODE -ne 0) { throw "Fixture git failed: $Arguments" } }
 $plan = Get-ChangedTestPlan @('docs/modules/knowledge.md','README.md','.agents/skills/project-context/SKILL.md')
+$reportChain = New-TestPlan -Modules @('source') -Layers @('backend')
+Assert (@('CommunityReportIntegrationTest','CommunityReportMigrationTest','CommunityReportConcurrencyTest' | Where-Object { $_ -notin $reportChain.backend }).Count -eq 0) 'shared consumers retain G1 privacy, migration and concurrency coverage'
+Assert (@('CommunityDecisionIntegrationTest','CommunityDecisionConcurrencyTest','CommunityGovernanceMigrationTest','GovernanceNotificationIntegrationTest','GovernanceTimePolicyTest' | Where-Object { $_ -notin $reportChain.backend }).Count -eq 0) 'shared publication consumers retain G2 visibility, workflow, migration, notification and timing coverage'
+Assert (@('CommunityRiskEvaluatorTest','CommunityRiskMigrationTest','CommunityRiskPolicyIntegrationTest','CommunityRiskSubmissionIntegrationTest','CommunityRiskReviewIntegrationTest','CommunityRiskConcurrencyTest' | Where-Object { $_ -notin $reportChain.backend }).Count -eq 0) 'shared consumers retain G3 policy, candidate privacy, migration and atomic review coverage'
+Assert (@('CommunityCircleIntegrationTest','CommunityCircleMigrationTest' | Where-Object { $_ -notin $reportChain.backend }).Count -eq 0) 'shared consumers retain G4 circle permissions, observation and migration coverage'
 Assert ($plan.backend.Count -eq 0 -and $plan.frontend.Count -eq 0 -and $plan.ai.Count -eq 0) 'docs do not launch business tests'
 $auditPlan = Get-ChangedTestPlan @('scripts/role_permission_audit.py','scripts/tests/test_role_permission_audit.py')
 $cutoverPlan = Get-ChangedTestPlan @('scripts/role_permission_cutover.py','scripts/tests/test_role_permission_cutover.py')

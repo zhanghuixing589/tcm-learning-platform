@@ -46,7 +46,7 @@ test('P5 exact circle ownership, independent global pin, revocation and controll
     await page.getByRole('button', { name: '在本区置顶', exact: true }).click();
     await expect(page.getByRole('button', { name: '取消置顶', exact: true })).toBeVisible();
     await page.goto(`/community/posts/${q.id}`);
-    await expect(page.getByRole('heading', { name: q.title, exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: q.title, level: 1, exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: '在本区置顶', exact: true })).toHaveCount(0);
     const gp = await governor.newPage(); gp.on('pageerror', e => errors.push(e.message));
     await gp.goto(`/community/posts/${q.id}`);
@@ -70,7 +70,7 @@ test('P5 exact circle ownership, independent global pin, revocation and controll
     expect(revoked.ownerId).toBeNull(); expect(revoked.capabilities.canEditProfile).toBe(false); expect(revoked.capabilities.canPin).toBe(false);
     expect((await owner.request.patch(`${localPath}/profile`, { headers: renewed, data: { lockVersion: revoked.lockVersion, description: 'stale owner form' } })).status()).toBe(403);
     await page.goto(`/community/posts/${p.id}`);
-    await expect(page.getByRole('heading', { name: p.title, exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: p.title, level: 1, exact: true })).toBeVisible();
     await expect(page.getByText('P5本圈维护成功', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: '取消置顶', exact: true })).toHaveCount(0);
     await page.screenshot({ path: (process.env.E2E_EVIDENCE_ROOT || '../runtime/role-permission-p5') + '/revoked-owner-desktop.png', fullPage: true });

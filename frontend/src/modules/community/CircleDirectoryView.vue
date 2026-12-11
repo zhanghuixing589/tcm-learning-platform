@@ -1,0 +1,12 @@
+<script setup lang="ts">
+import {onBeforeUnmount,ref,watch} from 'vue';
+import {useRoute} from 'vue-router';
+import {useSessionStore} from '../../shared/stores/session';
+import {errorMessage} from '../../shared/api/client';
+import {circleApi,circleStatus,type Circle} from './circleApi';
+import './circles.css';
+const route=useRoute(),mine=ref(route.query.mine==='1'),session=useSessionStore(),items=ref<Circle[]>([]),query=ref(''),error=ref(''),loading=ref(false),page=ref(1),total=ref(0);let epoch=0;
+async function load(next=1){const ticket=++epoch;loading.value=true;error.value='';try{const r=await circleApi.list({q:query.value,mine:mine.value,page:next});if(ticket!==epoch)return;items.value=r.items;total.value=r.total;page.value=next;}catch(e){if(ticket===epoch)error.value=errorMessage(e);}finally{if(ticket===epoch)loading.value=false;}}
+watch(()=>session.user?.id,()=>{items.value=[];void load();},{immediate:true});onBeforeUnmount(()=>epoch++);
+</script>
+<template><section class="circle-page" :aria-busy="loading"><header class="circle-heading"><div><h1>专题圈</h1><p>找到持续交流的同伴。圈内讨论仍保留原来的发布目的与话题。</p></div><nav class="circle-actions" aria-label="专题圈操作"><RouterLink to="/community">科普社区</RouterLink><RouterLink to="/account/community/circle-applications">我的申请</RouterLink><RouterLink class="circle-action" to="/community/circles/new">申请建圈</RouterLink></nav></header><form class="circle-search" @submit.prevent="load()"><label class="circle-field">搜索专题圈<input v-model="query" maxlength="100" type="search" placeholder="输入圈名"></label><label class="circle-check"><input v-model="mine" type="checkbox">只看我的</label><button :disabled="loading">搜索</button></form><p v-if="loading" role="status">正在读取专题圈…</p><div v-if="error" role="alert" class="circle-error">{{error}} <button @click="load(page)">重试</button></div><ul v-else-if="items.length" class="circle-list"><li v-for="item in items" :key="item.id"><div class="circle-meta"><span>{{circleStatus(item.lifecycle)}}</span><span>{{item.memberCount}} 位成员</span></div><h2><RouterLink :to="'/community/circles/'+item.id">{{item.name}}</RouterLink></h2><p>{{item.description||item.theme}}</p></li></ul><p v-else-if="!loading" class="circle-empty">{{query?'没有找到匹配的专题圈。':'还没有专题圈。符合门槛后，可以发起一个新的学习圈子。'}}</p><nav v-if="total>20" class="circle-actions" aria-label="圈子分页"><button :disabled="loading||page===1" @click="load(page-1)">上一页</button><span>第 {{page}} 页 · 共 {{total}} 个</span><button :disabled="loading||page*20>=total" @click="load(page+1)">下一页</button></nav></section></template>

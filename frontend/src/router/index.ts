@@ -11,6 +11,26 @@ export const router = createRouter({
       path: "/",
       component: PortalLayout,
       children: [
+        {path:'community/circles',component:()=>import('../modules/community/CircleDirectoryView.vue'),meta:{requiresAuth:true,title:'专题圈'}},
+        {path:'community/circles/new',component:()=>import('../modules/community/CircleApplyView.vue'),meta:{permission:'community:post',title:'申请建圈'}},
+        {path:'community/circles/:circleId/edit',component:()=>import('../modules/community/CircleApplyView.vue'),meta:{permission:'community:post',title:'维护圈子'}},
+        {path:'community/circles/:circleId',component:()=>import('../modules/community/CircleDetailView.vue'),meta:{requiresAuth:true,title:'专题圈'}},
+        {path:'account/community/circle-applications',component:()=>import('../modules/community/CircleApplicationsView.vue'),meta:{requiresAuth:true,title:'我的圈子申请'}},
+        {path:'account/community/circle-applications/:applicationId',component:()=>import('../modules/community/CircleApplicationsView.vue'),meta:{requiresAuth:true,title:'圈子申请'}},
+        {path:'community/governance/circle-applications',component:()=>import('../modules/community/CircleApplicationsView.vue'),props:{internal:true},meta:{permission:'community:section:govern',title:'圈子申请待办'}},
+        {path:'community/governance/circle-applications/:applicationId',component:()=>import('../modules/community/CircleApplicationsView.vue'),props:{internal:true},meta:{permission:'community:section:govern',title:'圈子申请处理'}},
+        {path:'admin/community/circle-policies',component:()=>import('../modules/community/CirclePolicyView.vue'),meta:{permission:'community:risk-policy:manage',title:'专题圈政策'}},
+        {path:'account/community/risks',component:()=>import('../modules/community/RiskListView.vue'),meta:{requiresAuth:true,title:'我的提交检查'}},
+        {path:'account/community/risks/:evaluationId',component:()=>import('../modules/community/RiskDetailView.vue'),meta:{requiresAuth:true,title:'提交检查详情'}},
+        {path:'community/governance/risks',component:()=>import('../modules/community/RiskListView.vue'),props:{internal:true},meta:{permission:'community:case:manage',title:'风险核查待办'}},
+        {path:'community/governance/risks/:evaluationId',component:()=>import('../modules/community/RiskDetailView.vue'),props:{internal:true},meta:{permission:'community:case:manage',title:'固定版本核查'}},
+        { path: 'account/reports', component: () => import('../modules/community/MyReportsView.vue'), meta: { requiresAuth: true, title: '我的举报' } },
+        { path: 'account/reports/:reportId', component: () => import('../modules/community/MyReportsView.vue'), meta: { requiresAuth: true, title: '举报记录' } },
+        { path: 'community/governance/cases', component: () => import('../modules/community/governance/CasesView.vue'), meta: { anyPermissions: ['community:case:manage','community:appeal:review'], title: '治理待办' } },
+        { path: 'community/governance/cases/:caseId', component: () => import('../modules/community/governance/CaseView.vue'), meta: { anyPermissions: ['community:case:manage','community:appeal:review'], title: '举报案件' } },
+        { path: 'account/community/cases', component: () => import('../modules/community/MyCasesView.vue'), meta: { requiresAuth:true,title:'我的社区案件' } },
+        { path: 'account/community/cases/:caseId', component: () => import('../modules/community/MyCasesView.vue'), meta: { requiresAuth:true,title:'案件结果与申请' } },
+        { path: 'account/notifications', component: () => import('../modules/account/NotificationsView.vue'), meta: { requiresAuth:true,title:'消息通知' } },
         {
           path: "",
           component: () => import("../modules/account/HomeView.vue"),
@@ -259,6 +279,7 @@ export const router = createRouter({
       component: AdminLayout,
       meta: { requiresAuth: true },
       children: [
+        {path:'community/governance-policies',component:()=>import('../modules/community/GovernancePolicyView.vue'),meta:{permission:'community:risk-policy:manage',title:'社区风险规则'}},
         {
           path: "community/topics",
           component: () => import("../modules/community/CommunityTopicsAdminView.vue"),
@@ -335,6 +356,7 @@ router.beforeEach(async (to) => {
       return "/admin/community/quotas";
     if (permissions.includes("knowledge:taxonomy:manage"))
       return "/admin/knowledge/categories";
+    if (permissions.includes("community:risk-policy:manage")) return "/admin/community/governance-policies";
     if (permissions.includes("system:job:manage")) return "/admin/jobs";
     if (permissions.includes("community:topic:manage")) return "/admin/community/topics";
     return "/forbidden";

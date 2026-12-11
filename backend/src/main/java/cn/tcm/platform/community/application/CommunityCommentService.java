@@ -15,6 +15,8 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
+import java.util.Objects;
 import java.util.TreeSet;
 
 import static cn.tcm.platform.community.api.CommunityDtos.*;
@@ -31,10 +33,14 @@ public class CommunityCommentService {
     private final CommunityWriteGuard writes;
     private final CommunityTextValidator validator;
     private final ContentSupport sql;
+    private final CommunityRiskSubmissionService risks;
+    private final cn.tcm.platform.community.infrastructure.CommunityCircleRepository circles;
 
     public CommunityCommentService(CommunityCommentRepository comments, CommunityPostRepository posts,
                                    CommunitySectionRepository sections, CommunitySectionService permissions,
-                                   CommunityWriteGuard writes, CommunityTextValidator validator, ContentSupport sql) {
+                                   CommunityWriteGuard writes, CommunityTextValidator validator, ContentSupport sql,CommunityRiskSubmissionService risks,cn.tcm.platform.community.infrastructure.CommunityCircleRepository circles) {
+        this.circles=circles;
+        this.risks=risks;
         this.comments = comments;
         this.posts = posts;
         this.sections = sections;
@@ -51,7 +57,7 @@ public class CommunityCommentService {
         Viewer viewer = publicViewer(actor, resource);
         if (rootId != null) {
             Location root = comments.locate(rootId);
-            if (root.resourceId() != resource || root.rootId() != null || root.parentId() != null) throw ApiException.missing();
+            if (root.resourceId() != resource || root.rootId() != null || root.parentId() != null||sql.count("SELECT COUNT(*) FROM community_comments WHERE id=? AND public_floor=1",rootId)!=1) throw ApiException.missing();
         }
         return comments.list(viewer, resource, rootId, page, size, offset);
     }
@@ -82,11 +88,13 @@ public class CommunityCommentService {
                     gate.charge();
                     long comment = comments.create(resource, actor, rootId, parentId);
                     long revision = comments.freeze(comment, 1, null, source, policy.id(), actor);
+                    var risk=risks.comment(actor,comment,revision,null,source,false);
+                    if(risk.held())return new CommunityWriteGuard.Result("RISK_COMMENT",risk.evaluation(),201);
                     comments.publish(comment, revision, false);
                     comments.refreshReplyTime(resource);
                     sql.audit(actor, "COMMENT_PUBLISHED", "COMMENT", comment);
-                    return new CommunityWriteGuard.Result("COMMENT", comment, 201);
-                }, result -> comments.view(publicViewer(actor, resource), result.id()));
+                    return new CommunityWriteGuard.Result("RISK_COMMENT", risk.evaluation(), 201);
+                }, result -> result.kind().equals("RISK_COMMENT")?risks.commentReceipt(actor,result.id()):comments.view(publicViewer(actor, resource), result.id()));
     }
 
     private void lockAndValidateReply(long resource, Location root, Location parent) {
@@ -120,18 +128,26 @@ public class CommunityCommentService {
                 }, gate -> {
                     lockWritablePost(target);
                     LockedComment comment = comments.lock(located);
-                    if (!comments.isPublic(comment)) throw ApiException.conflict("当前评论不能编辑");
+                    var candidate=sql.row("SELECT c.candidate_revision_id,v.revision_state FROM community_comments c LEFT JOIN community_comment_revisions v ON v.id=c.candidate_revision_id AND v.comment_id=c.id WHERE c.id=?",id);
+                    boolean draftCandidate=candidate.get("candidate_revision_id")!=null&&"DRAFT".equals(candidate.get("revision_state"));
+                    if(candidate.get("candidate_revision_id")!=null&&!draftCandidate)throw ApiException.conflict("已有冻结候选，请先核对或撤回");
                     requireVersion(comment.lockVersion(), input.lockVersion());
-                    if (comment.publishedRevisionId() != base) throw ApiException.conflict("修订基于过期版本，请刷新后重试");
+                    var latest=sql.row("SELECT id,revision_state FROM community_comment_revisions WHERE comment_id=? ORDER BY version_no DESC LIMIT 1 FOR UPDATE",id);
+                    boolean resubmit=Set.of("REJECTED","WITHDRAWN").contains(latest.get("revision_state"));
+                    if(!comments.isPublic(comment)&&!(resubmit&&comment.status().equals("VISIBLE")&&comment.publishedRevisionId()==null))throw ApiException.conflict("当前评论不能编辑");
+                    if((number(latest.get("id"))!=base&&!(draftCandidate&&Objects.equals(latest.get("id"),candidate.get("candidate_revision_id"))))||!resubmit&&!Long.valueOf(base).equals(comment.publishedRevisionId()))throw ApiException.conflict("修订基于过期版本，请刷新后重试");
+                    if(draftCandidate)sql.db.update("UPDATE community_comment_revisions SET revision_state='WITHDRAWN' WHERE comment_id=? AND id=? AND revision_state='DRAFT'",id,candidate.get("candidate_revision_id"));
                     var policy = gate.policy();
                     String source = validator.comment(body, policy);
                     int version = comments.nextVersion(id);
                     gate.charge();
                     long revision = comments.freeze(id, version, base, source, policy.id(), actor);
+                    var risk=risks.comment(actor,id,revision,comment.publishedRevisionId(),source,true);
+                    if(risk.held())return new CommunityWriteGuard.Result("RISK_COMMENT",risk.evaluation(),201);
                     comments.publish(id, revision, true);
                     sql.audit(actor, "COMMENT_REVISED", "COMMENT", id);
-                    return new CommunityWriteGuard.Result("COMMENT_REVISION", revision, 201);
-                }, result -> comments.writtenRevision(publicViewer(actor, located.resourceId()), id, result.id()));
+                    return new CommunityWriteGuard.Result("RISK_COMMENT", risk.evaluation(), 201);
+                }, result -> result.kind().equals("RISK_COMMENT")?risks.commentReceipt(actor,result.id()):comments.writtenRevision(publicViewer(actor, located.resourceId()), id, result.id()));
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -142,11 +158,16 @@ public class CommunityCommentService {
         requireAuthor(actor, located);
         sql.require(actor, POST);
         Target target = posts.locate(located.resourceId());
+        circles.lockResource(target.id(),false);
         sections.lockHierarchy(target.sectionId());
         posts.lock(target);
         LockedComment comment = comments.lock(located);
         if (!"DELETED".equals(comment.status())) {
             requireVersion(comment.lockVersion(), version);
+            sql.db.queryForList("SELECT id FROM community_risk_evaluations WHERE comment_id=? AND active=1 ORDER BY id FOR UPDATE",id);
+            sql.db.update("INSERT INTO community_risk_events(evaluation_id,actor_id,event_type,reason,payload) SELECT id,?,'WITHDRAWN','Author deleted comment',JSON_OBJECT() FROM community_risk_evaluations WHERE comment_id=? AND active=1 AND status IN ('HELD','WAITING_PROFESSIONAL','WARN_PENDING')",actor,id);
+            sql.db.update("UPDATE community_risk_evaluations SET status='WITHDRAWN',lock_version=lock_version+1 WHERE comment_id=? AND active=1 AND status IN ('HELD','WAITING_PROFESSIONAL','WARN_PENDING')",id);
+            sql.db.update("UPDATE community_comment_revisions SET revision_state='WITHDRAWN' WHERE comment_id=? AND revision_state='IN_REVIEW'",id);
             comments.delete(id);
             comments.refreshReplyTime(located.resourceId());
             sql.audit(actor, "COMMENT_DELETED", "COMMENT", id);
@@ -159,6 +180,7 @@ public class CommunityCommentService {
     }
 
     private void lockWritablePost(Target target) {
+        circles.lockResource(target.id(),true);
         var hierarchy = sections.lockHierarchy(target.sectionId());
         var post = posts.lock(target);
         if (!posts.isPublic(post)) throw ApiException.missing();

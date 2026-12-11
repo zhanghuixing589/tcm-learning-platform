@@ -262,7 +262,7 @@ async function action(kind: ArticleAction) {
     keys.forget(kind);
     assign(value);
     success.value = {
-      submit: "已提交审核，审核通过后公开展示。",
+      submit: "已冻结本次投稿并记录检查。旧文章审核仍暂停，不会自动公开。",
       withdraw: "已撤回审核，可创建新草稿继续修改。",
       revise: "已创建修订草稿。",
     }[kind];
@@ -337,6 +337,7 @@ onBeforeUnmount(() => { contextVersion++; requests.invalidate(); });
     <template v-if="!loading && (isNew || article)">
       <div ref="saveBar" class="compose-save-bar"><p class="server-draft-status" role="status">{{ draftSaveLabel }}<small>服务器稿件{{ editable ? ' · 离开前请保存' : ' · 当前只读' }}</small></p><button v-if="editable" type="button" class="community-primary" aria-label="保存草稿（顶部）" :disabled="busy || overLimit" @click="save">{{ draftSaveState === 'saving' ? '保存中…' : '保存草稿' }}</button></div>
       <p v-if="article?.stateReason" class="error-message">{{ article.stateReason }}</p>
+      <RouterLink v-if="article?.riskEvaluationId" :to="'/account/community/risks/'+article.riskEvaluationId">查看本次提交检查</RouterLink>
       <p v-if="article?.reviewNote" class="success-message">审核意见 {{ article.reviewNote }}</p>
       <p v-if="article?.revisionState === 'IN_REVIEW'" class="muted">审核中的版本已冻结。需要修改时，请先撤回审核。</p>
       <p v-else-if="!editable && !mustRefresh" class="muted">当前稿件只读。</p>

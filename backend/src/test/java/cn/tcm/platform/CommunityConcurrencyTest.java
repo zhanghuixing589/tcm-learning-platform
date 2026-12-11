@@ -506,7 +506,7 @@ class CommunityConcurrencyTest {
         assertThat(sql.count("SELECT COUNT(*) FROM content_revisions WHERE resource_id=? AND version_no=1", id)).isEqualTo(1);
         assertThat(sql.count("SELECT COUNT(*) FROM content_revisions WHERE resource_id=?", id)).isEqualTo(1);
         assertThat(db.queryForMap("SELECT result_kind,result_id,http_status FROM community_write_receipts WHERE actor_id=? AND request_key=?", author, key))
-                .containsEntry("result_kind", "POST").containsEntry("result_id", Long.parseLong(id)).containsEntry("http_status", 201);
+                .containsEntry("result_kind", "RISK_POST").containsEntry("result_id", retried.data().path("riskEvaluationId").asLong()).containsEntry("http_status", 201);
         assertThat(db.queryForList("SELECT attempt_count FROM community_rate_windows WHERE user_id=? AND operation='POST_CREATE'", Integer.class, author))
                 .containsExactly(1, 1);
         assertThat(sql.count("SELECT COUNT(*) FROM sys_audit_logs WHERE actor_id=? AND action='POST_PUBLISHED' AND object_key=?", author, id)).isEqualTo(1);
@@ -714,8 +714,14 @@ class CommunityConcurrencyTest {
         }
         for (long account : accounts) {
             for (long post : db.queryForList("SELECT id FROM content_resources WHERE owner_id=?", Long.class, account)) {
-                db.update("UPDATE content_resources SET visibility_status='DRAFT',published_revision_id=NULL WHERE id=?", post);
+                db.update("UPDATE content_resources SET visibility_status='DRAFT',published_revision_id=NULL,candidate_revision_id=NULL WHERE id=?", post);
                 db.update("DELETE FROM user_notifications WHERE resource_id=?", post);
+                // Only evaluations belonging to this test's own resources; delete children before immutable versions.
+                for(long evaluation:db.queryForList("SELECT id FROM community_risk_evaluations WHERE resource_id=? ORDER BY generation DESC,id DESC",Long.class,post)){
+                    db.update("DELETE FROM community_risk_events WHERE evaluation_id=?",evaluation);
+                    db.update("DELETE FROM community_rule_hits WHERE evaluation_id=?",evaluation);
+                    db.update("DELETE FROM community_risk_evaluations WHERE id=?",evaluation);
+                }
                 db.update("DELETE FROM community_article_quotas WHERE resource_id=?", post);
                 db.update("DELETE FROM community_quota_requests WHERE resource_id=?", post);
                 db.update("DELETE FROM community_revision_profiles WHERE resource_id=?", post);

@@ -7,6 +7,7 @@ import { bodyCharacterCount, communityError, idempotencyKeys } from "./editor";
 import type { Comment, CommentCreate, CommentEdit, TextPolicy } from "./types";
 import CommentItem from "./CommentItem.vue";
 import CommunityPageBar from "./CommunityPageBar.vue";
+import {isPublishedSubmission,submissionMessage,submissionPath} from './riskSubmission';
 
 const props = defineProps<{ resourceId: string; canComment: boolean; policy: TextPolicy | null; commentsEnabled?: boolean }>();
 const emit = defineEmits<{ changed: [] }>();
@@ -22,6 +23,7 @@ const conflict = ref<Conflict | null>(null);
 const busy = ref(false);
 const error = ref("");
 const notice = ref("");
+const riskLink=ref('');
 const composer = ref<HTMLTextAreaElement>();
 const keys = idempotencyKeys();
 let epoch = 0;
@@ -167,11 +169,14 @@ async function save() {
   busy.value = true;
   error.value = "";
   notice.value = "";
+  riskLink.value='';
   try {
     if (editing && selected?.revisionId) {
       const input: CommentEdit = { body: body.value, baseRevisionId: selected.revisionId, lockVersion: selected.lockVersion };
       const value = await communityApi.editComment(selected.id, input, keys.for(operation, input));
       if (current !== epoch || selected !== target.value) return;
+      if(!isPublishedSubmission(value)){keys.forget(operation);resetComposer();notice.value=submissionMessage(value);riskLink.value=submissionPath(value)||'';return;}
+      if(value.submissionState==='WARN')riskLink.value=submissionPath(value)||'';
       if (value.lockVersion >= selected.lockVersion) replace(value);
       if (selected.rootCommentId) void loadReplies(selected.rootCommentId, replies[selected.rootCommentId]?.data?.page || 1);
       else void load(roots, roots.data?.page || 1);
@@ -179,8 +184,10 @@ async function save() {
       const input: CommentCreate = rootId && selected
         ? { body: body.value, rootCommentId: rootId, replyToCommentId: selected.id }
         : { body: body.value };
-      await communityApi.createComment(props.resourceId, input, keys.for(operation, input));
+      const result=await communityApi.createComment(props.resourceId, input, keys.for(operation, input));
       if (current !== epoch || selected !== target.value) return;
+      if(!isPublishedSubmission(result)){keys.forget(operation);resetComposer();notice.value=submissionMessage(result);riskLink.value=submissionPath(result)||'';return;}
+      if(result.submissionState==='WARN')riskLink.value=submissionPath(result)||'';
       if (rootId) {
         if (!replies[rootId]) replies[rootId] = empty();
         const state = replies[rootId];
@@ -194,7 +201,7 @@ async function save() {
     }
     keys.forget(operation);
     resetComposer();
-    notice.value = editing ? "评论已更新。" : "评论已发布。";
+    notice.value = (editing ? "评论已更新。" : "评论已发布。")+(riskLink.value?'已记录规则提示。':'');
     emit('changed');
   } catch (cause) {
     if (current === epoch && selected === target.value) {
@@ -237,6 +244,7 @@ watch(() => props.resourceId, () => {
   for (const id of Object.keys(replies)) delete replies[id];
   busy.value = false;
   error.value = notice.value = "";
+  riskLink.value='';
   void load(roots, 1);
 }, { immediate: true });
 onBeforeUnmount(() => { epoch++; });
@@ -283,6 +291,7 @@ onBeforeUnmount(() => { epoch++; });
     </template>
     <p v-if="error" role="alert" class="error-message">{{ error }}</p>
     <p v-if="notice" role="status" class="success-message">{{ notice }}</p>
+    <RouterLink v-if="riskLink" :to="riskLink">查看本次提交的私人记录</RouterLink>
     <form v-if="canComment || body" @submit.prevent="save">
       <p v-if="conflict?.state === 'unavailable'" role="status" class="muted">
         目标评论已不可用。<template v-if="body">以下草稿仅自己可见。</template>

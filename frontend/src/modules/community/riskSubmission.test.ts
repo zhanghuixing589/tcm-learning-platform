@@ -1,0 +1,4 @@
+import {expect,it} from 'vitest';
+import {isPublishedSubmission,submissionMessage,submissionPath} from './riskSubmission';
+it('keeps old successful responses compatible and distinguishes warning from an unpublished candidate',()=>{expect(isPublishedSubmission({})).toBe(true);expect(isPublishedSubmission({submissionState:'WARN'})).toBe(true);for(const state of ['HELD','WAITING_PROFESSIONAL','WITHDRAWN','RETURNED','SUPERSEDED','UNKNOWN'])expect(isPublishedSubmission({submissionState:state})).toBe(false);expect(submissionMessage({submissionState:'HELD'})).toContain('暂存');expect(submissionMessage({submissionState:'WAITING_PROFESSIONAL'})).toContain('专业');});
+it('only builds a private result path from server-issued numeric identity',()=>{expect(submissionPath({riskEvaluationId:'12'})).toBe('/account/community/risks/12');expect(submissionPath({riskEvaluationId:'//evil.invalid'})).toBeNull();expect(submissionPath({riskEvaluationId:''})).toBeNull();});

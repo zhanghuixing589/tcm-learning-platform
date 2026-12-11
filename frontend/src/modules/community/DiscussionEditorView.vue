@@ -16,6 +16,8 @@ import { useUnsavedEditor } from "./useUnsavedEditor";
 import "./community.css";
 import ComposeNavigation from "./ComposeNavigation.vue";
 import ComposeGuide from "./ComposeGuide.vue";
+import {isPublishedSubmission,submissionMessage,submissionPath} from './riskSubmission';
+import CircleSelect from './CircleSelect.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -23,7 +25,7 @@ const session = useSessionStore();
 const item = ref<OwnPost | null>(null);
 const policy = ref<TextPolicy | null>(null);
 const groups = ref<SectionGroup[]>([]);
-const form = reactive({ title: "", body: "", sectionId: "", changeNote: "", topics: [] as TopicRef[] });
+const form = reactive({ title: "", body: "", sectionId: "", circleId: "", changeNote: "", topics: [] as TopicRef[] });
 const saved = ref({ ...form });
 const loading = ref(false);
 const busy = ref(false);
@@ -38,7 +40,7 @@ const id = computed(() => typeof route.params.articleId === "string" ? route.par
 const canPost = computed(() => !!session.user?.permissions.includes("community:post"));
 const canEdit = computed(() => canPost.value && !stale.value && (!id.value || !!item.value?.capabilities.canEdit));
 const dirty = computed(() => form.title !== saved.value.title || form.body !== saved.value.body
-  || form.sectionId !== saved.value.sectionId || form.changeNote !== saved.value.changeNote
+  || form.circleId !== saved.value.circleId || form.sectionId !== saved.value.sectionId || form.changeNote !== saved.value.changeNote
   || JSON.stringify(form.topics) !== JSON.stringify(saved.value.topics));
 const canLeave = useUnsavedEditor(dirty);
 const draftReady = computed(() => !loading.value && canEdit.value);
@@ -64,7 +66,7 @@ async function load() {
   loading.value = true;
   busy.value = stale.value = false;
   error.value = setupError.value = message.value = "";
-  Object.assign(form, { title: "", body: "", sectionId: "", changeNote: "", topics: [] as TopicRef[] });
+  Object.assign(form, { title: "", body: "", sectionId: "", circleId: "", changeNote: "", topics: [] as TopicRef[] });
   saved.value = { ...form };
   const [text, sections, own] = await Promise.allSettled([
     communityApi.textPolicy(),
@@ -90,6 +92,7 @@ async function load() {
     } catch (cause) { if (requests.isCurrent(ticket)) setupError.value = communityError(cause); }
   }
   if (requests.isCurrent(ticket)) loading.value = false;
+  if(!postId&&requests.isCurrent(ticket)&&typeof route.query.circle==='string'){form.circleId=route.query.circle;saved.value={...form};}
 }
 function validationError() {
   if (!form.title.trim() || !form.body.trim()) return "请填写讨论标题和正文。";
@@ -112,17 +115,19 @@ async function save() {
   message.value = "";
   try {
     if (!post) {
-      const input = { title: form.title, body: form.body, sectionId: form.sectionId, sourceFormat: "MARKDOWN" as const, topicIds: form.topics.map(topic => topic.id) };
+      const input = { title: form.title, body: form.body, sectionId: form.sectionId, ...(form.circleId?{circleId:form.circleId}:{}), sourceFormat: "MARKDOWN" as const, topicIds: form.topics.map(topic => topic.id) };
       const created = await communityApi.createPost(input, keys.for("create", input));
       if (current !== context) return;
       keys.forget("create");
       clearDraft();
       saved.value = { ...form };
+      if(!isPublishedSubmission(created)){message.value=submissionMessage(created);const path=submissionPath(created);if(path)await router.push(path);return;}
       await router.push("/community/posts/" + created.id);
     } else {
       const input = { ...revisionLock(post), title: form.title, body: form.body, changeNote: form.changeNote || null, topicIds: form.topics.map(topic => topic.id) };
       const result = await communityApi.editPost(post.id, input, keys.for("edit", input));
       if (current !== context) return;
+      if(!isPublishedSubmission(result)){keys.forget('edit');clearDraft();message.value=submissionMessage(result);const path=submissionPath(result);if(path){saved.value={...form};await router.push(path);}return;}
       const latest = await communityApi.ownPost(post.id);
       if (current !== context) return;
       keys.forget("edit");
@@ -141,7 +146,7 @@ async function save() {
     if (current === context) busy.value = false;
   }
 }
-watch(id, load, { immediate: true });
+watch([id,()=>session.user?.id,()=>session.user?.permissions.join('|')], load, { immediate: true });
 onBeforeUnmount(() => { context++; requests.invalidate(); });
 </script>
 
@@ -175,6 +180,7 @@ onBeforeUnmount(() => { context++; requests.invalidate(); });
           <SectionSelect v-model="form.sectionId" :groups="groups" :eligible="eligible" :disabled="!canEdit || busy"
             empty-label="选择分区" required />
         </label>
+        <CircleSelect v-if="!id" v-model="form.circleId" :disabled="!canEdit || busy" />
         <TopicSelector v-model="form.topics" :disabled="!canEdit || busy" />
         <label class="community-field compose-title-field">标题（必填）
           <input v-model="form.title" id="discussion-title" placeholder="用一句话说明你的主题或疑问" required :readonly="!canEdit || busy" />

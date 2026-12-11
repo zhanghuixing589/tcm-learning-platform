@@ -27,7 +27,9 @@ public final class CommunityDtos {
     public record MembershipView(String sectionId, boolean joined, long memberCount) {}
 
     public record PostCreate(@NotBlank String sectionId, @NotBlank String title, @NotNull String body,
-                             String sourceFormat, List<String> topicIds) {}
+                             String sourceFormat, List<String> topicIds, String circleId) {
+        public PostCreate(String sectionId,String title,String body,String sourceFormat,List<String> topicIds){this(sectionId,title,body,sourceFormat,topicIds,null);}
+    }
     public record PostEdit(@NotBlank String baseRevisionId, @NotNull @Min(0) Integer lockVersion,
                            @NotBlank String title, @NotNull String body, String changeNote, List<String> topicIds) {}
     public record Person(String id, String nickname, String avatarUrl) {}
@@ -37,7 +39,17 @@ public final class CommunityDtos {
                            List<CommunityReference> references, Person owner, String publishedAt, String publicEditedAt,
                            String lastPublicCommentAt, long commentCount, long likeCount, long bookmarkCount,
                            boolean liked, boolean bookmarked, boolean commentsEnabled, boolean pinned, int pinLockVersion,
-                           PostCapabilities capabilities, List<cn.tcm.platform.community.application.CommunityTopicAssignments.TopicRef> topics) {}
+                           PostCapabilities capabilities, List<cn.tcm.platform.community.application.CommunityTopicAssignments.TopicRef> topics, String submissionState, String riskEvaluationId, CircleRef circle) {
+        public PostView(String id, String resourceType, SectionRef section, String revisionId, String title,
+                           String body, String summary, String sourceFormat, String formatPolicyId, String releaseMethod,
+                           List<CommunityReference> references, Person owner, String publishedAt, String publicEditedAt,
+                           String lastPublicCommentAt, long commentCount, long likeCount, long bookmarkCount,
+                           boolean liked, boolean bookmarked, boolean commentsEnabled, boolean pinned, int pinLockVersion,
+                           PostCapabilities capabilities, List<cn.tcm.platform.community.application.CommunityTopicAssignments.TopicRef> topics, String submissionState, String riskEvaluationId){this(id,resourceType,section,revisionId,title,body,summary,sourceFormat,formatPolicyId,releaseMethod,references,owner,publishedAt,publicEditedAt,lastPublicCommentAt,commentCount,likeCount,bookmarkCount,liked,bookmarked,commentsEnabled,pinned,pinLockVersion,capabilities,topics,submissionState,riskEvaluationId,null);}
+        public PostView withCircle(CircleRef value){return new PostView(id,resourceType,section,revisionId,title,body,summary,sourceFormat,formatPolicyId,releaseMethod,references,owner,publishedAt,publicEditedAt,lastPublicCommentAt,commentCount,likeCount,bookmarkCount,liked,bookmarked,commentsEnabled,pinned,pinLockVersion,capabilities,topics,submissionState,riskEvaluationId,value);}
+        public PostView withRisk(String state,String evaluation) { return new PostView(id,resourceType,section,revisionId,title,body,summary,sourceFormat,formatPolicyId,releaseMethod,references,owner,publishedAt,publicEditedAt,lastPublicCommentAt,commentCount,likeCount,bookmarkCount,liked,bookmarked,commentsEnabled,pinned,pinLockVersion,capabilities,topics,state,evaluation,circle); }
+    }
+    public record CircleRef(String id,String name,boolean pinned,int pinLockVersion,boolean canPin) {}
     public record RevisionHeader(String revisionId, int versionNo, String baseRevisionId, String state,
                                  String title, String changeNote, String releaseMethod, String createdAt) {}
     public record RevisionSource(String revisionId, int versionNo, String state, String title, String body,
@@ -57,5 +69,7 @@ public final class CommunityDtos {
     public record CommentView(String id, String resourceId, String rootCommentId, String replyToCommentId,
                               String revisionId, Person author, String body, String displayState,
                               String sourceFormat, String formatPolicyId, String createdAt, String editedAt,
-                              long replyCount, int lockVersion, CommentCapabilities capabilities) {}
+                              long replyCount, int lockVersion, CommentCapabilities capabilities, String submissionState, String riskEvaluationId) {
+        public CommentView withRisk(String state,String evaluation) { return new CommentView(id,resourceId,rootCommentId,replyToCommentId,revisionId,author,body,displayState,sourceFormat,formatPolicyId,createdAt,editedAt,replyCount,lockVersion,capabilities,state,evaluation); }
+    }
 }

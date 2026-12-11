@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useSessionStore } from "../shared/stores/session";
 import AccountMenu from "./AccountMenu.vue";
+import NotificationBell from './NotificationBell.vue';
 import AccountIcon from "../modules/account/AccountIcon.vue";
 import './portal-navigation.css';
 const session = useSessionStore();
@@ -68,13 +69,17 @@ watch(() => [route.path, route.query.q], () => {
           "
           to="/reviews"
           >内容审核</RouterLink
+        ><RouterLink to="/account/reports">我的举报</RouterLink
+        ><RouterLink to="/account/community/risks">我的提交检查</RouterLink><RouterLink v-if="session.user.permissions.includes('community:case:manage')" to="/community/governance/risks">风险核查</RouterLink><RouterLink to="/account/community/cases">我的社区案件</RouterLink
+        ><RouterLink v-if="session.user.permissions.some(p=>['community:case:manage','community:appeal:review'].includes(p))" to="/community/governance/cases">治理待办</RouterLink
+        ><RouterLink v-if="session.user.permissions.includes('community:section:govern')" to="/community/governance/circle-applications">圈子申请待办</RouterLink
         ><RouterLink
           v-if="session.user.permissions.includes('system:job:manage')"
           to="/admin/jobs"
           >技术任务</RouterLink
         ><RouterLink
           v-if="session.user.permissions.some((permission) =>
-            ['knowledge:taxonomy:manage', 'system:user:manage', 'community:section:manage', 'community:quota:manage', 'community:topic:manage'].includes(permission))"
+            ['community:risk-policy:manage', 'knowledge:taxonomy:manage', 'system:user:manage', 'community:section:manage', 'community:quota:manage', 'community:topic:manage'].includes(permission))"
           to="/admin"
           >管理后台</RouterLink
         ></div></details></template
@@ -82,7 +87,7 @@ watch(() => [route.path, route.query.q], () => {
     </nav>
     <form class="portal-header-search" role="search" aria-label="全站知识搜索" @submit.prevent="searchFromHeader"><button aria-label="提交知识搜索" type="submit"><AccountIcon name="search" :size="19"/></button><input v-model="headerQuery" aria-label="全站搜索知识" type="search" maxlength="100" placeholder="搜索知识…" /></form>
     <div class="portal-tools">
-      <button type="button" class="portal-capability" disabled aria-label="消息，尚未开放" title="消息尚未开放"><AccountIcon name="bell" :size="21"/><span>消息<small>待开放</small></span></button>
+      <NotificationBell />
       <button type="button" class="portal-capability" disabled aria-label="私信，尚未开放" title="私信尚未开放"><AccountIcon name="message" :size="21"/><span>私信<small>待开放</small></span></button>
       <AccountMenu v-if="session.user" @opened="closeMenus" />
       <div v-else class="portal-auth"><RouterLink to="/login">登录</RouterLink><RouterLink to="/register">创建账号</RouterLink></div>

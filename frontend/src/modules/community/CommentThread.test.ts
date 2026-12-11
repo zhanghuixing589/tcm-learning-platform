@@ -7,6 +7,12 @@ import CommentThread from "./CommentThread.vue";
 
 afterEach(() => vi.restoreAllMocks());
 
+it('keeps a held comment out of the public thread and offers its private record instead of claiming publication',async()=>{
+ vi.spyOn(api.http,'get').mockResolvedValue({data:{data:{items:[],page:1,pageSize:20,total:0}}});
+ vi.spyOn(api.http,'post').mockResolvedValue({data:{data:{id:'41',revisionId:'51',body:'private held fixture',displayState:'PRIVATE_PENDING',submissionState:'HELD',riskEvaluationId:'61',lockVersion:0}}});
+ const wrapper=mount(CommentThread,{props:{resourceId:'1',canComment:true,policy:testPolicy},global:{stubs:{RouterLink:true}}});await flushPromises();await wrapper.get('textarea').setValue('private held fixture');await wrapper.get('form').trigger('submit');await flushPromises();expect(wrapper.text()).toContain('暂存');expect(wrapper.text()).not.toContain('评论已发布');expect(wrapper.find('router-link-stub[to="/account/community/risks/61"]').exists()).toBe(true);wrapper.unmount();
+});
+
 const editableComment = {
   id: "21", resourceId: "1", rootCommentId: null, revisionId: "51", body: "原评论正文",
   author: { id: "2", nickname: "原评论作者", avatarUrl: null }, displayState: "VISIBLE",

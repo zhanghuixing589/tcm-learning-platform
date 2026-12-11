@@ -29,7 +29,7 @@ class ProfessionalAuthorizationIntegrationTest {
  @org.junit.jupiter.api.BeforeEach void time(){now=Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);org.mockito.Mockito.when(clock.instant()).thenReturn(now);org.mockito.Mockito.when(clock.getZone()).thenReturn(java.time.ZoneOffset.UTC);}
  long actor(String role){String name="pa_"+UUID.randomUUID().toString().replace("-",""); db.update("INSERT INTO sys_users(username,password_hash,nickname) VALUES(?,'unused','授权夹具')",name);long id=db.queryForObject("SELECT id FROM sys_users WHERE username=?",Long.class,name);db.update("INSERT INTO sys_user_roles(user_id,role_id) SELECT ?,id FROM sys_roles WHERE code IN ('LEARNER',?)",id,role);return id;}
  JsonNode call(long actor,MockHttpServletRequestBuilder req,Object input,int expected)throws Exception {if(input!=null)req.contentType("application/json").content(json.writeValueAsString(input));return json.readTree(mvc.perform(req.with(user(Long.toString(actor)))).andExpect(status().is(expected)).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8)).path("data");}
- String domain(long admin,String name)throws Exception{return call(admin,post("/api/v1/admin/professional/domains"),Map.of("code","test-"+UUID.randomUUID().toString().substring(0,8),"name",name,"keywords",List.of(name),"active",true),201).path("id").asText();}
+ String domain(long admin,String name)throws Exception{return call(admin,post("/api/v1/admin/professional/domains"),Map.of("code","test-"+UUID.randomUUID().toString().substring(0,8),"name",name+"（授权夹具 "+UUID.randomUUID().toString().substring(0,8)+"）","keywords",List.of(name),"active",true),201).path("id").asText();}
  Map<String,Object> grant(String user,String domain,String op){return new LinkedHashMap<>(Map.of("userId",user,"domainId",domain,"operation",op,"startsAt",Instant.now().minusSeconds(3600).toString(),"expiresAt",Instant.now().plusSeconds(3600).toString(),"status","ACTIVE","evidence","核验凭据编号 PA-1"));}
  @Test void retiredReviewerCannotBeUsedAsProfessionalIdentity()throws Exception{
   long admin=actor("ADMIN"),legacy=actor("REVIEWER");String d=domain(admin,"P6专业角色门禁");
@@ -187,5 +187,14 @@ class ProfessionalAuthorizationIntegrationTest {
   call(reviewer,post("/api/v1/reviews/"+task+"/professional-confirmation"),Map.of("domainIds",List.of(d),"lockVersion",1,"note","确认"),200);
   call(admin,patch("/api/v1/admin/professional/domains/"+d),Map.of("code","disabled-test","name","诊断方法学","keywords",List.of(),"active",false,"expectedVersion",0),200);
   call(reviewer,post("/api/v1/reviews/"+task+"/decisions"),Map.of("lockVersion",2,"decision","REJECTED","note","目录已停用"),403);
+ }
+ @Test void submissionCatalogHasTwelveRealDomainsWithoutReusingFixtureScopes()throws Exception{
+  long admin=actor("ADMIN"),owner=actor("LEARNER");String fixture=domain(admin,"Workflow fixture catalog leak");
+  var catalog=call(owner,get("/api/v1/professional/submission-domains"),null,200);
+  assertThat(catalog.size()).isEqualTo(12);var names=new ArrayList<String>();for(var entry:catalog){names.add(entry.path("name").asText());assertThat(entry.path("keywords").size()).isZero();assertThat(entry.path("id").asText()).isNotEqualTo(fixture);}
+  assertThat(names).containsExactly("中医基础理论","中医临床基础","方剂学","中医诊断学","中医内科学","中医外科学","中医骨伤科学","中医妇科学","中医儿科学","中医五官科学","针灸推拿学","中药学");
+  assertThat(call(owner,get("/api/v1/professional/domains"),null,200).toString()).contains("Workflow fixture catalog leak");
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM professional_authorizations WHERE user_id=?",Long.class,owner)).isZero();
+  mvc.perform(get("/api/v1/professional/submission-domains")).andExpect(status().isUnauthorized());
  }
 }

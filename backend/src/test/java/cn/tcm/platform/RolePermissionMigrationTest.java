@@ -109,7 +109,7 @@ class RolePermissionMigrationTest {
         assertThat(string("SELECT review_note FROM review_tasks WHERE id=910002")).isEqualTo("Historical approval");
         assertThat(number("SELECT COUNT(*) FROM review_tasks WHERE authorization_snapshot IS NOT NULL")).isZero();
         assertThat(number("SELECT COUNT(*) FROM professional_authorizations")).isZero();
-        assertThat(number("SELECT COUNT(*) FROM professional_domains")).isZero();
+        assertThat(number("SELECT COUNT(*) FROM professional_domains")).isEqualTo(12);
         assertThat(number("SELECT COUNT(*) FROM sys_user_roles WHERE user_id=910001")).isEqualTo(1);
         assertThat(number("SELECT COUNT(*) FROM async_jobs")).isZero();
         assertThat(number("SELECT COUNT(*) FROM sys_role_permissions rp JOIN sys_roles r ON r.id=rp.role_id JOIN sys_permissions p ON p.id=rp.permission_id WHERE r.code='PROFESSIONAL_REVIEWER' AND p.code='knowledge:review'")).isEqualTo(1);
@@ -136,7 +136,21 @@ class RolePermissionMigrationTest {
     @Test void freshV19HasNoInventedProfessionalQualification()throws Exception{
         migrate(null);
         assertThat(number("SELECT COUNT(*) FROM professional_authorizations")).isZero();
-        assertThat(number("SELECT COUNT(*) FROM professional_domains")).isZero();
-        assertThat(number("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name<>'flyway_schema_history'")).isEqualTo(108);
+        assertThat(number("SELECT COUNT(*) FROM professional_domains")).isEqualTo(12);
+        assertThat(number("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name<>'flyway_schema_history'")).isEqualTo(129);
+    }
+    @Test void v32AddsSeparateCatalogWithoutRenamingLegacyDomainsOrGrantingNewScopes()throws Exception{
+        migrate("31");
+        sql("INSERT INTO sys_users(id,username,password_hash,nickname) VALUES(930001,'v32_old_reviewer','unused','Historical reviewer'),(930002,'v32_old_verifier','unused','Historical verifier')");
+        sql("INSERT INTO professional_domains(id,code,name,keywords,active) VALUES(930001,'fixture-v32-legacy','Workflow fixture preserved',JSON_ARRAY('existing keyword'),1)");
+        sql("INSERT INTO professional_authorizations(user_id,domain_id,operation,starts_at,expires_at,status,evidence,verified_by) VALUES(930001,930001,'SCIENCE_REVIEW',UTC_TIMESTAMP(3)-INTERVAL 1 DAY,UTC_TIMESTAMP(3)+INTERVAL 1 DAY,'ACTIVE','Original grant evidence',930002)");
+        migrate(null);migrate(null);
+        assertThat(string("SELECT name FROM professional_domains WHERE id=930001")).isEqualTo("Workflow fixture preserved");
+        assertThat(string("SELECT JSON_UNQUOTE(JSON_EXTRACT(keywords,'$[0]')) FROM professional_domains WHERE id=930001")).isEqualTo("existing keyword");
+        assertThat(number("SELECT active FROM professional_domains WHERE id=930001")).isEqualTo(1);
+        assertThat(number("SELECT COUNT(*) FROM professional_domains WHERE code LIKE 'tcm-%'")).isEqualTo(12);
+        assertThat(number("SELECT COUNT(*) FROM professional_domains WHERE code LIKE 'tcm-%' AND JSON_LENGTH(keywords)=0")).isEqualTo(12);
+        assertThat(number("SELECT COUNT(*) FROM professional_authorizations WHERE domain_id<>930001")).isZero();
+        assertThat(string("SELECT evidence FROM professional_authorizations WHERE domain_id=930001")).isEqualTo("Original grant evidence");
     }
 }

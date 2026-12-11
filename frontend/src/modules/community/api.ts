@@ -42,7 +42,7 @@ export const communityApi = {
   updateSection: (id: string, input: SectionUpdate) => patch<Section>(admin + "/sections/" + id, input),
   pin: (sectionId: string, id: string, input: { pinned: boolean; lockVersion: number }) =>
     put<Pin>(sections + "/" + sectionId + "/posts/" + id + "/pin", input),
-  posts: (query: PostQuery) => get<Page<Post>>(posts, query),
+  posts: (query: PostQuery) => get<Page<Post>>(query.circleId ? "/community/circles/" + query.circleId + "/posts" : posts, query),
   post: (id: string) => get<Post>(posts + "/" + id),
   ownPost: (id: string) => get<OwnPost>("/me/posts/" + id),
   createPost: (input: PostCreate, command: CommandHeaders) => post<Post>(posts, input, command),

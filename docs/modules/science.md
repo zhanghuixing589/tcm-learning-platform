@@ -1,5 +1,9 @@
 # 独立科普资源
 
+## D41 投稿专业领域（2026-12-06实现，2026-12-07验收完成）
+
+ScienceEditorView通过professionalApi.submissionDomains读取用户确认的12类真实中文领域，V32提供独立记录。旧完整专业目录、测试领域及历史授权不修改；新领域空关键词、无自动授权。旧修订包含目录外ID时提示重新核对，新修订只携带当前所选正式ID，原固定版本保留。见[目录契约](../../contracts/professional-submission-catalog.md)与MODULE_INDEX中的专项测试。
+
 ## 当前代码分层（2026-12-04）
 
 `science/api/ScienceController` 负责 HTTP；`science/application/{ScienceService,ScienceReviewService,ScienceCaseService,SciencePublicationService,ScienceRiskPolicy,ScienceReader}` 负责用例、权限和事务；`science/domain/ScienceRiskRules` 是无 Spring/JDBC 的确定性风险规则；`science/infrastructure/{ScienceRepository,ScienceVisibility}` 承担查询/视图及公开可见性 SQL。旧章节中的扁平类名按此定位。来源共享入口见来源模块的当前分层。

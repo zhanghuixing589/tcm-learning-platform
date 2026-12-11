@@ -14,7 +14,7 @@ public class PublishedResourceAccess {
             """;
     // 可见资源须已发布、正式修订已批准且作者活跃；知识还要求有效来源依据。
     public static final String AVAILABLE = "(r.visibility_status='PUBLISHED' AND p.id IS NOT NULL"
-            + " AND p.revision_state='APPROVED' AND o.status='ACTIVE'"
+            + " AND p.revision_state='APPROVED' AND o.status='ACTIVE' AND " + cn.tcm.platform.community.infrastructure.CommunityVisibility.resourceAllowed("r","p")
             + " AND (r.resource_type<>'KNOWLEDGE' OR " + PublishedKnowledge.evidenceIsActive("p") + "))";
     // 有效获赞排除自己和失效账号；收藏另行统计。
     public static final String LIKES = """
