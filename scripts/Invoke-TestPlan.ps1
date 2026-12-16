@@ -23,6 +23,9 @@ function Invoke-TestPlan {
         } finally { $step.finished=(Get-Date).ToUniversalTime().ToString('o'); Pop-Location }
     }
     try {
+        if ($Plan.PSObject.Properties.Name -contains 'qaTools' -and $Plan.qaTools) {
+            Run-Step 'qa-tools' $Python @('-m','unittest','discover','-s','scripts/tests','-p','test_qa_*.py') $root
+        }
         if ($Plan.workflow) { Run-Step 'workflow' $shell @('-NoProfile','-File',(Join-Path $PSScriptRoot 'tests/workflow.Tests.ps1')) $root }
         if ($Plan.PSObject.Properties.Name -contains 'permissionAudit' -and $Plan.permissionAudit) {
             Run-Step 'permission-audit' $Python @('-m','unittest','discover','-s','scripts/tests','-p','test_role_permission_*.py') $root

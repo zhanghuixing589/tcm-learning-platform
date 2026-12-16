@@ -24,7 +24,8 @@ public class SourceJobs implements ProcessingLeaseGuard {
     private final ObjectMapper json;
     private final SourceReadingData readingData;
     private final ReadingProductAccess products;
-    public SourceJobs(SourceAccess access,PlatformTransactionManager manager,ObjectMapper json,SourceReadingData readingData,ReadingProductAccess products){this.access=access;this.tx=new TransactionTemplate(manager);this.json=json;this.readingData=readingData;this.products=products;}
+    private final cn.tcm.platform.qa.application.IndexJobsAdmin indexes;
+    public SourceJobs(cn.tcm.platform.qa.application.IndexJobsAdmin indexes,SourceAccess access,PlatformTransactionManager manager,ObjectMapper json,SourceReadingData readingData,ReadingProductAccess products){this.indexes=indexes;this.access=access;this.tx=new TransactionTemplate(manager);this.json=json;this.readingData=readingData;this.products=products;}
     private long runId(Map<String,Object> job){try{long run=json.readTree(job.get("payload").toString()).path("parseRunId").asLong();if(run<=0)throw new IllegalArgumentException();return run;}catch(Exception e){throw ApiException.conflict("处理任务参数无效");}}
     private boolean same(Lease lease,Map<String,Object> job){if(science(job))return Objects.equals(lease.scienceRevisionId(),number(job,"science_revision_id"))&&Objects.equals(lease.productId(),number(job,"file_product_id"))&&lease.documentId()==0&&lease.parseRunId()==0&&Objects.equals(lease.jobType(),job.get("job_type"));return lease.scienceRevisionId()==null&&lease.productId()==null&& runId(job)==lease.parseRunId()&&((Number)job.get("document_id")).longValue()==lease.documentId()&&Objects.equals(job.get("job_type"),lease.jobType());}
     private boolean latestRun(long document,long run){return access.db.queryForObject("SELECT COUNT(*) FROM document_parse_runs r JOIN document_parse_runs newer ON newer.document_id=r.document_id AND newer.parse_version>r.parse_version WHERE r.id=? AND r.document_id=?",Long.class,run,document)==0;}
@@ -137,9 +138,16 @@ public class SourceJobs implements ProcessingLeaseGuard {
         long total=access.db.queryForObject("SELECT COUNT(*) FROM async_jobs"+where,Long.class,args.toArray());args.add(size);args.add(offset);var rows=access.db.queryForList("SELECT * FROM async_jobs"+where+" ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?",args.toArray());return new PageResult<>(page,size,total,rows.stream().map(this::view).toList());
     }
     private Map<String,Object> view(Map<String,Object> j){var attempts=access.db.queryForList("SELECT * FROM async_job_attempts WHERE job_id=? ORDER BY attempt_no",j.get("id")).stream().map(a->map("id",id(a.get("id")),"attemptNo",a.get("attempt_no"),"status",a.get("status"),"errorMessage",a.get("error_message"),"startedAt",utc(a.get("started_at")),"finishedAt",utc(a.get("finished_at")))).toList();
-        return map("id",id(j.get("id")),"jobType",j.get("job_type"),"documentId",id(j.get("document_id")),"revisionId",id(j.get("revision_id")),"scienceRevisionId",id(j.get("science_revision_id")),"productId",id(j.get("file_product_id")),"status",j.get("status"),"attemptCount",j.get("attempt_count"),"maxAttempts",j.get("max_attempts"),"lastError",j.get("last_error"),"availableAt",utc(j.get("available_at")),"leaseUntil",utc(j.get("lease_until")),"createdAt",utc(j.get("created_at")),"serviceMessage",Set.of("PARSE","BUILD_READER","SCIENCE_PROCESS").contains(j.get("job_type"))?null:"等待第四阶段索引服务","attempts",attempts);
+        var result=map("id",id(j.get("id")),"jobType",j.get("job_type"),"documentId",id(j.get("document_id")),"revisionId",id(j.get("revision_id")),"scienceRevisionId",id(j.get("science_revision_id")),"productId",id(j.get("file_product_id")),"status",j.get("status"),"attemptCount",j.get("attempt_count"),"maxAttempts",j.get("max_attempts"),"lastError",j.get("last_error"),"availableAt",utc(j.get("available_at")),"leaseUntil",utc(j.get("lease_until")),"createdAt",utc(j.get("created_at")),"serviceMessage",null,"attempts",attempts);
+        return indexes.supports(j.get("job_type"))?indexes.view(j,result):result;
     }
     public Map<String,Object> retry(long user,long id){access.require(user,"system:job:manage");return tx.execute(status->{
+        var types=access.db.queryForList("SELECT job_type FROM async_jobs WHERE id=?",String.class,id);
+        if(types.isEmpty())throw ApiException.missing();
+        if(indexes.supports(types.get(0))){
+            indexes.retry(id);access.audit(user,"JOB_RETRY","JOB",id);
+            return view(access.db.queryForMap("SELECT * FROM async_jobs WHERE id=?",id));
+        }
         var rows=access.db.queryForList("SELECT *,lease_until<=UTC_TIMESTAMP(3) AS expired FROM async_jobs WHERE id=? FOR UPDATE",id);if(rows.isEmpty())throw ApiException.missing();var job=rows.get(0);
         if(science(job)&&!products.eligible(number(job,"science_revision_id"),number(job,"file_product_id")))throw ApiException.conflict("Science processing target is no longer editable");
         boolean expired="RUNNING".equals(job.get("status"))&&job.get("expired")!=null&&((Number)job.get("expired")).intValue()==1;

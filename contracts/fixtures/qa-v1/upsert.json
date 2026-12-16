@@ -1,0 +1,2655 @@
+[
+  {
+    "name": "precise-without-segment",
+    "valid": true,
+    "input": {
+      "contractVersion": 1,
+      "jobId": "9007199254740993",
+      "attemptNo": 1,
+      "generation": "g001",
+      "artifactId": "2",
+      "channel": "VECTOR",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "chunks": [
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        }
+      ],
+      "facts": [],
+      "nodes": []
+    }
+  },
+  {
+    "name": "invalid-contractVersion-1",
+    "valid": false,
+    "input": {
+      "contractVersion": 2,
+      "jobId": "9007199254740993",
+      "attemptNo": 1,
+      "generation": "g001",
+      "artifactId": "2",
+      "channel": "VECTOR",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "chunks": [
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        }
+      ],
+      "facts": [],
+      "nodes": []
+    }
+  },
+  {
+    "name": "invalid-jobId-2",
+    "valid": false,
+    "input": {
+      "contractVersion": 1,
+      "jobId": "01",
+      "attemptNo": 1,
+      "generation": "g001",
+      "artifactId": "2",
+      "channel": "VECTOR",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "chunks": [
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        }
+      ],
+      "facts": [],
+      "nodes": []
+    }
+  },
+  {
+    "name": "invalid-artifactId-3",
+    "valid": false,
+    "input": {
+      "contractVersion": 1,
+      "jobId": "9007199254740993",
+      "attemptNo": 1,
+      "generation": "g001",
+      "artifactId": 2,
+      "channel": "VECTOR",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "chunks": [
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        }
+      ],
+      "facts": [],
+      "nodes": []
+    }
+  },
+  {
+    "name": "invalid-attemptNo-4",
+    "valid": false,
+    "input": {
+      "contractVersion": 1,
+      "jobId": "9007199254740993",
+      "attemptNo": 0,
+      "generation": "g001",
+      "artifactId": "2",
+      "channel": "VECTOR",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "chunks": [
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        }
+      ],
+      "facts": [],
+      "nodes": []
+    }
+  },
+  {
+    "name": "invalid-attemptNo-5",
+    "valid": false,
+    "input": {
+      "contractVersion": 1,
+      "jobId": "9007199254740993",
+      "attemptNo": true,
+      "generation": "g001",
+      "artifactId": "2",
+      "channel": "VECTOR",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "chunks": [
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        }
+      ],
+      "facts": [],
+      "nodes": []
+    }
+  },
+  {
+    "name": "invalid-generation-6",
+    "valid": false,
+    "input": {
+      "contractVersion": 1,
+      "jobId": "9007199254740993",
+      "attemptNo": 1,
+      "generation": "../path",
+      "artifactId": "2",
+      "channel": "VECTOR",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "chunks": [
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        }
+      ],
+      "facts": [],
+      "nodes": []
+    }
+  },
+  {
+    "name": "invalid-channel-7",
+    "valid": false,
+    "input": {
+      "contractVersion": 1,
+      "jobId": "9007199254740993",
+      "attemptNo": 1,
+      "generation": "g001",
+      "artifactId": "2",
+      "channel": "CYPHER",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "chunks": [
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        }
+      ],
+      "facts": [],
+      "nodes": []
+    }
+  },
+  {
+    "name": "invalid-configHash-8",
+    "valid": false,
+    "input": {
+      "contractVersion": 1,
+      "jobId": "9007199254740993",
+      "attemptNo": 1,
+      "generation": "g001",
+      "artifactId": "2",
+      "channel": "VECTOR",
+      "configHash": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "chunks": [
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        }
+      ],
+      "facts": [],
+      "nodes": []
+    }
+  },
+  {
+    "name": "invalid-chunks-9",
+    "valid": false,
+    "input": {
+      "contractVersion": 1,
+      "jobId": "9007199254740993",
+      "attemptNo": 1,
+      "generation": "g001",
+      "artifactId": "2",
+      "channel": "VECTOR",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "chunks": [],
+      "facts": [],
+      "nodes": []
+    }
+  },
+  {
+    "name": "invalid-chunk-text-10",
+    "valid": false,
+    "input": {
+      "contractVersion": 1,
+      "jobId": "9007199254740993",
+      "attemptNo": 1,
+      "generation": "g001",
+      "artifactId": "2",
+      "channel": "VECTOR",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "chunks": [
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": " ",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        }
+      ],
+      "facts": [],
+      "nodes": []
+    }
+  },
+  {
+    "name": "invalid-chunk-text-11",
+    "valid": false,
+    "input": {
+      "contractVersion": 1,
+      "jobId": "9007199254740993",
+      "attemptNo": 1,
+      "generation": "g001",
+      "artifactId": "2",
+      "channel": "VECTOR",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "chunks": [
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        }
+      ],
+      "facts": [],
+      "nodes": []
+    }
+  },
+  {
+    "name": "invalid-chunk-revisionId-12",
+    "valid": false,
+    "input": {
+      "contractVersion": 1,
+      "jobId": "9007199254740993",
+      "attemptNo": 1,
+      "generation": "g001",
+      "artifactId": "2",
+      "channel": "VECTOR",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "chunks": [
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "-2",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        }
+      ],
+      "facts": [],
+      "nodes": []
+    }
+  },
+  {
+    "name": "invalid-chunk-quoteHash-13",
+    "valid": false,
+    "input": {
+      "contractVersion": 1,
+      "jobId": "9007199254740993",
+      "attemptNo": 1,
+      "generation": "g001",
+      "artifactId": "2",
+      "channel": "VECTOR",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "chunks": [
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        }
+      ],
+      "facts": [],
+      "nodes": []
+    }
+  },
+  {
+    "name": "invalid-chunk-locator-14",
+    "valid": false,
+    "input": {
+      "contractVersion": 1,
+      "jobId": "9007199254740993",
+      "attemptNo": 1,
+      "generation": "g001",
+      "artifactId": "2",
+      "channel": "VECTOR",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "chunks": [
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": []
+          },
+          "resourceId": "10"
+        }
+      ],
+      "facts": [],
+      "nodes": []
+    }
+  },
+  {
+    "name": "arbitrary-query",
+    "valid": false,
+    "input": {
+      "contractVersion": 1,
+      "jobId": "9007199254740993",
+      "attemptNo": 1,
+      "generation": "g001",
+      "artifactId": "2",
+      "channel": "VECTOR",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "chunks": [
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        }
+      ],
+      "cypher": "MATCH (n) RETURN n",
+      "facts": [],
+      "nodes": []
+    }
+  },
+  {
+    "name": "too-many-chunks",
+    "valid": false,
+    "input": {
+      "contractVersion": 1,
+      "jobId": "9007199254740993",
+      "attemptNo": 1,
+      "generation": "g001",
+      "artifactId": "2",
+      "channel": "VECTOR",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "chunks": [
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        },
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        }
+      ],
+      "facts": [],
+      "nodes": []
+    }
+  },
+  {
+    "name": "literal-bool",
+    "valid": false,
+    "input": {
+      "contractVersion": true,
+      "jobId": "9007199254740993",
+      "attemptNo": 1,
+      "generation": "g001",
+      "artifactId": "2",
+      "channel": "VECTOR",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "chunks": [
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        }
+      ],
+      "facts": [],
+      "nodes": []
+    }
+  },
+  {
+    "name": "bigint-overflow",
+    "valid": false,
+    "input": {
+      "contractVersion": 1,
+      "jobId": "9223372036854775808",
+      "attemptNo": 1,
+      "generation": "g001",
+      "artifactId": "2",
+      "channel": "VECTOR",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "chunks": [
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        }
+      ],
+      "facts": [],
+      "nodes": []
+    }
+  },
+  {
+    "name": "graph-with-versioned-evidence",
+    "valid": true,
+    "input": {
+      "contractVersion": 1,
+      "jobId": "9007199254740993",
+      "attemptNo": 1,
+      "generation": "g001",
+      "artifactId": "2",
+      "channel": "GRAPH",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "chunks": [
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        }
+      ],
+      "facts": [
+        {
+          "sourceResourceId": "10",
+          "sourceRevisionId": "4",
+          "targetResourceId": "11",
+          "targetRevisionId": "12",
+          "relationType": "CONTAINS",
+          "evidenceId": "3",
+          "role": null,
+          "doseText": null
+        }
+      ],
+      "nodes": [
+        {
+          "resourceId": "10",
+          "revisionId": "4",
+          "knowledgeType": "FORMULA",
+          "canonicalName": "合成方剂",
+          "aliases": []
+        },
+        {
+          "resourceId": "11",
+          "revisionId": "12",
+          "knowledgeType": "HERB",
+          "canonicalName": "合成药材",
+          "aliases": []
+        }
+      ]
+    }
+  },
+  {
+    "name": "graph-evidence-not-in-input",
+    "valid": false,
+    "input": {
+      "contractVersion": 1,
+      "jobId": "9007199254740993",
+      "attemptNo": 1,
+      "generation": "g001",
+      "artifactId": "2",
+      "channel": "GRAPH",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "chunks": [
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        }
+      ],
+      "facts": [
+        {
+          "sourceResourceId": "10",
+          "sourceRevisionId": "4",
+          "targetResourceId": "11",
+          "targetRevisionId": "12",
+          "relationType": "CONTAINS",
+          "evidenceId": "999",
+          "role": null,
+          "doseText": null
+        }
+      ],
+      "nodes": [
+        {
+          "resourceId": "10",
+          "revisionId": "4",
+          "knowledgeType": "FORMULA",
+          "canonicalName": "合成方剂",
+          "aliases": []
+        },
+        {
+          "resourceId": "11",
+          "revisionId": "12",
+          "knowledgeType": "HERB",
+          "canonicalName": "合成药材",
+          "aliases": []
+        }
+      ]
+    }
+  },
+  {
+    "name": "missing-graph-target-node",
+    "valid": false,
+    "input": {
+      "contractVersion": 1,
+      "jobId": "9007199254740993",
+      "attemptNo": 1,
+      "generation": "g001",
+      "artifactId": "2",
+      "channel": "GRAPH",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "chunks": [
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        }
+      ],
+      "facts": [
+        {
+          "sourceResourceId": "10",
+          "sourceRevisionId": "4",
+          "targetResourceId": "11",
+          "targetRevisionId": "12",
+          "relationType": "CONTAINS",
+          "evidenceId": "3",
+          "role": null,
+          "doseText": null
+        }
+      ],
+      "nodes": [
+        {
+          "resourceId": "10",
+          "revisionId": "4",
+          "knowledgeType": "FORMULA",
+          "canonicalName": "合成方剂",
+          "aliases": []
+        }
+      ]
+    }
+  },
+  {
+    "name": "blank-versioned-node-name",
+    "valid": false,
+    "input": {
+      "contractVersion": 1,
+      "jobId": "9007199254740993",
+      "attemptNo": 1,
+      "generation": "g001",
+      "artifactId": "2",
+      "channel": "GRAPH",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "chunks": [
+        {
+          "chunkKey": "e1-c1",
+          "evidenceId": "3",
+          "revisionId": "4",
+          "documentId": "5",
+          "parseRunId": "6",
+          "readingEditionId": "7",
+          "segmentId": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成中医学习资料。",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "7",
+            "ranges": [
+              {
+                "blockId": "8",
+                "unitId": "9",
+                "localId": "p1",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          "resourceId": "10"
+        }
+      ],
+      "facts": [
+        {
+          "sourceResourceId": "10",
+          "sourceRevisionId": "4",
+          "targetResourceId": "11",
+          "targetRevisionId": "12",
+          "relationType": "CONTAINS",
+          "evidenceId": "3",
+          "role": null,
+          "doseText": null
+        }
+      ],
+      "nodes": [
+        {
+          "resourceId": "10",
+          "revisionId": "4",
+          "knowledgeType": "FORMULA",
+          "canonicalName": " ",
+          "aliases": []
+        },
+        {
+          "resourceId": "11",
+          "revisionId": "12",
+          "knowledgeType": "HERB",
+          "canonicalName": "合成药材",
+          "aliases": []
+        }
+      ]
+    }
+  }
+]

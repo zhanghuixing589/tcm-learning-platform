@@ -137,7 +137,7 @@ class RolePermissionMigrationTest {
         migrate(null);
         assertThat(number("SELECT COUNT(*) FROM professional_authorizations")).isZero();
         assertThat(number("SELECT COUNT(*) FROM professional_domains")).isEqualTo(12);
-        assertThat(number("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name<>'flyway_schema_history'")).isEqualTo(129);
+        assertThat(number("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name<>'flyway_schema_history'")).isEqualTo(139);
     }
     @Test void v32AddsSeparateCatalogWithoutRenamingLegacyDomainsOrGrantingNewScopes()throws Exception{
         migrate("31");

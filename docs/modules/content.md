@@ -1,5 +1,9 @@
 # 公共内容、版本与审核
 
+## Q1第三批接入（2026-12-14，本批验收完成）
+
+ReviewService在正式知识批准和来源批准用途/覆盖落库后调用IndexEvents，KnowledgeProposals在正式版本切换同事务调用；未改变既有回避、专业授权、领取与审批规则。来源批准只触发当前引用的重核，不将新来源自动绑定旧evidence。 证据见[第三批记录](../workflow/tasks/2026-12-14-q1-batch-three.md)。
+
 ## P6最终权限（2026-12-04）
 
 V26后旧ARTICLE历史列表/详情使用community:article:history，仅内容运营默认持有；community:moderate不再作为鉴权消费者。裁决继续409暂停，历史读权限不提供写能力。来源/知识与科普仍走专业范围及独立任务门禁。下方过渡记录保留为历史。[最终契约](../../contracts/role-permission-cutover.md)。

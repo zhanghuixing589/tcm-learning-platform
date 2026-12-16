@@ -296,6 +296,15 @@ export interface ReviewDetail extends Review {
   events: ReviewEvent[];
 }
 export interface Job {
+  transport?: "NO_DISPATCH" | "DISABLED" | "DEGRADED" | "SENT" | "WAITING" | "PUBLISHING" | "HANDLED" | "PENDING_ACK";
+  retryEligible?: boolean;
+  indexProgress?: {
+    targetState?: "DIRTY" | "BUILDING" | "READY";
+    vectorReady?: boolean;
+    graphReady?: boolean;
+    batches?: { completed: number; total: number; failed: number; asOf: number; version: string; pendingCleanup: number };
+    snapshot?: { total: number; version: string };
+  };
   id: string;
   jobType: string;
   status: string;

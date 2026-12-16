@@ -1,5 +1,9 @@
 # 标准开发工作流
 
+## Q1 独立联调
+
+在根目录使用 runtime/qa-q0/verified/Scripts/python.exe scripts/run_q1_pipeline.py 运行隔离 Neo4j、Chroma 专项。显式附加 --real-model 改为真实嵌入链路，需要本地已配置的 runtime/qa.env、Docker、PowerShell 7、隔离 MySQL 工具和小样调用授权。该模式会产生嵌入费用，只使用合成测试资料，启用 TCM_Q1_REAL_MODELS、TCM_Q1_STORE_TESTS、TCM_Q1_REDIS_TESTS，独占两套 Redis 实例及回调端口。不要把这些变量全局设为 1。运行器按本次标签删除容器和匿名卷，SQL 由 test-qa-isolated.ps1 清理。技术任务浏览器场景为 frontend/e2e/q1-jobs.spec.ts，使用合成接口响应。
+
 目标：用稳定入口、局部证据和一次必要验证减少重复上下文；不以缩小测试牺牲权限、数据状态和跨模块完整性。本工作流只增加开发基础设施，不改变业务逻辑或既有阶段设计。
 
 ## 文档职责与渐进加载
@@ -84,7 +88,8 @@
 | AI 代码/依赖 | AI 测试及 Java/前端消费者回归 |
 | Java 测试源码新增/修改/移动 | 全 Java 测试，避免新类被既有固定类列表漏选 |
 | community | 已实现工作流/文章/并发等专项，仍保守选择全后端/前端/AI；G1—G6未实现流程另按原计划验收 |
-| qa / learning / recommendation | 既有基线回归 + 显式报告尚无专项套件；不能据此验收新业务 |
+| qa | Q0契约/严格证据/迁移/产物规则/探针与工具专项，保留全层安全回归；显式报告索引执行/检索/会话/流式仍未实现 |
+| learning / recommendation | 既有基线回归 + 显式报告尚无专项套件；不能据此验收新业务 |
 | 纯已知 Markdown 文档/Skill | 不跑业务套件；检查链接、事实、规则冲突。contracts Markdown 属于契约变更，按保守规则处理 |
 | 本工作流脚本/自检 | 执行 workflow.Tests.ps1；其他脚本未知影响按保守规则处理 |
 
@@ -154,3 +159,43 @@ P6只读核对入口：`ai-service/.venv/Scripts/python.exe -B scripts/role_perm
 - 指南：本文件 docs/workflow/README.md。
 
 修改2份：[README.md](../../README.md) 增加工作流入口；[findings.md](../../findings.md) 标注历史快照。保留 PRODUCT.md、DESIGN.md、原阶段设计、已有业务改动和原开发脚本。
+
+
+## Q0新增迁移的隔离验收入口（2026-12-11）
+
+现有test-backend.ps1会导入开发库tcm_stage_one，不能把它当作自动创建独立测试schema的入口。Q0验收使用test-qa-isolated.ps1：核对本工作区MySQL状态，创建UUID schema和仅该库可用的临时身份，验证实际库名及主库访问拒绝后，在子进程复用原test-changed/test-backend；finally清理自有库/用户并比较主库指纹，不删现有数据。
+
+```powershell
+./scripts/test-changed.ps1 -PlanOnly
+./scripts/test-qa-isolated.ps1 -Changed -Python runtime/qa-q0/verified/Scripts/python.exe
+# 按失败点补验时使用实际类/方法，不默认再跑全部
+./scripts/test-qa-isolated.ps1 -TestPattern cn.tcm.platform.qa.RagContractTest
+```
+
+包装器拒绝可能绕过数据源的Spring JSON/Java配置及独立Flyway连接覆盖；Flyway跟随每个测试自己的数据源，兼容既有DynamicPropertySource独立schema。仅子进程设置spring.test.context.cache.maxSize=4，减少长套件缓存pool造成连接耗尽，不改MySQL全局上限或应用配置。拥有独立schema的Spring夹具需在类结束时关闭context，避免删库后缓存pool继续重连。
+
+本轮输入、首轮失败/分组补验及未配置模型的准确边界见[Q0执行记录](tasks/2026-12-11-core-mainline-q0.md)；结果通过仅对应已执行命令，不表示Q1—Q4业务已实现。
+
+## Q1 Redis基础设施与连接层
+
+2026-12-15第五批新增[向量组件验收](tasks/2026-12-15-q1-batch-five.md)。项目根以验证Python执行`scripts/run_q1_vector_acceptance.py`，只创建带UUID/runId标签的固定镜像Chroma，实际写读删使用合成1024维向量，不调用收费模型；核标签后删除自有容器/匿名卷。普通AI测试的真实项条件skip不记通过。当前HTTP执行器/自动Work仍未安装，组件通过不表示Java提交、图谱和激活可用。
+
+第四批租约/消费/内部认证与Lua裁剪见[本批记录](tasks/2026-12-14-q1-batch-four.md)。正式store/提交执行器尚未安装；默认不消费任务，Python写入口明确503。Streams/PEL/恢复合并在IndexStreamsIntegrationTest，用现有UUID投递验收包装器执行；批次证据需保留带runId的报告，不能将固定别名文件当成不可变历史。安全回归同时检查原parse/process/probe错误处理，新增RequestValidationError处理器须保留旧路由处理器。
+
+2026-12-13第一批基础验收完成，[运行与配置](q1-redis-configuration.md)说明双实例启动/停止、凭据与应用环境加载，[执行记录](tasks/2026-12-11-q1-batch-one-redis.md)保留中断、环境故障及分轮补验证据。真实Redis测试显式设置TCM_Q1_REDIS_TESTS=1；重启/AOF检查只操作UUID临时Compose项目，Java连接测试只写删UUID合成键。RedisApplicationAvailabilityIntegrationTest在Flyway前强制检查UUID隔离数据源，必须使用test-qa-isolated.ps1。基础通过不表示outbox、消费者、业务缓存或索引worker已经实现。
+
+2026-12-14第二批新增严格v2/运输类型、V35/V36账本与SQL-only outbox/relay，见[第二批记录](tasks/2026-12-13-q1-batch-two.md)。有这些待应用迁移时共享回归一律走UUID MySQL包装器；source/science/content/knowledge共享async_jobs的计划现包含IndexDispatchIntegrationTest。真实投递故障必须用scripts/run_q1_dispatch_acceptance.py启动私有Redis夹具，不能给普通test-backend硬塞真实开关后操作共享实例。此入口可用--test-pattern '*'运行完整后端，其他层按PlanOnly与依赖审查分别执行并合并记录；条件skip不能充当真实验收。
+
+### 原生Windows迁移出现OS32/errno168时
+
+先保存首错及MySQL日志，查连接和事务，不改已执行迁移或原样重跑大套件。若释放/重启项目隔离MySQL后仍复现，可用独立Linux迁移补验入口：
+
+```powershell
+docker pull mysql:8.0.42
+runtime/qa-q0/verified/Scripts/python.exe scripts/run_q1_migration_acceptance.py --test-pattern 'cn.tcm.platform.qa.IndexExecutionMigrationTest#upgradePreservesEveryOldColumnAndRowAndChecksLedgerConstraints'
+```
+
+先完成原backend测试编译；入口验证编译的V35/V36与源码一致，使用原test-classes/classes和同版服务，独立UUID容器/卷及回环随机端口，私有POM只执行surefire:test，不修改原项目runtime/dev-mysql.json。默认无参数仅用于本地已有full-failures.json的8项补验；新检出须显式给方法，禁止通配或非迁移类。前后核对本机主库指纹、清理自有Docker资源。Linux通过只证明该代码在该环境的迁移结果，不能写成原生Windows文件占用已修复；结果与环境必须分开记。
+
+
+Q1第三批继续沿UUID包装器执行快照/事件共享回归，见[任务记录](tasks/2026-12-14-q1-batch-three.md)。Windows迁移文件占用补验可显式追加`--output-directory runtime/q1-batch-three`；输出目录只接受本项目runtime下的Q1批次目录，私有UUID项目/卷与原编译类/迁移约束保持不变。这样本轮结果不会覆盖第二批linux-migration-result.json及其历史证明。工具guard测试从项目根运行时设置`$env:PYTHONPATH='scripts'`，再用验证环境执行`-m unittest scripts/tests/test_qa_migration_runner.py`；缺该导入路径的命令不计工具通过。

@@ -1,0 +1,1583 @@
+[
+  {
+    "kind": "upsert",
+    "name": "evidence-no-segment-unicode",
+    "valid": true,
+    "input": {
+      "contractVersion": 2,
+      "jobId": "21",
+      "attemptNo": 1,
+      "generation": "q1_test",
+      "artifactId": "22",
+      "channel": "VECTOR",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "factHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "batchNo": 1,
+      "batchCount": 1,
+      "batchHash": "7b5467de47fc727a3b27b11db8311746b43afda99d9db4d45a193815174a43a4",
+      "chunks": [
+        {
+          "chunkKey": "e1",
+          "resourceId": "11",
+          "revisionId": "12",
+          "evidenceId": "13",
+          "documentId": "14",
+          "parseRunId": "15",
+          "readingEditionId": "16",
+          "segmentId": null,
+          "quoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "text": "黄芪😀é",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "16",
+            "ranges": [
+              {
+                "blockId": "17",
+                "unitId": "18",
+                "localId": "p1",
+                "start": 0,
+                "end": 5
+              }
+            ]
+          },
+          "kind": "EVIDENCE",
+          "quoteText": "黄芪😀é",
+          "parentQuoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "factKey": null
+        }
+      ],
+      "facts": [],
+      "nodes": [
+        {
+          "resourceId": "11",
+          "revisionId": "12",
+          "knowledgeType": "HERB",
+          "canonicalName": "黄芪",
+          "aliases": [
+            "😀",
+            "",
+            "é"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "kind": "upsert",
+    "name": "fact-text-distinct-from-quote",
+    "valid": true,
+    "input": {
+      "contractVersion": 2,
+      "jobId": "21",
+      "attemptNo": 1,
+      "generation": "q1_test",
+      "artifactId": "22",
+      "channel": "GRAPH",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "factHash": "87e6b4ae71f96b2ed4f3fb8453e1e63b330584495e64d097f18e76daffa3f8e3",
+      "batchNo": 1,
+      "batchCount": 1,
+      "batchHash": "aa2d21bbdcc4d48df19e00872ea2f9d6a925e72252c2aaaa7d2d0889d85d59bc",
+      "chunks": [
+        {
+          "chunkKey": "e1",
+          "resourceId": "11",
+          "revisionId": "12",
+          "evidenceId": "13",
+          "documentId": "14",
+          "parseRunId": "15",
+          "readingEditionId": "16",
+          "segmentId": null,
+          "quoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "text": "黄芪😀é",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "16",
+            "ranges": [
+              {
+                "blockId": "17",
+                "unitId": "18",
+                "localId": "p1",
+                "start": 0,
+                "end": 5
+              }
+            ]
+          },
+          "kind": "EVIDENCE",
+          "quoteText": "黄芪😀é",
+          "parentQuoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "factKey": null
+        },
+        {
+          "chunkKey": "f1",
+          "resourceId": "11",
+          "revisionId": "12",
+          "evidenceId": "13",
+          "documentId": "14",
+          "parseRunId": "15",
+          "readingEditionId": "16",
+          "segmentId": null,
+          "quoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "text": "黄芪具有补气功效",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "16",
+            "ranges": [
+              {
+                "blockId": "17",
+                "unitId": "18",
+                "localId": "p1",
+                "start": 0,
+                "end": 5
+              }
+            ]
+          },
+          "kind": "FACT",
+          "quoteText": "黄芪😀é",
+          "parentQuoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "factKey": "f1"
+        }
+      ],
+      "facts": [
+        {
+          "factKey": "f1",
+          "sourceResourceId": "11",
+          "sourceRevisionId": "12",
+          "targetResourceId": "31",
+          "targetRevisionId": "32",
+          "relationType": "HAS_EFFECT",
+          "evidenceId": "13",
+          "role": null,
+          "doseText": null
+        }
+      ],
+      "nodes": [
+        {
+          "resourceId": "11",
+          "revisionId": "12",
+          "knowledgeType": "HERB",
+          "canonicalName": "黄芪",
+          "aliases": [
+            "😀",
+            "",
+            "é"
+          ]
+        },
+        {
+          "resourceId": "31",
+          "revisionId": "32",
+          "knowledgeType": "EFFECT",
+          "canonicalName": "补气",
+          "aliases": [
+            "😀",
+            "",
+            "é"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "kind": "upsert",
+    "name": "node-repeated-in-another-batch",
+    "valid": true,
+    "input": {
+      "contractVersion": 2,
+      "jobId": "21",
+      "attemptNo": 1,
+      "generation": "q1_test",
+      "artifactId": "22",
+      "channel": "GRAPH",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "factHash": "87e6b4ae71f96b2ed4f3fb8453e1e63b330584495e64d097f18e76daffa3f8e3",
+      "batchNo": 2,
+      "batchCount": 2,
+      "batchHash": "ce6d6913d9d060e54081b148885b917f458820c51a97c1f83ee914dd36325d36",
+      "chunks": [
+        {
+          "chunkKey": "e1",
+          "resourceId": "11",
+          "revisionId": "12",
+          "evidenceId": "13",
+          "documentId": "14",
+          "parseRunId": "15",
+          "readingEditionId": "16",
+          "segmentId": null,
+          "quoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "text": "黄芪😀é",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "16",
+            "ranges": [
+              {
+                "blockId": "17",
+                "unitId": "18",
+                "localId": "p1",
+                "start": 0,
+                "end": 5
+              }
+            ]
+          },
+          "kind": "EVIDENCE",
+          "quoteText": "黄芪😀é",
+          "parentQuoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "factKey": null
+        },
+        {
+          "chunkKey": "f1",
+          "resourceId": "11",
+          "revisionId": "12",
+          "evidenceId": "13",
+          "documentId": "14",
+          "parseRunId": "15",
+          "readingEditionId": "16",
+          "segmentId": null,
+          "quoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "text": "黄芪具有补气功效",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "16",
+            "ranges": [
+              {
+                "blockId": "17",
+                "unitId": "18",
+                "localId": "p1",
+                "start": 0,
+                "end": 5
+              }
+            ]
+          },
+          "kind": "FACT",
+          "quoteText": "黄芪😀é",
+          "parentQuoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "factKey": "f1"
+        }
+      ],
+      "facts": [
+        {
+          "factKey": "f1",
+          "sourceResourceId": "11",
+          "sourceRevisionId": "12",
+          "targetResourceId": "31",
+          "targetRevisionId": "32",
+          "relationType": "HAS_EFFECT",
+          "evidenceId": "13",
+          "role": null,
+          "doseText": null
+        }
+      ],
+      "nodes": [
+        {
+          "resourceId": "11",
+          "revisionId": "12",
+          "knowledgeType": "HERB",
+          "canonicalName": "黄芪",
+          "aliases": [
+            "😀",
+            "",
+            "é"
+          ]
+        },
+        {
+          "resourceId": "31",
+          "revisionId": "32",
+          "knowledgeType": "EFFECT",
+          "canonicalName": "补气",
+          "aliases": [
+            "😀",
+            "",
+            "é"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "kind": "upsert",
+    "name": "unknown-version",
+    "valid": false,
+    "input": {
+      "contractVersion": 3,
+      "jobId": "21",
+      "attemptNo": 1,
+      "generation": "q1_test",
+      "artifactId": "22",
+      "channel": "VECTOR",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "factHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "batchNo": 1,
+      "batchCount": 1,
+      "batchHash": "7b5467de47fc727a3b27b11db8311746b43afda99d9db4d45a193815174a43a4",
+      "chunks": [
+        {
+          "chunkKey": "e1",
+          "resourceId": "11",
+          "revisionId": "12",
+          "evidenceId": "13",
+          "documentId": "14",
+          "parseRunId": "15",
+          "readingEditionId": "16",
+          "segmentId": null,
+          "quoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "text": "黄芪😀é",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "16",
+            "ranges": [
+              {
+                "blockId": "17",
+                "unitId": "18",
+                "localId": "p1",
+                "start": 0,
+                "end": 5
+              }
+            ]
+          },
+          "kind": "EVIDENCE",
+          "quoteText": "黄芪😀é",
+          "parentQuoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "factKey": null
+        }
+      ],
+      "facts": [],
+      "nodes": [
+        {
+          "resourceId": "11",
+          "revisionId": "12",
+          "knowledgeType": "HERB",
+          "canonicalName": "黄芪",
+          "aliases": [
+            "😀",
+            "",
+            "é"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "kind": "upsert",
+    "name": "boolean-version",
+    "valid": false,
+    "input": {
+      "contractVersion": true,
+      "jobId": "21",
+      "attemptNo": 1,
+      "generation": "q1_test",
+      "artifactId": "22",
+      "channel": "VECTOR",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "factHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "batchNo": 1,
+      "batchCount": 1,
+      "batchHash": "7b5467de47fc727a3b27b11db8311746b43afda99d9db4d45a193815174a43a4",
+      "chunks": [
+        {
+          "chunkKey": "e1",
+          "resourceId": "11",
+          "revisionId": "12",
+          "evidenceId": "13",
+          "documentId": "14",
+          "parseRunId": "15",
+          "readingEditionId": "16",
+          "segmentId": null,
+          "quoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "text": "黄芪😀é",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "16",
+            "ranges": [
+              {
+                "blockId": "17",
+                "unitId": "18",
+                "localId": "p1",
+                "start": 0,
+                "end": 5
+              }
+            ]
+          },
+          "kind": "EVIDENCE",
+          "quoteText": "黄芪😀é",
+          "parentQuoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "factKey": null
+        }
+      ],
+      "facts": [],
+      "nodes": [
+        {
+          "resourceId": "11",
+          "revisionId": "12",
+          "knowledgeType": "HERB",
+          "canonicalName": "黄芪",
+          "aliases": [
+            "😀",
+            "",
+            "é"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "kind": "upsert",
+    "name": "boolean-attempt",
+    "valid": false,
+    "input": {
+      "contractVersion": 2,
+      "jobId": "21",
+      "attemptNo": true,
+      "generation": "q1_test",
+      "artifactId": "22",
+      "channel": "VECTOR",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "factHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "batchNo": 1,
+      "batchCount": 1,
+      "batchHash": "7b5467de47fc727a3b27b11db8311746b43afda99d9db4d45a193815174a43a4",
+      "chunks": [
+        {
+          "chunkKey": "e1",
+          "resourceId": "11",
+          "revisionId": "12",
+          "evidenceId": "13",
+          "documentId": "14",
+          "parseRunId": "15",
+          "readingEditionId": "16",
+          "segmentId": null,
+          "quoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "text": "黄芪😀é",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "16",
+            "ranges": [
+              {
+                "blockId": "17",
+                "unitId": "18",
+                "localId": "p1",
+                "start": 0,
+                "end": 5
+              }
+            ]
+          },
+          "kind": "EVIDENCE",
+          "quoteText": "黄芪😀é",
+          "parentQuoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "factKey": null
+        }
+      ],
+      "facts": [],
+      "nodes": [
+        {
+          "resourceId": "11",
+          "revisionId": "12",
+          "knowledgeType": "HERB",
+          "canonicalName": "黄芪",
+          "aliases": [
+            "😀",
+            "",
+            "é"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "kind": "upsert",
+    "name": "unknown-field",
+    "valid": false,
+    "input": {
+      "contractVersion": 2,
+      "jobId": "21",
+      "attemptNo": 1,
+      "generation": "q1_test",
+      "artifactId": "22",
+      "channel": "VECTOR",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "factHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "batchNo": 1,
+      "batchCount": 1,
+      "batchHash": "7b5467de47fc727a3b27b11db8311746b43afda99d9db4d45a193815174a43a4",
+      "chunks": [
+        {
+          "chunkKey": "e1",
+          "resourceId": "11",
+          "revisionId": "12",
+          "evidenceId": "13",
+          "documentId": "14",
+          "parseRunId": "15",
+          "readingEditionId": "16",
+          "segmentId": null,
+          "quoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "text": "黄芪😀é",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "16",
+            "ranges": [
+              {
+                "blockId": "17",
+                "unitId": "18",
+                "localId": "p1",
+                "start": 0,
+                "end": 5
+              }
+            ]
+          },
+          "kind": "EVIDENCE",
+          "quoteText": "黄芪😀é",
+          "parentQuoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "factKey": null
+        }
+      ],
+      "facts": [],
+      "nodes": [
+        {
+          "resourceId": "11",
+          "revisionId": "12",
+          "knowledgeType": "HERB",
+          "canonicalName": "黄芪",
+          "aliases": [
+            "😀",
+            "",
+            "é"
+          ]
+        }
+      ],
+      "runToken": "not-a-secret"
+    }
+  },
+  {
+    "kind": "upsert",
+    "name": "wrong-batch-hash",
+    "valid": false,
+    "input": {
+      "contractVersion": 2,
+      "jobId": "21",
+      "attemptNo": 1,
+      "generation": "q1_test",
+      "artifactId": "22",
+      "channel": "VECTOR",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "factHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "batchNo": 1,
+      "batchCount": 1,
+      "batchHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "chunks": [
+        {
+          "chunkKey": "e1",
+          "resourceId": "11",
+          "revisionId": "12",
+          "evidenceId": "13",
+          "documentId": "14",
+          "parseRunId": "15",
+          "readingEditionId": "16",
+          "segmentId": null,
+          "quoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "text": "黄芪😀é",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "16",
+            "ranges": [
+              {
+                "blockId": "17",
+                "unitId": "18",
+                "localId": "p1",
+                "start": 0,
+                "end": 5
+              }
+            ]
+          },
+          "kind": "EVIDENCE",
+          "quoteText": "黄芪😀é",
+          "parentQuoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "factKey": null
+        }
+      ],
+      "facts": [],
+      "nodes": [
+        {
+          "resourceId": "11",
+          "revisionId": "12",
+          "knowledgeType": "HERB",
+          "canonicalName": "黄芪",
+          "aliases": [
+            "😀",
+            "",
+            "é"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "kind": "upsert",
+    "name": "batch-order",
+    "valid": false,
+    "input": {
+      "contractVersion": 2,
+      "jobId": "21",
+      "attemptNo": 1,
+      "generation": "q1_test",
+      "artifactId": "22",
+      "channel": "VECTOR",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "factHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "batchNo": 2,
+      "batchCount": 1,
+      "batchHash": "7b5467de47fc727a3b27b11db8311746b43afda99d9db4d45a193815174a43a4",
+      "chunks": [
+        {
+          "chunkKey": "e1",
+          "resourceId": "11",
+          "revisionId": "12",
+          "evidenceId": "13",
+          "documentId": "14",
+          "parseRunId": "15",
+          "readingEditionId": "16",
+          "segmentId": null,
+          "quoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "text": "黄芪😀é",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "16",
+            "ranges": [
+              {
+                "blockId": "17",
+                "unitId": "18",
+                "localId": "p1",
+                "start": 0,
+                "end": 5
+              }
+            ]
+          },
+          "kind": "EVIDENCE",
+          "quoteText": "黄芪😀é",
+          "parentQuoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "factKey": null
+        }
+      ],
+      "facts": [],
+      "nodes": [
+        {
+          "resourceId": "11",
+          "revisionId": "12",
+          "knowledgeType": "HERB",
+          "canonicalName": "黄芪",
+          "aliases": [
+            "😀",
+            "",
+            "é"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "kind": "upsert",
+    "name": "quote-hash",
+    "valid": false,
+    "input": {
+      "contractVersion": 2,
+      "jobId": "21",
+      "attemptNo": 1,
+      "generation": "q1_test",
+      "artifactId": "22",
+      "channel": "GRAPH",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "factHash": "87e6b4ae71f96b2ed4f3fb8453e1e63b330584495e64d097f18e76daffa3f8e3",
+      "batchNo": 1,
+      "batchCount": 1,
+      "batchHash": "f9fd0aed0ae8332346f2161d3ef7b9de4332714c240d7885d8dde900c621ea30",
+      "chunks": [
+        {
+          "chunkKey": "e1",
+          "resourceId": "11",
+          "revisionId": "12",
+          "evidenceId": "13",
+          "documentId": "14",
+          "parseRunId": "15",
+          "readingEditionId": "16",
+          "segmentId": null,
+          "quoteHash": "0000000000000000000000000000000000000000000000000000000000000000",
+          "text": "黄芪😀é",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "16",
+            "ranges": [
+              {
+                "blockId": "17",
+                "unitId": "18",
+                "localId": "p1",
+                "start": 0,
+                "end": 5
+              }
+            ]
+          },
+          "kind": "EVIDENCE",
+          "quoteText": "黄芪😀é",
+          "parentQuoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "factKey": null
+        },
+        {
+          "chunkKey": "f1",
+          "resourceId": "11",
+          "revisionId": "12",
+          "evidenceId": "13",
+          "documentId": "14",
+          "parseRunId": "15",
+          "readingEditionId": "16",
+          "segmentId": null,
+          "quoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "text": "黄芪具有补气功效",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "16",
+            "ranges": [
+              {
+                "blockId": "17",
+                "unitId": "18",
+                "localId": "p1",
+                "start": 0,
+                "end": 5
+              }
+            ]
+          },
+          "kind": "FACT",
+          "quoteText": "黄芪😀é",
+          "parentQuoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "factKey": "f1"
+        }
+      ],
+      "facts": [
+        {
+          "factKey": "f1",
+          "sourceResourceId": "11",
+          "sourceRevisionId": "12",
+          "targetResourceId": "31",
+          "targetRevisionId": "32",
+          "relationType": "HAS_EFFECT",
+          "evidenceId": "13",
+          "role": null,
+          "doseText": null
+        }
+      ],
+      "nodes": [
+        {
+          "resourceId": "11",
+          "revisionId": "12",
+          "knowledgeType": "HERB",
+          "canonicalName": "黄芪",
+          "aliases": [
+            "😀",
+            "",
+            "é"
+          ]
+        },
+        {
+          "resourceId": "31",
+          "revisionId": "32",
+          "knowledgeType": "EFFECT",
+          "canonicalName": "补气",
+          "aliases": [
+            "😀",
+            "",
+            "é"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "kind": "upsert",
+    "name": "fact-context",
+    "valid": false,
+    "input": {
+      "contractVersion": 2,
+      "jobId": "21",
+      "attemptNo": 1,
+      "generation": "q1_test",
+      "artifactId": "22",
+      "channel": "GRAPH",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "factHash": "87e6b4ae71f96b2ed4f3fb8453e1e63b330584495e64d097f18e76daffa3f8e3",
+      "batchNo": 1,
+      "batchCount": 1,
+      "batchHash": "8791419ad27b2f1bd67909caabc70722a4a79587019147fd93c6797055fe4d42",
+      "chunks": [
+        {
+          "chunkKey": "e1",
+          "resourceId": "11",
+          "revisionId": "12",
+          "evidenceId": "13",
+          "documentId": "14",
+          "parseRunId": "15",
+          "readingEditionId": "16",
+          "segmentId": null,
+          "quoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "text": "黄芪😀é",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "16",
+            "ranges": [
+              {
+                "blockId": "17",
+                "unitId": "18",
+                "localId": "p1",
+                "start": 0,
+                "end": 5
+              }
+            ]
+          },
+          "kind": "EVIDENCE",
+          "quoteText": "黄芪😀é",
+          "parentQuoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "factKey": null
+        },
+        {
+          "chunkKey": "f1",
+          "resourceId": "11",
+          "revisionId": "12",
+          "evidenceId": "13",
+          "documentId": "14",
+          "parseRunId": "15",
+          "readingEditionId": "16",
+          "segmentId": null,
+          "quoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "text": "黄芪具有补气功效",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "16",
+            "ranges": [
+              {
+                "blockId": "17",
+                "unitId": "18",
+                "localId": "p1",
+                "start": 0,
+                "end": 5
+              }
+            ]
+          },
+          "kind": "FACT",
+          "quoteText": "黄芪😀é",
+          "parentQuoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "factKey": "missing"
+        }
+      ],
+      "facts": [
+        {
+          "factKey": "f1",
+          "sourceResourceId": "11",
+          "sourceRevisionId": "12",
+          "targetResourceId": "31",
+          "targetRevisionId": "32",
+          "relationType": "HAS_EFFECT",
+          "evidenceId": "13",
+          "role": null,
+          "doseText": null
+        }
+      ],
+      "nodes": [
+        {
+          "resourceId": "11",
+          "revisionId": "12",
+          "knowledgeType": "HERB",
+          "canonicalName": "黄芪",
+          "aliases": [
+            "😀",
+            "",
+            "é"
+          ]
+        },
+        {
+          "resourceId": "31",
+          "revisionId": "32",
+          "knowledgeType": "EFFECT",
+          "canonicalName": "补气",
+          "aliases": [
+            "😀",
+            "",
+            "é"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "kind": "upsert",
+    "name": "duplicate-fact",
+    "valid": false,
+    "input": {
+      "contractVersion": 2,
+      "jobId": "21",
+      "attemptNo": 1,
+      "generation": "q1_test",
+      "artifactId": "22",
+      "channel": "GRAPH",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "factHash": "87e6b4ae71f96b2ed4f3fb8453e1e63b330584495e64d097f18e76daffa3f8e3",
+      "batchNo": 1,
+      "batchCount": 1,
+      "batchHash": "32bf04d3796c17902da7bde4744bb688c6da0cf26b20707cf84f1b637444a56d",
+      "chunks": [
+        {
+          "chunkKey": "e1",
+          "resourceId": "11",
+          "revisionId": "12",
+          "evidenceId": "13",
+          "documentId": "14",
+          "parseRunId": "15",
+          "readingEditionId": "16",
+          "segmentId": null,
+          "quoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "text": "黄芪😀é",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "16",
+            "ranges": [
+              {
+                "blockId": "17",
+                "unitId": "18",
+                "localId": "p1",
+                "start": 0,
+                "end": 5
+              }
+            ]
+          },
+          "kind": "EVIDENCE",
+          "quoteText": "黄芪😀é",
+          "parentQuoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "factKey": null
+        },
+        {
+          "chunkKey": "f1",
+          "resourceId": "11",
+          "revisionId": "12",
+          "evidenceId": "13",
+          "documentId": "14",
+          "parseRunId": "15",
+          "readingEditionId": "16",
+          "segmentId": null,
+          "quoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "text": "黄芪具有补气功效",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "16",
+            "ranges": [
+              {
+                "blockId": "17",
+                "unitId": "18",
+                "localId": "p1",
+                "start": 0,
+                "end": 5
+              }
+            ]
+          },
+          "kind": "FACT",
+          "quoteText": "黄芪😀é",
+          "parentQuoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "factKey": "f1"
+        }
+      ],
+      "facts": [
+        {
+          "factKey": "f1",
+          "sourceResourceId": "11",
+          "sourceRevisionId": "12",
+          "targetResourceId": "31",
+          "targetRevisionId": "32",
+          "relationType": "HAS_EFFECT",
+          "evidenceId": "13",
+          "role": null,
+          "doseText": null
+        },
+        {
+          "factKey": "f1",
+          "sourceResourceId": "11",
+          "sourceRevisionId": "12",
+          "targetResourceId": "31",
+          "targetRevisionId": "32",
+          "relationType": "HAS_EFFECT",
+          "evidenceId": "13",
+          "role": null,
+          "doseText": null
+        }
+      ],
+      "nodes": [
+        {
+          "resourceId": "11",
+          "revisionId": "12",
+          "knowledgeType": "HERB",
+          "canonicalName": "黄芪",
+          "aliases": [
+            "😀",
+            "",
+            "é"
+          ]
+        },
+        {
+          "resourceId": "31",
+          "revisionId": "32",
+          "knowledgeType": "EFFECT",
+          "canonicalName": "补气",
+          "aliases": [
+            "😀",
+            "",
+            "é"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "kind": "upsert",
+    "name": "unknown-chunk-field",
+    "valid": false,
+    "input": {
+      "contractVersion": 2,
+      "jobId": "21",
+      "attemptNo": 1,
+      "generation": "q1_test",
+      "artifactId": "22",
+      "channel": "GRAPH",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "factHash": "87e6b4ae71f96b2ed4f3fb8453e1e63b330584495e64d097f18e76daffa3f8e3",
+      "batchNo": 1,
+      "batchCount": 1,
+      "batchHash": "f5048607a60b87809a958587e27505f17c9ec6a72b5667ccaac0e82c9aa19b11",
+      "chunks": [
+        {
+          "chunkKey": "e1",
+          "resourceId": "11",
+          "revisionId": "12",
+          "evidenceId": "13",
+          "documentId": "14",
+          "parseRunId": "15",
+          "readingEditionId": "16",
+          "segmentId": null,
+          "quoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "text": "黄芪😀é",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "16",
+            "ranges": [
+              {
+                "blockId": "17",
+                "unitId": "18",
+                "localId": "p1",
+                "start": 0,
+                "end": 5
+              }
+            ]
+          },
+          "kind": "EVIDENCE",
+          "quoteText": "黄芪😀é",
+          "parentQuoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "factKey": null,
+          "extra": 1
+        },
+        {
+          "chunkKey": "f1",
+          "resourceId": "11",
+          "revisionId": "12",
+          "evidenceId": "13",
+          "documentId": "14",
+          "parseRunId": "15",
+          "readingEditionId": "16",
+          "segmentId": null,
+          "quoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "text": "黄芪具有补气功效",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "16",
+            "ranges": [
+              {
+                "blockId": "17",
+                "unitId": "18",
+                "localId": "p1",
+                "start": 0,
+                "end": 5
+              }
+            ]
+          },
+          "kind": "FACT",
+          "quoteText": "黄芪😀é",
+          "parentQuoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "factKey": "f1"
+        }
+      ],
+      "facts": [
+        {
+          "factKey": "f1",
+          "sourceResourceId": "11",
+          "sourceRevisionId": "12",
+          "targetResourceId": "31",
+          "targetRevisionId": "32",
+          "relationType": "HAS_EFFECT",
+          "evidenceId": "13",
+          "role": null,
+          "doseText": null
+        }
+      ],
+      "nodes": [
+        {
+          "resourceId": "11",
+          "revisionId": "12",
+          "knowledgeType": "HERB",
+          "canonicalName": "黄芪",
+          "aliases": [
+            "😀",
+            "",
+            "é"
+          ]
+        },
+        {
+          "resourceId": "31",
+          "revisionId": "32",
+          "knowledgeType": "EFFECT",
+          "canonicalName": "补气",
+          "aliases": [
+            "😀",
+            "",
+            "é"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "kind": "seal",
+    "name": "seal",
+    "valid": true,
+    "input": {
+      "contractVersion": 2,
+      "jobId": "21",
+      "attemptNo": 1,
+      "generation": "q1_test",
+      "artifactId": "22",
+      "channel": "VECTOR",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "factHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "batchCount": 1
+    }
+  },
+  {
+    "kind": "batchReceipt",
+    "name": "batch-is-not-completion",
+    "valid": true,
+    "input": {
+      "contractVersion": 2,
+      "jobId": "21",
+      "attemptNo": 1,
+      "generation": "q1_test",
+      "artifactId": "22",
+      "channel": "VECTOR",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "factHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "batchCount": 1,
+      "batchNo": 1,
+      "batchHash": "7b5467de47fc727a3b27b11db8311746b43afda99d9db4d45a193815174a43a4",
+      "actualCount": 1,
+      "resultDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    }
+  },
+  {
+    "kind": "indexReceipt",
+    "name": "vector-completion",
+    "valid": true,
+    "input": {
+      "contractVersion": 2,
+      "jobId": "21",
+      "attemptNo": 1,
+      "generation": "q1_test",
+      "artifactId": "22",
+      "channel": "VECTOR",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "factHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "batchCount": 1,
+      "actualCount": 1,
+      "counts": {},
+      "resultDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "model": "text-embedding-v4",
+      "dimensions": 1024
+    }
+  },
+  {
+    "kind": "indexReceipt",
+    "name": "graph-completion",
+    "valid": true,
+    "input": {
+      "contractVersion": 2,
+      "jobId": "21",
+      "attemptNo": 1,
+      "generation": "q1_test",
+      "artifactId": "22",
+      "channel": "GRAPH",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "factHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "batchCount": 1,
+      "actualCount": 4,
+      "counts": {
+        "knowledgeNodes": 2,
+        "evidenceNodes": 1,
+        "factNodes": 1,
+        "hasEvidenceEdges": 1,
+        "sourceEdges": 1,
+        "targetEdges": 1
+      },
+      "resultDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "model": null,
+      "dimensions": null
+    }
+  },
+  {
+    "kind": "remove",
+    "name": "remove",
+    "valid": true,
+    "input": {
+      "contractVersion": 2,
+      "jobId": "21",
+      "attemptNo": 1,
+      "generation": "q1_test",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "artifactIds": [
+        "22"
+      ]
+    }
+  },
+  {
+    "kind": "remove",
+    "name": "duplicate-artifact",
+    "valid": false,
+    "input": {
+      "contractVersion": 2,
+      "jobId": "21",
+      "attemptNo": 1,
+      "generation": "q1_test",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "artifactIds": [
+        "22",
+        "22"
+      ]
+    }
+  },
+  {
+    "kind": "message",
+    "name": "build-reference",
+    "valid": true,
+    "input": {
+      "schemaVersion": 1,
+      "namespace": "q1_test",
+      "dispatchId": "41",
+      "dispatchVersion": 1,
+      "jobId": "21",
+      "jobType": "VECTOR_INDEX",
+      "generationId": "42",
+      "targetId": "43",
+      "targetEpoch": 1,
+      "traceId": "synthetic_1"
+    }
+  },
+  {
+    "kind": "message",
+    "name": "remove-reference",
+    "valid": true,
+    "input": {
+      "schemaVersion": 1,
+      "namespace": "q1_test",
+      "dispatchId": "41",
+      "dispatchVersion": 1,
+      "jobId": "21",
+      "jobType": "REMOVE_INDEX",
+      "generationId": "42",
+      "targetId": null,
+      "targetEpoch": null,
+      "traceId": "synthetic_1"
+    }
+  },
+  {
+    "kind": "message",
+    "name": "invalid-runToken",
+    "valid": false,
+    "input": {
+      "schemaVersion": 1,
+      "namespace": "q1_test",
+      "dispatchId": "41",
+      "dispatchVersion": 1,
+      "jobId": "21",
+      "jobType": "VECTOR_INDEX",
+      "generationId": "42",
+      "targetId": "43",
+      "targetEpoch": 1,
+      "traceId": "synthetic_1",
+      "runToken": "forbidden"
+    }
+  },
+  {
+    "kind": "message",
+    "name": "invalid-namespace",
+    "valid": false,
+    "input": {
+      "schemaVersion": 1,
+      "namespace": "bad:*",
+      "dispatchId": "41",
+      "dispatchVersion": 1,
+      "jobId": "21",
+      "jobType": "VECTOR_INDEX",
+      "generationId": "42",
+      "targetId": "43",
+      "targetEpoch": 1,
+      "traceId": "synthetic_1"
+    }
+  },
+  {
+    "kind": "message",
+    "name": "invalid-dispatchId",
+    "valid": false,
+    "input": {
+      "schemaVersion": 1,
+      "namespace": "q1_test",
+      "dispatchId": true,
+      "dispatchVersion": 1,
+      "jobId": "21",
+      "jobType": "VECTOR_INDEX",
+      "generationId": "42",
+      "targetId": "43",
+      "targetEpoch": 1,
+      "traceId": "synthetic_1"
+    }
+  },
+  {
+    "kind": "message",
+    "name": "invalid-dispatchVersion",
+    "valid": false,
+    "input": {
+      "schemaVersion": 1,
+      "namespace": "q1_test",
+      "dispatchId": "41",
+      "dispatchVersion": true,
+      "jobId": "21",
+      "jobType": "VECTOR_INDEX",
+      "generationId": "42",
+      "targetId": "43",
+      "targetEpoch": 1,
+      "traceId": "synthetic_1"
+    }
+  },
+  {
+    "kind": "message",
+    "name": "invalid-targetId",
+    "valid": false,
+    "input": {
+      "schemaVersion": 1,
+      "namespace": "q1_test",
+      "dispatchId": "41",
+      "dispatchVersion": 1,
+      "jobId": "21",
+      "jobType": "VECTOR_INDEX",
+      "generationId": "42",
+      "targetId": null,
+      "targetEpoch": 1,
+      "traceId": "synthetic_1"
+    }
+  },
+  {
+    "kind": "message",
+    "name": "invalid-jobType",
+    "valid": false,
+    "input": {
+      "schemaVersion": 1,
+      "namespace": "q1_test",
+      "dispatchId": "41",
+      "dispatchVersion": 1,
+      "jobId": "21",
+      "jobType": "PARSE",
+      "generationId": "42",
+      "targetId": "43",
+      "targetEpoch": 1,
+      "traceId": "synthetic_1"
+    }
+  },
+  {
+    "kind": "message",
+    "name": "invalid-generationId",
+    "valid": false,
+    "input": {
+      "schemaVersion": 1,
+      "namespace": "q1_test",
+      "dispatchId": "41",
+      "dispatchVersion": 1,
+      "jobId": "21",
+      "jobType": "VECTOR_INDEX",
+      "generationId": "9223372036854775808",
+      "targetId": "43",
+      "targetEpoch": 1,
+      "traceId": "synthetic_1"
+    }
+  },
+  {
+    "kind": "upsert",
+    "name": "unicode-blank-name",
+    "valid": false,
+    "input": {
+      "contractVersion": 2,
+      "jobId": "21",
+      "attemptNo": 1,
+      "generation": "q1_test",
+      "artifactId": "22",
+      "channel": "VECTOR",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "factHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "batchNo": 1,
+      "batchCount": 1,
+      "batchHash": "dc7f4e32c898b74382f0bf2a29b9338cc97a313107a59aa53247ecf798e7a6e4",
+      "chunks": [
+        {
+          "chunkKey": "e1",
+          "resourceId": "11",
+          "revisionId": "12",
+          "evidenceId": "13",
+          "documentId": "14",
+          "parseRunId": "15",
+          "readingEditionId": "16",
+          "segmentId": null,
+          "quoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "text": "黄芪😀é",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "16",
+            "ranges": [
+              {
+                "blockId": "17",
+                "unitId": "18",
+                "localId": "p1",
+                "start": 0,
+                "end": 5
+              }
+            ]
+          },
+          "kind": "EVIDENCE",
+          "quoteText": "黄芪😀é",
+          "parentQuoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "factKey": null
+        }
+      ],
+      "facts": [],
+      "nodes": [
+        {
+          "resourceId": "11",
+          "revisionId": "12",
+          "knowledgeType": "HERB",
+          "canonicalName": " ",
+          "aliases": [
+            "😀",
+            "",
+            "é"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "kind": "removalReceipt",
+    "name": "exact-removal-receipt",
+    "valid": true,
+    "input": {
+      "contractVersion": 2,
+      "jobId": "21",
+      "attemptNo": 1,
+      "generation": "q1_test",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "items": [
+        {
+          "artifactId": "22",
+          "status": "DELETED",
+          "errorCode": null
+        },
+        {
+          "artifactId": "23",
+          "status": "ABSENT",
+          "errorCode": null
+        }
+      ]
+    }
+  },
+  {
+    "kind": "removalReceipt",
+    "name": "partial-error",
+    "valid": true,
+    "input": {
+      "contractVersion": 2,
+      "jobId": "21",
+      "attemptNo": 1,
+      "generation": "q1_test",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "items": [
+        {
+          "artifactId": "22",
+          "status": "ERROR",
+          "errorCode": "STORE_UNAVAILABLE"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "removalReceipt",
+    "name": "duplicate-item",
+    "valid": false,
+    "input": {
+      "contractVersion": 2,
+      "jobId": "21",
+      "attemptNo": 1,
+      "generation": "q1_test",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "items": [
+        {
+          "artifactId": "22",
+          "status": "DELETED",
+          "errorCode": null
+        },
+        {
+          "artifactId": "22",
+          "status": "DELETED",
+          "errorCode": null
+        }
+      ]
+    }
+  },
+  {
+    "kind": "removalReceipt",
+    "name": "missing-error",
+    "valid": false,
+    "input": {
+      "contractVersion": 2,
+      "jobId": "21",
+      "attemptNo": 1,
+      "generation": "q1_test",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "items": [
+        {
+          "artifactId": "22",
+          "status": "ERROR",
+          "errorCode": null
+        }
+      ]
+    }
+  }
+]

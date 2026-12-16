@@ -31,7 +31,7 @@ public class SecurityConfiguration {
     @Bean java.time.Clock securityClock() { return java.time.Clock.systemUTC(); }
     @Bean PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(12); }
     @Bean SecurityFilterChain security(HttpSecurity http,SecurityProperties properties,IdentityMapper mapper,
-                                       TokenService tokens,ObjectMapper json) throws Exception {
+                                       TokenService tokens,ObjectMapper json,cn.tcm.platform.qa.application.IndexJobs indexJobs,org.springframework.core.env.Environment environment) throws Exception {
         var cors=new CorsConfiguration();cors.setAllowedOrigins(properties.allowedOrigins());
         cors.setAllowedMethods(List.of("GET","POST","PATCH","PUT","DELETE","OPTIONS"));
         cors.setAllowedHeaders(List.of("Authorization","Content-Type","X-CSRF-Token","Idempotency-Key"));
@@ -44,7 +44,9 @@ public class SecurityConfiguration {
                         .accessDeniedHandler((req,res,e)->error(json,res,403,"FORBIDDEN","没有执行此操作的权限")))
                 .authorizeHttpRequests(c->c.requestMatchers("/actuator/health","/actuator/health/liveness","/actuator/health/readiness",
                         "/internal/v1/source-inputs/*","/api/v1/auth/register","/api/v1/auth/login","/api/v1/auth/refresh","/api/v1/auth/logout","/api/v1/capabilities").permitAll()
+                        .requestMatchers(req->"POST".equals(req.getMethod())&&cn.tcm.platform.qa.infrastructure.IndexInternalAuthenticationFilter.PATH.matcher(req.getRequestURI()).matches()).permitAll()
                         .anyRequest().authenticated())
+                .addFilterBefore(new cn.tcm.platform.qa.infrastructure.IndexInternalAuthenticationFilter(environment.getRequiredProperty("tcm.ai.internal-token"),indexJobs),UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(new OncePerRequestFilter() {
                     @Override protected void doFilterInternal(HttpServletRequest req,HttpServletResponse res,FilterChain chain) throws ServletException,IOException {
                         // origin/CSRF 校验。

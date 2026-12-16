@@ -16,6 +16,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(properties="tcm.jobs.enabled=false") @Transactional
 class KnowledgeProposalIntegrationTest {
+    @Autowired cn.tcm.platform.qa.infrastructure.IndexRepository indexLedger;
+    @Autowired cn.tcm.platform.qa.infrastructure.IndexRedisProperties indexRedis;
     @Autowired ContentSupport c;@Autowired KnowledgeProposals proposals;@Autowired org.springframework.transaction.PlatformTransactionManager transactions;
     record Fixture(long owner,long contributor,long other,long reviewer,long document,long resource,long base,KnowledgeInput input){}
     long user(String role){String uuid=UUID.randomUUID().toString().replace("-","");long user=c.insert("INSERT INTO sys_users(username,password_hash,nickname) VALUES(?,?,'提案专项')","proposal_"+uuid,"unused-test-hash");c.db.update("INSERT INTO sys_user_roles(user_id,role_id) SELECT ?,id FROM sys_roles WHERE code IN ('LEARNER',?)",user,role);return user;}
@@ -50,10 +52,12 @@ class KnowledgeProposalIntegrationTest {
     }
     @Test void firstPublicationWinsBaselineAndNeverChangesOriginalOwner(){
         var f=fixture();long first=create(f),second=create(f);submit(f,first);submit(f,second);
+        var config=new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode().put("contractVersion",2).put("namespace",indexRedis.namespace()).put("providerCode","synthetic").put("embeddingModel","synthetic").put("embeddingDimensions",1024).put("embeddingDistance","cosine").put("chunkVersion","v2").put("factTemplateVersion","v2").put("graphProjectionVersion","v2");
+        indexLedger.createGeneration("publication_"+UUID.randomUUID().toString().replace("-",""),config);
         long revision=proposals.approve(f.reviewer(),first);assertNotEquals(f.base(),revision);assertEquals(f.owner(),c.db.queryForObject("SELECT owner_id FROM content_resources WHERE id=?",Long.class,f.resource()));
         assertEquals(f.contributor(),c.db.queryForObject("SELECT created_by FROM content_revisions WHERE id=?",Long.class,revision));assertEquals("提案标题",c.db.queryForObject("SELECT title FROM content_revisions WHERE id=?",String.class,revision));
         assertEquals(409,assertThrows(ApiException.class,()->proposals.approve(f.reviewer(),second)).status);assertEquals(2L,c.count("SELECT COUNT(*) FROM content_revisions WHERE resource_id=?",f.resource()));
-        assertEquals(0L,c.count("SELECT COUNT(*) FROM async_jobs WHERE revision_id=? AND job_type IN ('VECTOR_INDEX','GRAPH_SYNC')",revision));
+        assertEquals(2L,c.count("SELECT COUNT(*) FROM async_jobs WHERE revision_id=? AND JSON_EXTRACT(payload,'$.contractVersion')=2",revision));
     }
     @Test void invalidatedEvidenceBlocksSubmissionAndWithdrawLeavesFormalSnapshot(){
         var f=fixture();long proposal=create(f);c.db.update("UPDATE source_documents SET availability='SUSPENDED' WHERE id=?",f.document());assertThrows(ApiException.class,()->submit(f,proposal));

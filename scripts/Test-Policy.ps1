@@ -19,6 +19,7 @@ function New-TestPlan {
         elseif ($chain) { $backend = @('IdentityIntegrationTest','PersonalCenterIntegrationTest','CommunityWorkflowIntegrationTest','CommunityArticleIntegrationTest','CommunityWriteGuardIntegrationTest','CommunityConcurrencyTest','SourceWorkflowIntegrationTest','SourceReadingIntegrationTest','SourceProcessingIntegrationTest','ScienceResourceIntegrationTest','ScienceReviewIntegrationTest','SciencePublicationIntegrationTest','ScienceNotificationRollbackIntegrationTest','ScienceSafetyIntegrationTest','ScienceConcurrencyIntegrationTest','ScienceReaderTest','ScienceMigrationTest','SourceParserBundleTest','SourceObjectStoreTest','SourceStorageMigrationTest','SourceFileMetadataTest','SourceValidationV2Test','EpubValidationTest','KnowledgeWorkflowIntegrationTest','KnowledgeProposalIntegrationTest','ProfessionalAuthorizationIntegrationTest','KnowledgeTaxonomyIntegrationTest','KnowledgeTaxonomyMigrationTest') }
     }
     if ($chain -and 'backend' -in $Layers -and $backend -notcontains '*') { $backend += @('ScienceRiskRulesTest','SourceArchiveTest','P6MigrationVerificationTest','CommunityTopicIntegrationTest','CommunityReportIntegrationTest','CommunityReportMigrationTest','CommunityReportConcurrencyTest','CommunityDecisionIntegrationTest','CommunityDecisionConcurrencyTest','CommunityGovernanceMigrationTest','GovernanceNotificationIntegrationTest','GovernanceTimePolicyTest','CommunityRiskEvaluatorTest','CommunityRiskMigrationTest','CommunityRiskPolicyIntegrationTest','CommunityRiskSubmissionIntegrationTest','CommunityRiskReviewIntegrationTest','CommunityRiskConcurrencyTest','CommunityCircleIntegrationTest','CommunityCircleMigrationTest') }
+    if ($chain -and 'backend' -in $Layers -and $backend -notcontains '*') { $backend += @('RagEligibilityIntegrationTest','IndexDispatchIntegrationTest','IndexSnapshotIntegrationTest','IndexPublicationIntegrationTest','IndexInvalidationIntegrationTest','IndexLegacyJobsIntegrationTest','IndexJobLeaseIntegrationTest','IndexCommitIntegrationTest','IndexRealPipelineIntegrationTest','IndexGenerationIntegrationTest','IndexSummaryCacheIntegrationTest','IndexRedisConnectionsIntegrationTest','IndexJobsAdminIntegrationTest','IndexInternalApiIntegrationTest','IndexStreamsIntegrationTest','IndexSchedulerTest') }
     if ('frontend' -in $Layers) {
         if ($global -or $future.Count -gt 0) { $front = @('*') }
         elseif ($chain) { $front = @('src/modules/community','src/modules/account','src/modules/knowledge','src/shared/api/client.test.ts','src/router/access.test.ts') }
@@ -27,18 +28,19 @@ function New-TestPlan {
     [pscustomobject][ordered]@{
         modules = @($Modules | Sort-Object -Unique); layers = @($Layers | Sort-Object -Unique)
         backend = $backend; frontend = $front; ai = $ai; buildFrontend = ($front.Count -gt 0)
-        workflow = $false; permissionAudit = $false; paths = @(); reasons = @('Selected layers are explicit; inspect consumers before narrowing. Shared-resource modules expand as one regression cluster.')
+        workflow = $false; permissionAudit = $false; qaTools = $false; paths = @(); reasons = @('Selected layers are explicit; inspect consumers before narrowing. Shared-resource modules expand as one regression cluster.')
         manual = @('Review changed behavior and consumers. For auth/session, routing, upload or publication changes run affected real-browser scenarios; record any unverified coverage.')
-        missingCoverage = @($future | ForEach-Object { "$_ has no implemented dedicated suite; baseline regressions do not verify its proposed features." })
+        missingCoverage = @($future | ForEach-Object { if($_ -eq 'qa'){'qa has Q0 and Q1 contract/ledger/transport/snapshot/event/lease/internal-auth suites; store execution, commit and generation tests exist; retrieval, sessions and streaming remain unimplemented.'}else{"$_ has no implemented dedicated suite; baseline regressions do not verify its proposed features."} })
     }
 }
 
 function Get-ChangedTestPlan {
     param([string[]]$Paths)
-    $modules = @(); $layers = @(); $reasons = @(); $workflow = $false; $permissionAudit = $false
+    $modules = @(); $layers = @(); $reasons = @(); $workflow = $false; $permissionAudit = $false; $qaTools = $false
     foreach ($raw in $Paths) {
         $path = $raw.Replace('\','/')
         if ($path -match '^contracts/') { $modules += 'all'; $layers += @('backend','frontend','ai'); $reasons += "Contract: $path" }
+        elseif ($path -match '^scripts/(qa_isolation|probe_qa|dev_redis|run_q1_dispatch_acceptance|run_q1_migration_acceptance|run_q1_vector_acceptance|run_q1_pipeline)\.py$' -or $path -match '^scripts/(test-qa-isolated|probe-qa)\.ps1$' -or $path -match '^scripts/tests/(test_qa_.+\.py|qa-.+\.Tests\.ps1)$') { $workflow = $true; $qaTools = $true; $modules += 'all'; $layers += @('backend','frontend','ai'); $reasons += "QA isolation/probe/infrastructure tool: $path" }
         elseif ($path -in @('scripts/role_permission_cutover.py','scripts/tests/test_role_permission_cutover.py','scripts/role_permission_audit.py','scripts/generate_p6_verification.py','scripts/tests/test_role_permission_audit.py','scripts/tests/test_role_permission_verification.py')) { $workflow = $true; $permissionAudit = $true; $reasons += "Role permission verification/cutover tool: $path" }
         elseif ($path -match '^scripts/(Test-Policy|Invoke-TestPlan|test-module|test-changed|check-env)\.ps1$' -or $path -eq 'scripts/tests/workflow.Tests.ps1') { $workflow = $true }
         elseif ($path -match '^scripts/(dev|Dev-Ports|Import-DevEnvironment)\.ps1$') { $workflow = $true; $modules += 'all'; $layers += @('backend','frontend','ai'); $reasons += "Shared development environment and port wiring: $path" }
@@ -65,7 +67,7 @@ function Get-ChangedTestPlan {
         else { $modules += 'all'; $layers += @('backend','frontend','ai'); $reasons += "Unmapped/shared configuration or schema: $path" }
     }
     $plan = New-TestPlan -Modules @($modules | Sort-Object -Unique) -Layers @($layers | Sort-Object -Unique)
-    $plan.paths = @($Paths | Sort-Object -Unique); $plan.workflow = $workflow; $plan.permissionAudit = $permissionAudit
+    $plan.paths = @($Paths | Sort-Object -Unique); $plan.workflow = $workflow; $plan.permissionAudit = $permissionAudit; $plan.qaTools = $qaTools
     $plan.reasons = @($reasons)
     if ($modules.Count -eq 0) { $plan.reasons += 'Documentation/workflow-only change: no business suite selected; validate links, claims and workflow tests.' }
     else { $plan.reasons += 'Expanded by shared tables, publication/evidence rules and consumers; inspect diff for additional dynamic dependencies.' }

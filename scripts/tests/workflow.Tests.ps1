@@ -159,12 +159,49 @@ New-Item -ItemType Directory -Path (Join-Path $environmentFixture 'scripts'),(Jo
 foreach ($file in @('Dev-Ports.ps1','Import-DevEnvironment.ps1')) { Copy-Item -LiteralPath (Join-Path $scriptsRoot $file) -Destination (Join-Path $environmentFixture "scripts/$file") }
 @{port=12345;password='fixture-only'} | ConvertTo-Json | Set-Content (Join-Path $environmentFixture 'runtime/dev-mysql.json')
 @{jwt='fixture-only';internal='fixture-only'} | ConvertTo-Json | Set-Content (Join-Path $environmentFixture 'runtime/dev-secrets.json')
+@('AI_EMBEDDING_PROVIDER_CODE=fixture-provider','AI_FACT_TEMPLATE_VERSION=fixture-facts','AI_INTERNAL_TOKEN=must-not-import') | Set-Content (Join-Path $environmentFixture 'runtime/qa.env')
+$env:AI_EMBEDDING_PROVIDER_CODE='process-provider'
+[Environment]::SetEnvironmentVariable('AI_FACT_TEMPLATE_VERSION',$null,'Process')
 $env:SERVER_ADDRESS='::'
 & {
     . (Join-Path $environmentFixture 'scripts/Import-DevEnvironment.ps1') -BackendPort 18085 -FrontendPort 15178 -AiPort 18005
     Assert ($env:SERVER_ADDRESS -eq '127.0.0.1' -and $env:SERVER_PORT -eq '18085') 'environment pins IPv4 loopback and selected backend'
     Assert ($env:BACKEND_URL -eq 'http://127.0.0.1:18085' -and $env:AI_BACKEND_URL -eq $env:BACKEND_URL) 'frontend proxy and AI callback use same backend'
     Assert ($env:AI_BASE_URL -eq 'http://127.0.0.1:18005' -and $env:ALLOWED_ORIGINS -eq 'http://localhost:15178,http://127.0.0.1:15178') 'AI endpoint and allowed origins follow selected profile'
+    Assert ($env:AI_EMBEDDING_PROVIDER_CODE -eq 'process-provider' -and $env:AI_FACT_TEMPLATE_VERSION -eq 'fixture-facts') 'Q1 config imports keep process precedence and allow fixed fact-template version'
+    Assert ($env:AI_INTERNAL_TOKEN -ne 'must-not-import') 'QA model file cannot replace application identity'
 }
+$qaPlan=Get-ChangedTestPlan @('scripts/qa_isolation.py','scripts/probe-qa.ps1')
+Assert ($qaPlan.qaTools -and $qaPlan.workflow -and $qaPlan.backend -contains '*') 'QA tooling retains safety regressions and actual tool tests'
+$qaPlan=New-TestPlan @('qa')
+ $pipelinePlan=Get-ChangedTestPlan @('scripts/run_q1_pipeline.py')
+ Assert ($pipelinePlan.qaTools -and $pipelinePlan.workflow -and $pipelinePlan.backend -contains '*') 'isolated pipeline runner selects shared regression'
+ $vectorPlan=Get-ChangedTestPlan @('scripts/run_q1_vector_acceptance.py')
+ Assert ($vectorPlan.qaTools -and $vectorPlan.workflow -and $vectorPlan.backend -contains '*') 'isolated vector acceptance runner retains conservative shared coverage'
+Assert ($qaPlan.missingCoverage[0] -match 'Q0.*streaming.*unimplemented') 'Q0 suites do not masquerade as implemented conversation/streaming'
+$sharedQa=New-TestPlan @('knowledge')
+Assert ($sharedQa.backend -contains 'RagEligibilityIntegrationTest') 'shared evidence changes select strict RAG gate'
+Assert ($sharedQa.backend -contains 'IndexDispatchIntegrationTest') 'shared job tables select Q1 outbox transaction and fencing regressions'
+foreach ($suite in @('IndexSnapshotIntegrationTest','IndexPublicationIntegrationTest','IndexInvalidationIntegrationTest','IndexLegacyJobsIntegrationTest','IndexJobLeaseIntegrationTest','IndexCommitIntegrationTest','IndexRealPipelineIntegrationTest','IndexGenerationIntegrationTest','IndexSummaryCacheIntegrationTest','IndexRedisConnectionsIntegrationTest','IndexJobsAdminIntegrationTest','IndexInternalApiIntegrationTest','IndexStreamsIntegrationTest','IndexSchedulerTest')) { Assert ($sharedQa.backend -contains $suite) "shared publication and rights changes select $suite" }
+$redisPlan=Get-ChangedTestPlan @('scripts/dev_redis.py','scripts/tests/test_qa_redis_infrastructure.py')
+Assert ($redisPlan.qaTools -and $redisPlan.workflow -and $redisPlan.backend -contains '*') 'Redis infrastructure changes execute tool and shared regressions'
+@('INDEX_REDIS_CACHE_ENABLED=true','INDEX_REDIS_CACHE_PASSWORD=fixture-redis-only','INDEX_REDIS_CACHE_PROBE_PASSWORD=must-not-import','DB_PASSWORD=must-not-import') | Set-Content (Join-Path $environmentFixture 'runtime/index-redis.env')
+$env:INDEX_REDIS_CACHE_ENABLED='false'
+[Environment]::SetEnvironmentVariable('INDEX_REDIS_CACHE_PASSWORD',$null,'Process')
+[Environment]::SetEnvironmentVariable('INDEX_REDIS_CACHE_PROBE_PASSWORD',$null,'Process')
+. (Join-Path $environmentFixture 'scripts/Import-DevEnvironment.ps1') -BackendPort 18085 -FrontendPort 15178 -AiPort 18005
+Assert ($env:INDEX_REDIS_CACHE_ENABLED -eq 'false' -and $env:INDEX_REDIS_CACHE_PASSWORD -eq 'fixture-redis-only') 'Redis process values win and allowed application credential imports'
+Assert (-not $env:INDEX_REDIS_CACHE_PROBE_PASSWORD -and $env:DB_PASSWORD -eq 'fixture-only') 'Redis probe and datasource credentials cannot enter application via Redis file'
+$dispatchPlan=Get-ChangedTestPlan @('scripts/run_q1_dispatch_acceptance.py')
+Assert ($dispatchPlan.qaTools -and $dispatchPlan.workflow -and $dispatchPlan.backend -contains '*') 'Q1 real transport runner keeps tools and shared regressions'
+$migrationPlan=Get-ChangedTestPlan @('scripts/run_q1_migration_acceptance.py')
+Assert ($migrationPlan.qaTools -and $migrationPlan.workflow -and $migrationPlan.backend -contains '*') 'private Linux migration fallback keeps safety coverage'
+@('INDEX_JOBS_ENABLED=true','INDEX_CONFIG_HASH=ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff','INDEX_RELAY_DELAY_MS=1500','INDEX_REDIS_STREAMS_PROBE_PASSWORD=must-not-import') | Set-Content (Join-Path $environmentFixture 'runtime/index-redis.env')
+$env:INDEX_JOBS_ENABLED='false'
+[Environment]::SetEnvironmentVariable('INDEX_CONFIG_HASH',$null,'Process')
+[Environment]::SetEnvironmentVariable('INDEX_RELAY_DELAY_MS',$null,'Process')
+. (Join-Path $environmentFixture 'scripts/Import-DevEnvironment.ps1') -BackendPort 18085 -FrontendPort 15178 -AiPort 18005
+Assert ($env:INDEX_JOBS_ENABLED -eq 'false') 'relay process switch cannot be overwritten by local file'
+Assert ($env:INDEX_CONFIG_HASH -eq ('f'*64) -and $env:INDEX_RELAY_DELAY_MS -eq '1500' -and -not $env:INDEX_REDIS_STREAMS_PROBE_PASSWORD) 'relay hash and delay import without probe credentials'
 Write-Host "Workflow checks passed: $script:assertions assertions. Fixtures: $fixture"
 

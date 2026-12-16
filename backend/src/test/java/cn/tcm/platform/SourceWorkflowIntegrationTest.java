@@ -188,7 +188,7 @@ class SourceWorkflowIntegrationTest {
         JsonNode impact=body(reviewer,"POST","/api/v1/source-documents/"+doc+"/suspend",Map.of("reason","来源存在勘误"),200);
         assertThat(impact.path("affectedResources").get(0).path("id").asText()).isEqualTo(""+resource);
         assertThat(db.queryForObject("SELECT visibility_status FROM content_resources WHERE id=?",String.class,resource)).isEqualTo("SUSPENDED");
-        assertThat(db.queryForObject("SELECT COUNT(*) FROM async_jobs WHERE document_id=? AND job_type='REMOVE_INDEX' AND status='QUEUED'",Long.class,doc)).isEqualTo(1L);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM async_jobs WHERE JSON_UNQUOTE(JSON_EXTRACT(payload,'$.resourceId'))=? AND JSON_EXTRACT(payload,'$.intentVersion')=1 AND last_error='WAITING_FOR_GENERATION'",Long.class,Long.toString(resource))).isEqualTo(1L);
     }
     @Test void reuploadingIdenticalBytesPreservesFrozenSourceFilename() throws Exception {
         User a=user("CONTRIBUTOR");String content="文件名冻结 "+UUID.randomUUID();

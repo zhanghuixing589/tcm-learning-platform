@@ -16,6 +16,7 @@ import static cn.tcm.platform.content.ContentSupport.*;
 // 审核服务：来源、知识和普通文章分别检查相应权限与目标状态。
 @Service
 public class ReviewService {
+    private final cn.tcm.platform.qa.application.IndexEvents indexEvents;
     private final ContentSupport c;
     private final cn.tcm.platform.science.application.ScienceReviewService science;
     private final cn.tcm.platform.identity.application.ProfessionalAuthorizationService professional;
@@ -28,7 +29,8 @@ public class ReviewService {
     private final TransactionTemplate articleReview;
 
     public ReviewService(ContentSupport c, KnowledgeService knowledge, CommunityArticleService articles,
-                         PlatformTransactionManager transactions,cn.tcm.platform.source.application.SourceService sources,cn.tcm.platform.source.infrastructure.SourceReadingData readingData,cn.tcm.platform.knowledge.application.KnowledgeProposals proposals,cn.tcm.platform.identity.application.ProfessionalAuthorizationService professional,cn.tcm.platform.science.application.ScienceReviewService science) {
+                         PlatformTransactionManager transactions,cn.tcm.platform.source.application.SourceService sources,cn.tcm.platform.source.infrastructure.SourceReadingData readingData,cn.tcm.platform.knowledge.application.KnowledgeProposals proposals,cn.tcm.platform.identity.application.ProfessionalAuthorizationService professional,cn.tcm.platform.science.application.ScienceReviewService science,cn.tcm.platform.qa.application.IndexEvents indexEvents) {
+        this.indexEvents=indexEvents;
         this.c = c;this.professional=professional;this.science=science;
         this.knowledge = knowledge;
         this.articles = articles;
@@ -203,13 +205,14 @@ public class ReviewService {
                         UPDATE content_resources SET published_revision_id=?,visibility_status='PUBLISHED',
                             published_at=COALESCE(published_at,UTC_TIMESTAMP(3)),suspended_reason=NULL,lock_version=lock_version+1 WHERE id=?
                         """, revision, resource);
-                if(knowledge.indexable(revision)){c.job("VECTOR_INDEX", revision, "v1");c.job("GRAPH_SYNC", revision, "v1");}
+                indexEvents.resourceChanged(resource,"review-approved:"+id);
             }
         } else {
             if (!"IN_REVIEW".equals(target.get("review_state"))) throw ApiException.conflict("来源状态已变化");
             if (approved && !"ACTIVE".equals(target.get("availability"))) throw ApiException.conflict("停用来源不能通过审核");
             if(approved)approveSource(target,input);
             c.db.update("UPDATE source_documents SET review_state=? WHERE id=?", input.decision(), t.get("document_id"));
+            if(approved)indexEvents.documentChanged(number(t.get("document_id")),"source-approved:"+id);
         }
         c.db.update("""
                 UPDATE review_tasks SET status=?,reviewer_id=?,review_note=?,reviewed_at=UTC_TIMESTAMP(3),

@@ -20,6 +20,7 @@ import java.util.UUID;
 //身份与权限相关服务：注册、登录、登出、刷新令牌、修改资料、用户管理、角色申请与审批
 @Service
 public class IdentityService {
+    private final cn.tcm.platform.qa.application.IndexEvents indexEvents;
     private final IdentityMapper mapper; //DB
     private final PasswordEncoder passwords; //密码加密
     private final TokenService tokens; //令牌服务
@@ -28,7 +29,8 @@ public class IdentityService {
     private final CommunitySectionRepository community;
     private final String unknownUserHash; //未知用户哈希
     public record Issued(AuthView body,String refresh,long refreshMaxAgeSeconds) {}
-    public IdentityService(IdentityMapper mapper,PasswordEncoder passwords,TokenService tokens,SecurityProperties properties,Clock clock,CommunitySectionRepository community) {
+    public IdentityService(IdentityMapper mapper,PasswordEncoder passwords,TokenService tokens,SecurityProperties properties,Clock clock,CommunitySectionRepository community,cn.tcm.platform.qa.application.IndexEvents indexEvents) {
+        this.indexEvents=indexEvents;
         this.mapper=mapper;this.passwords=passwords;this.tokens=tokens;this.properties=properties;
         this.clock=clock;
         this.community=community;
@@ -138,6 +140,7 @@ public class IdentityService {
             if("DISABLED".equals(input.status())) community.removeDisabledAccount(actor,id);
             mapper.status(id,input.status());
             mapper.revokeUser(id);
+            indexEvents.ownerChanged(id,"owner-status:"+id+":"+(user.credentialVersion+1));
             audit(actor,"USER_STATUS_CHANGED","USER",id);
         }
         return me(id);

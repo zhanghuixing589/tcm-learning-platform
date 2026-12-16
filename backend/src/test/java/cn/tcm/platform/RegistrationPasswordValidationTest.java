@@ -39,7 +39,7 @@ class RegistrationPasswordValidationTest {
     void directServiceCallsRejectInvalidPasswordBeforeAccessingDatabase(String password) {
         IdentityMapper mapper=mock(IdentityMapper.class);
         var service=new IdentityService(mapper,mock(PasswordEncoder.class),mock(TokenService.class),mock(SecurityProperties.class),java.time.Clock.systemUTC(),
-                mock(cn.tcm.platform.community.infrastructure.CommunitySectionRepository.class));
+                mock(cn.tcm.platform.community.infrastructure.CommunitySectionRepository.class),mock(cn.tcm.platform.qa.application.IndexEvents.class));
         assertThatThrownBy(()->service.register(new IdentityDtos.Register("learner",password,"学习者")))
                 .isInstanceOfSatisfying(ApiException.class,e->assertThat(e.status).isEqualTo(400));
         verifyNoInteractions(mapper);

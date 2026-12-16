@@ -1,5 +1,17 @@
 # 知识中心、药材与方剂
 
+## Q1 检索资格与索引（2026-12-15）
+
+发布和失效继续通过 IndexEvents 写入意图。IndexCommitService、IndexReadFence 及代次检查共同使用 RagEligibility 复核来源、知识及关系端点。任务显示单路成功时仍需等待同快照配对和代次激活。详见[问答模块](qa.md)。
+
+## Q1第三批接入（2026-12-14，本批验收完成）
+
+普通审核与提案批准均保留SQL事件，不再以indexable初筛丢掉发布意图；知识停用同事务撤销当前指针和旧任务，重复停用不推进epoch。严格快照仍以RagEligibility、固定版本名称和SourceReader为依据。 证据见[第三批记录](../workflow/tasks/2026-12-14-q1-batch-three.md)。
+
+## Q0严格RAG证据资格（2026-12-11）
+
+新增application/RagEligibility、domain/RagEvidenceSnapshot、infrastructure/RagEvidenceRepository。require校验当前正式知识、作者/来源、严格用途授权、已审核阅读版和批准覆盖，通过SourceReader重建原文/locator/hash；eligible过滤最多50候选且无跨请求缓存，requireRelation重核真实关系、证据归属及两端版本。公开阅读PublishedKnowledge保持兼容。RagEligibilityIntegrationTest及共享来源/知识测试链纳入Test-Policy；验证与边界见[Q0任务](../workflow/tasks/2026-12-11-core-mainline-q0.md)。
+
 ## P2知识投稿与范围审核（2026-12-01）
 
 KnowledgeService、KnowledgeProposals、KnowledgeReading使用knowledge:submit处理稿件、提案、导入和引用追加。私有草稿/版本/提案及已绑定版本的反馈按有效专业范围过滤，不以旧knowledge:review全局放行；未绑定版本的知识申请只保留本人读取。提交时对冻结正文初判专业主题，投稿页补充、审核页专业预审确认，正式决定检查所需范围并保存授权/分项意见快照。

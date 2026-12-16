@@ -14,10 +14,11 @@ import static cn.tcm.platform.source.infrastructure.SourceRows.*;
 
 @Service
 public class SourceService {
+    private final cn.tcm.platform.qa.application.IndexEvents indexEvents;
     private final SourceAccess access;
     private final SourceRights rights;
     private final ObjectMapper json;
-    public SourceService(SourceAccess access,SourceRights rights,ObjectMapper json){this.access=access;this.rights=rights;this.json=json;}
+    public SourceService(SourceAccess access,SourceRights rights,ObjectMapper json,cn.tcm.platform.qa.application.IndexEvents indexEvents){this.indexEvents=indexEvents;this.access=access;this.rights=rights;this.json=json;}
     public record Input(String fileId,@NotBlank @Size(max=255)String title,@NotBlank String sourceType,@Size(max=255)String author,@Size(max=255)String publisher,@Min(1)@Max(9999)Integer publicationYear,@Size(max=1500)String sourceUrl,@Size(max=10000)String bibliographicNote,@Valid SourceRights.Input rights,Integer lockVersion,Integer expectedVersion){
         public Input(String fileId,String title,String sourceType,String author,String publisher,Integer publicationYear,String sourceUrl,String bibliographicNote){this(fileId,title,sourceType,author,publisher,publicationYear,sourceUrl,bibliographicNote,null,null,null);}
     }
@@ -122,9 +123,10 @@ public class SourceService {
     }
     @Transactional public Map<String,Object> suspend(long user,long id,String reason){access.professional.lockActor(user);access.professional.requireTarget(user,"SOURCE",id);if(reason==null||reason.isBlank()||reason.length()>1000)throw ApiException.invalid("请填写1000字以内停用原因");var d=access.document(user,id,true);if(!"APPROVED".equals(d.get("review_state")))throw ApiException.conflict("只有已审核来源可停用");
         var affected=access.db.queryForList("SELECT DISTINCT r.id,v.id AS revision_id,v.title FROM content_resources r JOIN content_revisions v ON v.id=r.published_revision_id JOIN revision_evidence e ON e.revision_id=v.id WHERE e.document_id=? AND r.visibility_status IN ('PUBLISHED','SUSPENDED') ORDER BY r.id FOR UPDATE",id);
-        access.db.update("UPDATE source_documents SET availability='SUSPENDED' WHERE id=?",id);
+        access.db.update("UPDATE source_documents SET availability='SUSPENDED',lock_version=lock_version+1 WHERE id=? AND availability<>'SUSPENDED'",id);
         String resourceReason="来源停用："+reason.strip();if(resourceReason.length()>1000)resourceReason=resourceReason.substring(0,1000);
-        for(var r:affected){long resource=((Number)r.get("id")).longValue();access.db.update("UPDATE content_resources SET visibility_status='SUSPENDED',suspended_reason=?,lock_version=lock_version+1 WHERE id=?",resourceReason,resource);access.db.update("INSERT INTO async_jobs(job_type,idempotency_key,revision_id,document_id,payload) VALUES('REMOVE_INDEX',?,?,?,JSON_OBJECT('reason','SOURCE_SUSPENDED')) ON DUPLICATE KEY UPDATE id=id","source-suspend:"+id+":"+resource,r.get("revision_id"),id);}
+        if(!"SUSPENDED".equals(d.get("availability")))for(var r:affected){long resource=((Number)r.get("id")).longValue();access.db.update("UPDATE content_resources SET visibility_status='SUSPENDED',suspended_reason=?,lock_version=lock_version+1 WHERE id=?",resourceReason,resource);}
+        if(!"SUSPENDED".equals(d.get("availability")))indexEvents.documentChanged(id,"source-suspend:"+id+":"+d.get("lock_version"));
         access.audit(user,"SOURCE_SUSPEND","SOURCE",id);
         access.db.update("INSERT INTO user_notifications(user_id,event_key,kind,title,body,relative_path) VALUES(?,?,'SOURCE_SUSPENDED','来源资料已停用',?,?) ON DUPLICATE KEY UPDATE event_key=event_key",d.get("submitted_by"),"source-suspend:"+id,reason.strip(),"/contribute/sources/"+id);
         String trace=org.slf4j.MDC.get("traceId");access.db.update("INSERT INTO sys_audit_logs(actor_id,trace_id,action,object_type,object_key,summary) VALUES(?,?,'SOURCE_SUSPEND_REASON','SOURCE',?,JSON_OBJECT('reason',?))",user,trace==null?UUID.randomUUID().toString():trace,Long.toString(id),reason.strip());

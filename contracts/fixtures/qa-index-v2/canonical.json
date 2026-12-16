@@ -1,0 +1,163 @@
+[
+  {
+    "input": {
+      "😀": "emoji",
+      "": "bmp",
+      "text": "黄芪😀é",
+      "offset": 9223372036854775807,
+      "nullable": null,
+      "ok": true
+    },
+    "canonical": "{\"nullable\":null,\"offset\":9223372036854775807,\"ok\":true,\"text\":\"黄芪😀é\",\"\":\"bmp\",\"😀\":\"emoji\"}",
+    "hash": "4ca1e39c9e7b645287970d4b5973dbe27fd9b0cbbd7d60557df0cf60397735e8"
+  },
+  {
+    "input": {
+      "aliases": [
+        "😀",
+        "",
+        "😀",
+        "é"
+      ],
+      "nodes": [
+        {
+          "resourceId": "2",
+          "revisionId": "2"
+        },
+        {
+          "resourceId": "11",
+          "revisionId": "1"
+        }
+      ],
+      "ranges": [
+        {
+          "start": 2,
+          "end": 3
+        },
+        {
+          "start": 0,
+          "end": 1
+        }
+      ]
+    },
+    "canonical": "{\"aliases\":[\"é\",\"\",\"😀\"],\"nodes\":[{\"resourceId\":\"11\",\"revisionId\":\"1\"},{\"resourceId\":\"2\",\"revisionId\":\"2\"}],\"ranges\":[{\"end\":3,\"start\":2},{\"end\":1,\"start\":0}]}",
+    "hash": "c3d403e45989d1900c2ef3c7b3ce16c2bfc152e3da289dd11ab9d58191e9fcc1"
+  },
+  {
+    "input": {
+      "control": "\u0000\u000f\u001f\b\f\r\n\t",
+      "quote": "\"/\\"
+    },
+    "canonical": "{\"control\":\"\\u0000\\u000f\\u001f\\b\\f\\r\\n\\t\",\"quote\":\"\\\"/\\\\\"}",
+    "hash": "0452e2aa72b9213baead43f55e5464c20dd43bc51361e8b3ece772d569b1c746"
+  },
+  {
+    "name": "complete-content-and-fixed-fact-input",
+    "input": {
+      "chunks": [
+        {
+          "chunkKey": "e1",
+          "resourceId": "11",
+          "revisionId": "12",
+          "evidenceId": "13",
+          "documentId": "14",
+          "parseRunId": "15",
+          "readingEditionId": "16",
+          "segmentId": null,
+          "quoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "text": "黄芪😀é",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "16",
+            "ranges": [
+              {
+                "blockId": "17",
+                "unitId": "18",
+                "localId": "p1",
+                "start": 0,
+                "end": 5
+              }
+            ]
+          },
+          "kind": "EVIDENCE",
+          "quoteText": "黄芪😀é",
+          "parentQuoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "factKey": null
+        },
+        {
+          "chunkKey": "f1",
+          "resourceId": "11",
+          "revisionId": "12",
+          "evidenceId": "13",
+          "documentId": "14",
+          "parseRunId": "15",
+          "readingEditionId": "16",
+          "segmentId": null,
+          "quoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "text": "黄芪具有补气功效",
+          "locator": {
+            "schemaVersion": 2,
+            "editionId": "16",
+            "ranges": [
+              {
+                "blockId": "17",
+                "unitId": "18",
+                "localId": "p1",
+                "start": 0,
+                "end": 5
+              }
+            ]
+          },
+          "kind": "FACT",
+          "quoteText": "黄芪😀é",
+          "parentQuoteHash": "affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198",
+          "factKey": "f1"
+        }
+      ],
+      "facts": [
+        {
+          "factKey": "f1",
+          "sourceResourceId": "11",
+          "sourceRevisionId": "12",
+          "targetResourceId": "31",
+          "targetRevisionId": "32",
+          "relationType": "HAS_EFFECT",
+          "evidenceId": "13",
+          "role": null,
+          "doseText": null
+        }
+      ],
+      "nodes": [
+        {
+          "resourceId": "11",
+          "revisionId": "12",
+          "knowledgeType": "HERB",
+          "canonicalName": "黄芪",
+          "aliases": [
+            "😀",
+            "",
+            "é"
+          ]
+        },
+        {
+          "resourceId": "31",
+          "revisionId": "32",
+          "knowledgeType": "EFFECT",
+          "canonicalName": "补气",
+          "aliases": [
+            "😀",
+            "",
+            "é"
+          ]
+        }
+      ],
+      "chunkVersion": "v2",
+      "factTemplateVersion": "v2",
+      "graphProjectionVersion": "v2"
+    },
+    "canonical": "{\"chunkVersion\":\"v2\",\"chunks\":[{\"chunkKey\":\"e1\",\"documentId\":\"14\",\"evidenceId\":\"13\",\"factKey\":null,\"kind\":\"EVIDENCE\",\"locator\":{\"editionId\":\"16\",\"ranges\":[{\"blockId\":\"17\",\"end\":5,\"localId\":\"p1\",\"start\":0,\"unitId\":\"18\"}],\"schemaVersion\":2},\"parentQuoteHash\":\"affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198\",\"parseRunId\":\"15\",\"quoteHash\":\"affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198\",\"quoteText\":\"黄芪😀é\",\"readingEditionId\":\"16\",\"resourceId\":\"11\",\"revisionId\":\"12\",\"segmentId\":null,\"text\":\"黄芪😀é\"},{\"chunkKey\":\"f1\",\"documentId\":\"14\",\"evidenceId\":\"13\",\"factKey\":\"f1\",\"kind\":\"FACT\",\"locator\":{\"editionId\":\"16\",\"ranges\":[{\"blockId\":\"17\",\"end\":5,\"localId\":\"p1\",\"start\":0,\"unitId\":\"18\"}],\"schemaVersion\":2},\"parentQuoteHash\":\"affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198\",\"parseRunId\":\"15\",\"quoteHash\":\"affbe17876861a83818920e7b66d1ddfaa4106823c9fc331ce9e3203a2fa9198\",\"quoteText\":\"黄芪😀é\",\"readingEditionId\":\"16\",\"resourceId\":\"11\",\"revisionId\":\"12\",\"segmentId\":null,\"text\":\"黄芪具有补气功效\"}],\"factTemplateVersion\":\"v2\",\"facts\":[{\"doseText\":null,\"evidenceId\":\"13\",\"factKey\":\"f1\",\"relationType\":\"HAS_EFFECT\",\"role\":null,\"sourceResourceId\":\"11\",\"sourceRevisionId\":\"12\",\"targetResourceId\":\"31\",\"targetRevisionId\":\"32\"}],\"graphProjectionVersion\":\"v2\",\"nodes\":[{\"aliases\":[\"é\",\"\",\"😀\"],\"canonicalName\":\"黄芪\",\"knowledgeType\":\"HERB\",\"resourceId\":\"11\",\"revisionId\":\"12\"},{\"aliases\":[\"é\",\"\",\"😀\"],\"canonicalName\":\"补气\",\"knowledgeType\":\"EFFECT\",\"resourceId\":\"31\",\"revisionId\":\"32\"}]}",
+    "hash": "0e2eeaa0e56d743a2f19f512b38a8803e7a8245770290a62e9d3a1c3d523e906",
+    "contentHash": "0e2eeaa0e56d743a2f19f512b38a8803e7a8245770290a62e9d3a1c3d523e906",
+    "factHash": "e777aa01cde34439008daee5a262923b84c42dd9b56fd1148f609d6226ba849a"
+  }
+]

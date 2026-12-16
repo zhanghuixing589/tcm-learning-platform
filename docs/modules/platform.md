@@ -1,5 +1,19 @@
 # 公共设施、运行与内部服务
 
+## Q1第四批调度与内部边界（2026-12-15，组件验收完成）
+
+IndexWorkerConfiguration在两个jobs开关开启后装配具名Streams消费者；只有IndexScheduler.Work bean存在才启动执行调度，目前无正式执行器。poll/BLOCK、30秒恢复、20秒心跳与两个worker分开，不占SourceScheduler。精确validate路由经内部应用/活任务认证过滤器，未扩大/internal/**权限。Redis应用ACL仅增加固定Lua所需EVAL/EVALSHA/SCRIPT LOAD/TIME；本机ACL/服务未改，新UUID夹具验证新权限。见[第四批](../workflow/tasks/2026-12-14-q1-batch-four.md)。
+
+## Q1第三批接入（2026-12-14，本批验收完成）
+
+新增IndexIntentMaintenance：双jobs开关开启才创建，私有调度线程与relay/SourceScheduler独立；仅规范化到期历史v1/空payload和等待代次意图，不领取执行attempt，不改available_at。 证据见[第三批记录](../workflow/tasks/2026-12-14-q1-batch-three.md)。
+
+2026-12-14 Q1第二批（本批组件验收完成）：新增V35/V36执行/运输账本、SQL-only IndexOutbox与IndexDispatchRepository/Relay/StreamPublisher，独立SmartLifecycle调度不注册或替换SourceScheduler的默认TaskScheduler。默认INDEX_JOBS_ENABLED=false，需全局jobs/Streams/configHash均满足才创建relay；不增加公开能力或索引路由，不启动消费者。隔离测试及尚未接业务入口的范围见[第二批](../workflow/tasks/2026-12-13-q1-batch-two.md)。
+
+2026-12-11 Q1第一批实际接入，12-13基础验收完成：Java具名Redis客户端、两独立实例/ACL、本地环境导入已实现；默认自动6379连接及Redis全局健康被排除，显式索引Redis状态与应用liveness/readiness分离。Redis离线的完整Spring启动/权限通过、共享回归分轮通过，证据见[本批记录](../workflow/tasks/2026-12-11-q1-batch-one-redis.md)，不由客户端存在声明outbox消费/索引/缓存业务可用。下方旧设计状态保留。
+
+2026-12-11 Q1设计修订：拟在Java增加BOM管理的Redis客户端，两个独立实例分别做缓存和Streams。MySQL outbox保留可靠意图，Streams负责分发而不负责SQL lease/业务成功；缓存仅版本化索引摘要/统计，故障回源。启动/健康需避免默认localhost:6379连接和队列故障影响原解析，详见[Q1设计](../superpowers/specs/2026-12-11-q1-index-execution-design.md)。本轮仅文档，尚无Redis依赖/服务/客户端实现，不改变下文已实现入口。
+
 2026-12-01 IDEA启动修正：本机ignored端口profile固定5177/8085/8004，避免8084 Docker/WSL冲突。dev.ps1可复用身份/端口/三端健康均匹配的既有服务；Windows AI允许时间匹配的已记录子进程监听。失效记录/错误端口仍拒绝，不杀其他程序或改网络。Dev-Ports.Test-DevServiceProcesses与workflow54断言、实际重复启动和浏览器访问通过，详见../workflow/tasks/2026-12-01-idea-startup.md。
 
 2026-12-01 D32：AccountMenu固定我的主页、个人中心、个人知识库、学习与测验、退出五入口，保留键盘/收起/退出重试。后两者新建独立requiresAuth占位路由，不宣称业务实现；旧/account/settings重定向个人资料，账户内部home/关系/资格锚点兼容见account模块。页头主体与其他模块不改。

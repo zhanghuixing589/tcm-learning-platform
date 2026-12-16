@@ -1,0 +1,27 @@
+[
+  {
+    "name": "valid",
+    "valid": true,
+    "input": {
+      "contractVersion": 1,
+      "generation": "g001",
+      "artifactIds": [
+        "2"
+      ],
+      "removedCount": 0
+    }
+  },
+  {
+    "name": "invalid",
+    "valid": false,
+    "input": {
+      "contractVersion": 1,
+      "generation": "g001",
+      "artifactIds": [
+        "2",
+        "2"
+      ],
+      "removedCount": 0
+    }
+  }
+]

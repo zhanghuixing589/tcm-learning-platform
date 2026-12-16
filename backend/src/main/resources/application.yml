@@ -43,6 +43,26 @@ management:
         readiness:
           include: readinessState,db
 tcm:
+  index:
+    jobs-enabled: ${INDEX_JOBS_ENABLED:false}
+    config-hash: ${INDEX_CONFIG_HASH:}
+    relay-delay-ms: ${INDEX_RELAY_DELAY_MS:1000}
+    redis:
+      cache-enabled: ${INDEX_REDIS_CACHE_ENABLED:false}
+      streams-enabled: ${INDEX_REDIS_STREAMS_ENABLED:false}
+      namespace: ${AI_INDEX_NAMESPACE:tcm-rag}
+      cache:
+        host: ${INDEX_REDIS_CACHE_HOST:127.0.0.1}
+        port: ${INDEX_REDIS_CACHE_PORT:16379}
+        username: ${INDEX_REDIS_CACHE_USERNAME:}
+        password: ${INDEX_REDIS_CACHE_PASSWORD:}
+        ssl: ${INDEX_REDIS_CACHE_SSL:false}
+      streams:
+        host: ${INDEX_REDIS_STREAMS_HOST:127.0.0.1}
+        port: ${INDEX_REDIS_STREAMS_PORT:16380}
+        username: ${INDEX_REDIS_STREAMS_USERNAME:}
+        password: ${INDEX_REDIS_STREAMS_PASSWORD:}
+        ssl: ${INDEX_REDIS_STREAMS_SSL:false}
   jobs:
     enabled: ${JOBS_ENABLED:true}
   source:

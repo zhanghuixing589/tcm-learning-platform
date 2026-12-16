@@ -1,5 +1,47 @@
 # 决策索引
 
+## Q1 图谱计数与只读复查（2026-12-15）
+
+按 Q1 设计第 6 节修正原先以 chunk 数推算图节点的实现。向量按 chunk 计，图谱按唯一父 evidenceId 计，三个连接计数均按事实数，沿用 v2 的 hasEvidenceEdges 表示事实指向父依据的 EVIDENCE 连接。旧快照不原地改写，期望不符需按新代次重建。SQL 的有序批次回执构成两路各自的根摘要。只读检查使用与历史执行凭据分离、绑定当前 checkId 的 seal 能力，不能重新授权旧写。
+
+## D47 / 2026-12-14 / Q1第三批快照与业务事件接入
+
+用户授权任务3/4并保留不提交推送。事件意图复用async_jobs独立q1:intent:{namespace与eventKey摘要}:{resourceId}行；无代次以intentVersion=1/WAITING_FOR_GENERATION保存，不创建dispatch或消耗attempt。有明确可执行代次后转为CANCELLED/INTENT_REPLACED并记录replacementJobIds，实际构建任务仍采用严格v2与target epoch幂等键。重复事件不推进catalog/epoch，不将旧成功视为READY。
+
+清理集合在失效业务事务内按generation/每页64个明确artifact IDs冻结cleanup_items，代替原方案首次claim时冻结；重试/恢复不扩大集合，已有活清理计划不重复安排。既有未绑snapshot的旧产物按明确generation与resource所属版本识别，不能按resource向外部store泛删。快照分块遇range连接换行时调整窗口末端以保留可重建locator和80码点重叠，禁止借用父hash；整体/实际编码预算超限失败。
+
+IndexIntentMaintenance仅在现有双jobs开关开启后独立30秒/50行推进历史规范化，当前开关不启用。快照prepare是供后续worker调用的内部服务，不在发布事务内做完整重建或外部调用。无新迁移、HTTP管理/索引路由、消费者、模型/store写入或业务缓存；验收记录见[第三批](docs/workflow/tasks/2026-12-14-q1-batch-three.md)。
+
+## D46 / 2026-12-14 / Q1第二批契约与可靠投递
+
+用户授权先完成契约、执行账本和MySQL outbox→Redis Streams，保留不提交推送要求。按任务依赖先实现SQL-only outbox调用接口和独立relay，任务3快照/资格与任务4正式发布/失效/历史任务联动后续接入，不把本批运输成功解释为知识已索引或业务已消费。默认INDEX_JOBS_ENABLED=false；本批启用时仅relay且必须配置INDEX_CONFIG_HASH，与SQL代次及namespace一致，未来只读config API仍未安装。
+
+V35七表和基础扩列已在隔离库执行后，逐节核对发现代次检查列尚缺；遵循迁移只追加，V35不改，以V36补齐check状态/版本/租约/摘要。业务源头、既有公开阅读/审核/权限规则不变，不对主站库执行迁移，不调用模型。执行记录及失败/补验见[第二批](docs/workflow/tasks/2026-12-13-q1-batch-two.md)。
+
+## D45 / 2026-12-11 / Q1执行设计与Redis基础接入（其余待实施）
+
+后续第一批授权及2026-12-13验收：用户已授权先实现Redis基础设施与项目连接、增量测试和文档，不提交推送。本批已接固定Redis7.4.9双实例、Boot BOM客户端/白名单/认证/独立健康，R01—R07完成，后端384项分轮覆盖及真实Redis/离线Spring验收通过，见[第一批记录](docs/workflow/tasks/2026-12-11-q1-batch-one-redis.md)。将基础设施任务提前执行，不等同于批准本批实现V35/outbox/业务缓存/worker；下面“仅设计/无Redis”是此前阶段快照。
+
+本轮范围修订：用户明确将Redis缓存及Redis Streams纳入Q1，仍只做设计、不开发。采用业务事务写MySQL jobs＋dispatch槽、relay跨库投递、Streams消费者定向取SQL活租约、持久结果/重试后ACK、MySQL未完成任务补发；Redis PEL不能覆盖SQL lease。缓存/队列两个独立实例，缓存仅版本化摘要/进度，权限/来源/当前指针不缓存。沿既有约定，本地Redis归tcm-learning-platform项目的独立容器/卷，故障验收用临时项目；不启动或改动现有服务。计划更新为12任务/66步骤、B01—B20，七张新表/扩列均未执行。此条取代前版“不增加消息队列”的选择，不表示已授权实现或已有Redis能力。
+
+用户本轮只授权细化Q1具体设计、步骤、测试和验收，不授权开发。沿D43/D44，建议现有MySQL outbox配独立Java索引调度/心跳/worker，Python按namespace/generation/artifact投影并读回，Java以当前资格和清单CAS提交。原解析链保持独立，问答业务仍待Q2—Q4。
+
+为补实际缺口，提案追加执行账本与目标指针、相同配置可新建代次；Q0 v1类型保持原样，拟新增v2分批upsert/seal/remove和活任务回调。图谱拟使用三个Projection标签和受控事实节点替代旧动态业务边，避免多代/attempt共享身份，原图谱不改。业务资格/审核规则不放宽，迟到外部写/精确删除和Redis恢复纳入B01—B20。详情见[Q1设计](docs/superpowers/specs/2026-12-11-q1-index-execution-design.md)、[实施计划](docs/superpowers/plans/2026-12-11-q1-index-execution.md)。此记录不是实施批准，不改本地配置或Q0验收，不提交推送。
+
+## D44 / 2026-12-11 / Q0基础实施与模型补验边界
+
+2026-12-11真实补验：用户通知Key已填并授权继续，两模型实际小样READY/OK（报告17ce5feb-6d7b-42b0-a3e6-c794385dd619），固定本项目首版qwen-plus、text-embedding-v4/1024维/cosine配置。结合已通过的双store与基础验收，Q0验收完成；不代表模型效果已评估或Q1—Q4已实现。仅合成输入，未公开密钥或正文，未提交推送；不把瞬时READY当永久能力。
+
+2026-12-11后续确认：用户选择阿里云百炼华北2（北京）按量付费，生成qwen-plus默认非思考模式，嵌入text-embedding-v4、1024维、cosine；Base URL暂用北京共享OpenAI兼容域名，探针超时30秒。已更新本地非密钥参数，已有Key保留给用户自行核对；用户填好并通知后才继续Q0真实验收。本轮不调用模型，不提交推送。此条取代下方“尚未选择模型”的历史状态，模型实际可用性与A08仍未通过。
+
+用户已授权按Q0细化计划逐项开发、增量测试和验收，并明确不提交推送；此前“设计提案”现已进入实施，实际完成程度以执行记录为准。用户随后说明尚未选择模型，先完成其他工作，生成/嵌入配置及实调留待后续，不把它们标成已通过。
+
+实现沿用严格RAG资格、固定阅读锚点、attempt隔离产物及Java清单权威；正式worker/检索/流式仍在Q1—Q4。技术调整：实查Chroma SDK默认无超时且覆盖/拒绝自定义传输，最终复用httpx访问REST v2，固定服务镜像并真实补验，不引入无效shim或该SDK依赖；Neo4j使用官方驱动。此为现有方案的适配细节，不改变业务/权限范围。见[实施记录](docs/workflow/tasks/2026-12-11-core-mainline-q0.md)与[模型配置说明](docs/workflow/qa-model-configuration.md)。
+
+## Q0技术细化 / 2026-12-11 / 设计提案，未实施
+
+按用户本轮要求完成[Q0具体设计](docs/superpowers/specs/2026-12-11-q0-foundation-design.md)与[实施计划](docs/superpowers/plans/2026-12-11-q0-foundation.md)。沿用D43及Java业务权威/Python投影边界，提案将Q0限定为契约、严格RAG资格、兼容迁移及依赖探针；Q1负责正式索引执行。为解决外部晚写和精确引用兼容，拟采用attempt隔离产物+Java READY清单及追加阅读锚点字段；旧公开阅读与旧Neo4j投影不被静默改写。此条是可评审技术提案，不代表用户已批准新增表、服务或任何新业务规则；实际实施与验收另记。
+
 ## D43 / 2026-12-11 / 优先完成核心主线
 
 已确定：用户明确“先把核心主线完成，其他的可以后面完善系统的时候一起解决”。据此调整执行顺序为Q0—Q4检索、方剂文本识别与真实问答，再学习测验、推荐及必要集成交付；G5/G6、完整专业治理增强及其他非核心增强保留待办，后续系统完善时推进，不再作为进入问答的前置条件。取代当前状态和总交付计划中“下一阶段先做G5”的安排，不取消原需求，不变更2027-01-17截止日期。

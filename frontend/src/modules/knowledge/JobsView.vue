@@ -15,6 +15,10 @@ const items = ref<Job[]>([]),
   status = ref(""),
   jobType = ref(""),
   page = ref(1);
+const labels: Record<string, string> = {
+  PARSE: "资料解析", BUILD_READER: "阅读版构建", SCIENCE_PROCESS: "科普处理",
+  VECTOR_INDEX: "向量索引", GRAPH_SYNC: "图谱同步", REMOVE_INDEX: "移除索引",
+};
 function refresh() {
   status.value = String(route.query.status || "");
   jobType.value = String(route.query.jobType || "");
@@ -44,9 +48,9 @@ function search(next = 1) {
 }
 function retry(item: Job) {
   act(
-    () => post(`/admin/jobs/${item.id}/retries`),
-    () => {
-      item.status = "QUEUED";
+    () => post<Job>(`/admin/jobs/${item.id}/retries`),
+    (updated) => {
+      Object.assign(item, updated);
     },
     "已重新排队",
   );
@@ -65,11 +69,11 @@ watch(() => route.fullPath, refresh, { immediate: true });
     <header>
       <h1>技术任务</h1>
       <p class="muted">
-        查看解析任务和失败原因，重新排队失败或租约到期的任务。
+        查看处理进度和失败原因，重新排队失败或租约到期的任务。
       </p>
     </header>
     <p class="stage-file-note">
-      知识索引任务等待第四阶段索引服务。当前记录表示待处理任务，不代表已完成向量或图谱索引。
+      向量和图谱分别构建。双路就绪后，还需通过代次检查并激活才能用于检索。
     </p>
     <form class="stage-toolbar" @submit.prevent="search()">
       <label class="stage-field"
@@ -94,6 +98,8 @@ watch(() => route.fullPath, refresh, { immediate: true });
         >任务类型<select v-model="jobType">
           <option value="">全部类型</option>
           <option value="PARSE">资料解析</option>
+          <option value="BUILD_READER">阅读版构建</option>
+          <option value="SCIENCE_PROCESS">科普处理</option>
           <option value="VECTOR_INDEX">向量索引</option>
           <option value="GRAPH_SYNC">图谱同步</option>
           <option value="REMOVE_INDEX">移除索引</option>
@@ -111,10 +117,22 @@ watch(() => route.fullPath, refresh, { immediate: true });
         <li v-for="item in items" :key="item.id">
           <div class="stage-meta">
             <span class="stage-tag">{{
-              item.jobType === "PARSE" ? "资料解析" : "知识索引"
+              labels[item.jobType] || item.jobType
             }}</span><StatusBadge :state="item.status" :label="stateLabels[item.status] || item.status" /><span>任务 {{ item.id }}</span>
           </div>
-          <p v-if="item.jobType !== 'PARSE'">等待第四阶段索引服务</p>
+          <p v-if="item.serviceMessage">{{ item.serviceMessage }}</p>
+          <p v-if="item.indexProgress?.targetState">
+            <strong v-if="item.indexProgress.targetState === 'READY'">双路就绪</strong>
+            <template v-else>
+              {{ item.indexProgress.vectorReady ? "向量已完成" : "向量待完成" }} ·
+              {{ item.indexProgress.graphReady ? "图谱已完成" : "图谱待完成" }}
+            </template>
+          </p>
+          <p v-if="item.indexProgress?.batches?.total" class="stage-hint">
+            {{ item.jobType === "REMOVE_INDEX" ? "已清理" : "已核验批次" }}
+            {{ item.indexProgress.batches.completed }} / {{ item.indexProgress.batches.total }}
+            · 更新于 {{ new Date(item.indexProgress.batches.asOf).toLocaleTimeString() }}
+          </p>
           <p v-if="item.lastError || item.errorMessage" class="error-message">
             {{ item.lastError || item.errorMessage }}
           </p>
@@ -123,8 +141,7 @@ watch(() => route.fullPath, refresh, { immediate: true });
           </p>
           <el-button
             v-if="
-              ['DEAD', 'FAILED', 'RETRY_WAIT'].includes(item.status) ||
-              expired(item)
+              item.retryEligible !== false && (['DEAD', 'FAILED', 'RETRY_WAIT'].includes(item.status) || expired(item))
             "
             :loading="busy"
             @click="retry(item)"

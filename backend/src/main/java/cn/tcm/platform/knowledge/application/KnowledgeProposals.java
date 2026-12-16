@@ -18,9 +18,10 @@ import static cn.tcm.platform.content.ContentSupport.*;
 /** Independent contributor payloads; the original owner's formal drafts are never edited. */
 @Service
 public class KnowledgeProposals {
+    private final cn.tcm.platform.qa.application.IndexEvents indexEvents;
     private final ContentSupport c;
     private final cn.tcm.platform.identity.application.ProfessionalAuthorizationService professional;private final KnowledgeService knowledge;private final SourceEvidence evidence;private final SourceReadingData data;private final ObjectMapper json;
-    public KnowledgeProposals(ContentSupport c,KnowledgeService knowledge,SourceEvidence evidence,SourceReadingData data,ObjectMapper json,cn.tcm.platform.identity.application.ProfessionalAuthorizationService professional){this.professional=professional;this.c=c;this.knowledge=knowledge;this.evidence=evidence;this.data=data;this.json=json;}
+    public KnowledgeProposals(ContentSupport c,KnowledgeService knowledge,SourceEvidence evidence,SourceReadingData data,ObjectMapper json,cn.tcm.platform.identity.application.ProfessionalAuthorizationService professional,cn.tcm.platform.qa.application.IndexEvents indexEvents){this.indexEvents=indexEvents;this.professional=professional;this.c=c;this.knowledge=knowledge;this.evidence=evidence;this.data=data;this.json=json;}
     private Map<String,Object> proposal(long id,boolean lock){return c.row("SELECT * FROM knowledge_revision_proposals WHERE id=?"+(lock?" FOR UPDATE":""),id);}
     private KnowledgeInput payload(Map<String,Object> p){try{return json.readValue(p.get("payload").toString(),KnowledgeInput.class);}catch(Exception e){throw ApiException.conflict("提案内容不可读取，请联系维护人员");}}
     private void owner(long actor,Map<String,Object> p){if(number(p.get("submitted_by"))!=actor)throw ApiException.missing();}
@@ -88,8 +89,7 @@ public class KnowledgeProposals {
         c.db.update("DELETE FROM knowledge_aliases WHERE knowledge_resource_id=?",resource);c.db.update("INSERT INTO knowledge_aliases(knowledge_resource_id,alias) SELECT ?,alias FROM knowledge_revision_aliases WHERE revision_id=?",resource,revision);
         c.db.update("UPDATE content_revisions SET revision_state='APPROVED',approved_at=UTC_TIMESTAMP(3) WHERE id=?",revision);
         c.db.update("UPDATE content_resources SET published_revision_id=?,visibility_status='PUBLISHED',published_at=COALESCE(published_at,UTC_TIMESTAMP(3)),suspended_reason=NULL,lock_version=lock_version+1 WHERE id=?",revision,resource);
-        boolean ragReady=knowledge.indexable(revision);
-        if(ragReady){c.job("VECTOR_INDEX",revision,"v1");c.job("GRAPH_SYNC",revision,"v1");}
+        indexEvents.resourceChanged(resource,"proposal-approved:"+id);
         c.db.update("UPDATE knowledge_revision_proposals SET status='APPROVED',published_revision_id=?,lock_version=lock_version+1 WHERE id=?",revision,id);c.audit(actor,"KNOWLEDGE_PROPOSAL_APPROVE","PROPOSAL",id);return revision;
     }
     @Transactional public void reject(long actor,long id){professional.lockActor(actor);var p=reviewLock(id);reviewer(actor,p);c.db.update("UPDATE knowledge_revision_proposals SET status='REJECTED',lock_version=lock_version+1 WHERE id=?",id);c.audit(actor,"KNOWLEDGE_PROPOSAL_REJECT","PROPOSAL",id);}

@@ -25,6 +25,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties={"tcm.jobs.enabled=false","tcm.governance.reminders-enabled=false","tcm.circles.scheduler-enabled=false","spring.datasource.hikari.maximum-pool-size=3"})
 @AutoConfigureMockMvc
 @org.springframework.context.annotation.Import(CommunityCircleIntegrationTest.ClockConfig.class)
+@org.springframework.test.annotation.DirtiesContext(classMode=org.springframework.test.annotation.DirtiesContext.ClassMode.AFTER_CLASS)
 class CommunityCircleIntegrationTest {
  static class AdjustableClock extends java.time.Clock {
   java.time.Instant now=java.time.Instant.now();

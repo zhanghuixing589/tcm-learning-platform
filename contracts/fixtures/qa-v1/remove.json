@@ -1,0 +1,73 @@
+[
+  {
+    "name": "valid",
+    "valid": true,
+    "input": {
+      "contractVersion": 1,
+      "jobId": "1",
+      "attemptNo": 1,
+      "generation": "g001",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "artifactIds": [
+        "3",
+        "4"
+      ]
+    }
+  },
+  {
+    "name": "invalid-0",
+    "valid": false,
+    "input": {
+      "contractVersion": 1,
+      "jobId": "1",
+      "attemptNo": 1,
+      "generation": "g001",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "artifactIds": []
+    }
+  },
+  {
+    "name": "invalid-1",
+    "valid": false,
+    "input": {
+      "contractVersion": 1,
+      "jobId": "1",
+      "attemptNo": 1,
+      "generation": "g001",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "artifactIds": [
+        "3",
+        "3"
+      ]
+    }
+  },
+  {
+    "name": "invalid-2",
+    "valid": false,
+    "input": {
+      "contractVersion": 1,
+      "jobId": "1",
+      "attemptNo": 1,
+      "generation": "g001",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "artifactIds": [
+        "production"
+      ]
+    }
+  },
+  {
+    "name": "invalid-3",
+    "valid": false,
+    "input": {
+      "contractVersion": 1,
+      "jobId": "1",
+      "attemptNo": false,
+      "generation": "g001",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "artifactIds": [
+        "3",
+        "4"
+      ]
+    }
+  }
+]

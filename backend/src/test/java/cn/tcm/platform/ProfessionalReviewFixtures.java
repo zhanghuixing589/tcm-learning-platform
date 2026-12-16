@@ -4,8 +4,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import java.util.*;
 
 /** Explicit, concrete scopes for old workflow regressions. Pre-review itself is tested through real APIs separately. */
-final class ProfessionalReviewFixtures {
-    static void task(JdbcTemplate db,long actor,Object taskId) {
+public final class ProfessionalReviewFixtures {
+    public static void task(JdbcTemplate db,long actor,Object taskId) {
         if(db.queryForObject("SELECT COUNT(*) FROM sys_user_roles ur JOIN sys_roles r ON r.id=ur.role_id WHERE ur.user_id=? AND r.code='PROFESSIONAL_REVIEWER'",Long.class,actor)==0)return;
         var t=db.queryForMap("SELECT * FROM review_tasks WHERE id=?",taskId);
         if(t.get("document_id")==null&&t.get("proposal_id")==null&&db.queryForObject("SELECT resource_type FROM content_resources r JOIN content_revisions v ON v.resource_id=r.id WHERE v.id=?",String.class,t.get("revision_id")).equals("ARTICLE"))return;

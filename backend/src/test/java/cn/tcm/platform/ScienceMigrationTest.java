@@ -79,7 +79,7 @@ class ScienceMigrationTest {
         assertThatThrownBy(()->sql("INSERT INTO review_tasks(document_id,science_revision_id,science_review_type,submitted_by) VALUES(900001,900001,'OPERATIONS',900001)")).isInstanceOf(SQLException.class);
         assertThatThrownBy(()->sql("INSERT INTO science_professional_opinions(revision_id,review_task_id,domain_id,reviewer_id,outcome,note,evidence,basis_hash,rule_version) VALUES(900002,900002,900001,900001,'APPROVED','fixture','[]',REPEAT('c',64),'fixture')")).isInstanceOf(SQLException.class);
         assertThatThrownBy(()->sql("UPDATE science_cases SET review_task_floor=900002 WHERE id=900001")).isInstanceOf(SQLException.class);
-        migrate(null);assertThat(number("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1")).isEqualTo(33);
+        migrate(null);assertThat(number("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1")).isEqualTo(36);
     }
     @Test void v17UpgradeRetainsFrozenEvidenceIdsDigestAndCompositeForeignKeys()throws Exception{
         migrate("17");

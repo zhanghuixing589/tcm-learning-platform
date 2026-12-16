@@ -1,0 +1,78 @@
+[
+  {
+    "name": "valid",
+    "valid": true,
+    "input": {
+      "contractVersion": 1,
+      "generation": "g001",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "hits": [
+        {
+          "artifactId": "2",
+          "revisionId": "4",
+          "evidenceId": "3",
+          "segmentId": null,
+          "channel": "VECTOR",
+          "metricName": "cosine_distance",
+          "rawMetric": 0.0,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成测试"
+        }
+      ]
+    }
+  },
+  {
+    "name": "invalid",
+    "valid": false,
+    "input": {
+      "contractVersion": 1,
+      "generation": "g001",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "hits": [
+        {
+          "artifactId": null,
+          "revisionId": "4",
+          "evidenceId": "3",
+          "segmentId": null,
+          "channel": "VECTOR",
+          "metricName": "cosine_distance",
+          "rawMetric": 0.0,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成测试"
+        }
+      ]
+    }
+  },
+  {
+    "name": "structured-fact-without-projection",
+    "valid": true,
+    "input": {
+      "contractVersion": 1,
+      "generation": "g001",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "hits": [
+        {
+          "artifactId": null,
+          "revisionId": "4",
+          "evidenceId": "3",
+          "segmentId": null,
+          "channel": "STRUCTURED",
+          "metricName": "exact_match",
+          "rawMetric": null,
+          "quoteHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "text": "合成测试"
+        }
+      ]
+    }
+  },
+  {
+    "name": "no-evidence",
+    "valid": true,
+    "input": {
+      "contractVersion": 1,
+      "generation": "g001",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "hits": []
+    }
+  }
+]

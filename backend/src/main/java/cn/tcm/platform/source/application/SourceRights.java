@@ -12,8 +12,9 @@ import static cn.tcm.platform.source.infrastructure.SourceRows.*;
 /** Effective rights are checked for every read; a frozen historical quote is not a public access grant. */
 @Service
 public class SourceRights {
+    private final cn.tcm.platform.qa.application.IndexEvents indexEvents;
     private final SourceAccess access;
-    public SourceRights(SourceAccess access){this.access=access;}
+    public SourceRights(SourceAccess access,cn.tcm.platform.qa.application.IndexEvents indexEvents){this.access=access;this.indexEvents=indexEvents;}
     public record Input(String licenseType,@Size(max=4000) String copyrightSource,
                         @Size(max=4000) String authorizationScope,boolean publicReadingAllowed,
                         boolean publicDownloadAllowed,boolean quoteDisplayAllowed,boolean ragUseAllowed) {}
@@ -52,7 +53,7 @@ public class SourceRights {
         var before=view(d);access.db.update("UPDATE source_documents SET public_reading_allowed=?,public_download_allowed=?,quote_display_allowed=?,rag_use_allowed=?,rights_status=IF(rights_status='LEGACY_UNCONFIRMED','UNCONFIRMED',rights_status),lock_version=lock_version+1 WHERE id=?",input.publicReadingAllowed(),input.publicDownloadAllowed(),input.quoteDisplayAllowed(),input.ragUseAllowed(),document);
         var after=access.db.queryForMap("SELECT * FROM source_documents WHERE id=?",document);try{var json=new ObjectMapper();access.db.update("INSERT INTO source_rights_events(document_id,actor_id,event_type,reason,before_rights,after_rights) VALUES(?,?,'RESTRICT',?,?,?)",document,actor,input.reason().strip(),json.writeValueAsString(before),json.writeValueAsString(view(after)));}catch(com.fasterxml.jackson.core.JsonProcessingException e){throw new IllegalStateException(e);}
         if(!input.quoteDisplayAllowed()&&(flag(d.get("quote_display_allowed"))||"LEGACY_UNCONFIRMED".equals(d.get("rights_status")))){access.db.update("UPDATE content_resources r JOIN revision_evidence e ON e.revision_id=r.published_revision_id SET r.visibility_status='SUSPENDED',r.suspended_reason='来源公开引用授权已撤回，待复核',r.lock_version=r.lock_version+1 WHERE e.document_id=? AND r.visibility_status='PUBLISHED'",document);}
-        if(!input.ragUseAllowed()||!input.quoteDisplayAllowed())for(var r:access.db.queryForList("SELECT DISTINCT revision_id FROM revision_evidence WHERE document_id=?",document))access.db.update("INSERT INTO async_jobs(job_type,idempotency_key,document_id,revision_id,payload) VALUES('REMOVE_INDEX',?,?,?,JSON_OBJECT('reason','RIGHTS_RESTRICTED')) ON DUPLICATE KEY UPDATE id=id","rights:"+document+":"+input.expectedVersion()+":"+r.get("revision_id"),document,r.get("revision_id"));
+        if(input.ragUseAllowed()!=flag(d.get("rag_use_allowed"))||input.quoteDisplayAllowed()!=flag(d.get("quote_display_allowed")))indexEvents.documentChanged(document,"source-rights:"+document+":"+input.expectedVersion());
         access.audit(actor,"SOURCE_RIGHTS_RESTRICT","SOURCE",document);return map("id",Long.toString(document),"rights",view(after),"lockVersion",after.get("lock_version"));
     }
 }

@@ -1,6 +1,51 @@
 # 模块索引
 
+## Q1 双路索引与运维（2026-12-16）
+
+- AI/app/indexes/{graph_projection,vector_projection,executor}.py、index_api.py、index_execution.py 负责双库写入、实际读回、按物理键删除。Java qa/application/{IndexWork,IndexCommitService,IndexReadFence,IndexGenerationService,IndexJobsAdmin}、qa/infrastructure/{IndexClient,IndexMaintenance,IndexSummaryCache} 和 qa/api/IndexGenerationController 使用 V34—V36 账本、async_jobs、sys_audit_logs。SourceJobs 委派技术任务展示与重试。
+- [问答模块](docs/modules/qa.md) · [执行契约](contracts/qa-indexing.md) · [后续任务记录](docs/workflow/tasks/2026-12-15-q1-completion.md)。专项入口 Index{Commit,Generation,JobsAdmin,SummaryCache,RedisConnections,RealPipeline}IntegrationTest、test_graph_projection.py、scripts/run_q1_pipeline.py、frontend/src/modules/knowledge/JobsView.test.ts 及 e2e/q1-jobs.spec.ts。
+
+## Q1第五批向量组件（2026-12-15，组件验收完成）
+
+AI/app/indexes/vector_projection.py实现generation集合/attempt隔离、单条嵌入、持久批次回执、完整分页seal与精确remove；chroma_http.py扩受控REST。tests/test_vector_projection.py及scripts/run_q1_vector_acceptance.py提供合成向量＋固定真实Chroma的独立UUID验收，scripts/tests/test_qa_vector_runner.py守卫清理归属；Test-Policy已纳入工具选择。HTTP仍503，正式worker/Java提交尚未安装。见[第五批记录](docs/workflow/tasks/2026-12-15-q1-batch-five.md)，计划36/66。
+
+## Q1第四批入口（2026-12-15，组件验收完成）
+
+J/qa/application/{IndexJobs,IndexLeaseValidation}负责定向执行租约/硬期限/重试/到期恢复及活任务校验；J/qa/infrastructure/{IndexStreamConsumer,IndexScheduler,IndexWorkerConfiguration,IndexInternalAuthenticationFilter}提供双流消费/PEL/容量隔离/双身份前置认证。Lua唯一源码在backend/src/main/resources/redis/trim-index-stream.lua。默认关闭；只有正式IndexScheduler.Work执行器存在才启动自动消费，目前未安装此执行器。
+
+Java新增POST /internal/v1/index-jobs/{id}/validate；AI app/{index_api,index_execution}安装只读config及受鉴权/限流保护的upsert/seal/remove入口，后者校验活任务后明确503 INDEX_EXECUTOR_NOT_INSTALLED。测试J/qa/{IndexJobLeaseIntegrationTest,IndexInternalApiIntegrationTest,IndexStreamsIntegrationTest,IndexSchedulerTest}及AI/tests/test_index_{api,execution}.py；真实组件经run_q1_dispatch_acceptance.py与UUID MySQL/Redis执行。见[第四批](docs/workflow/tasks/2026-12-14-q1-batch-four.md)。以下各批段落保留历史时点。
+
+## Q1第三批入口（2026-12-14，本批验收完成）
+
+J/qa/application/{IndexManifestService,IndexTargetService,IndexEvents,IndexLegacyJobs}负责固定证据/事实、候选重核、业务SQL事件与历史规范化；J/qa/infrastructure/IndexIntentMaintenance为可选独立SQL维护。ReviewService、KnowledgeProposals/KnowledgeService、SourceRights/SourceService、IdentityService接事务意图；复用V35/V36，不增加HTTP路由或执行worker。J/qa/{IndexSnapshotIntegrationTest,IndexPublicationIntegrationTest,IndexInvalidationIntegrationTest,IndexLegacyJobsIntegrationTest}及原共享链由Test-Policy选择，必须经UUID包装器。范围与证据见[第三批](docs/workflow/tasks/2026-12-14-q1-batch-three.md)。
+
+## Q1第二批契约/执行账本/运输（2026-12-13，验收进行中）
+
+J/qa/domain/{IndexManifest,IndexExecutionContracts}与ai-service/app/{index_manifest,index_contracts}.py、contracts/qa-indexing.md及fixtures/qa-index-v2定义严格v2与Streams消息。J/qa/infrastructure/{IndexRepository,IndexOutbox,IndexDispatchRepository,IndexDispatchRelay,IndexStreamPublisher,IndexDispatchScheduler}提供SQL账本、事务意图及独立可选relay，V35追加七表/执行列。无索引HTTP路由或消费者，发布/失效业务入口仍待任务3/4。
+
+测试：J/qa/{IndexManifestTest,IndexExecutionContractTest,IndexExecutionMigrationTest,IndexDispatchIntegrationTest,IndexDispatchSchedulerTest}，ai-service/tests/test_index_contracts.py，scripts/tests/test_qa_dispatch_runner.py。真实投递故障必须经scripts/run_q1_dispatch_acceptance.py，自动创建UUID Redis项目与MySQL库；默认INDEX_JOBS_ENABLED=false，不重启主站。证据与边界见[第二批记录](docs/workflow/tasks/2026-12-13-q1-batch-two.md)。
+
+Windows文件共享冲突的迁移补验入口：scripts/run_q1_migration_acceptance.py及scripts/tests/test_qa_migration_runner.py。只接受明确MigrationTest#method，固定同版MySQL8.0.42独立Linux容器，使用原编译测试与迁移资源、私有工作目录/POM，保留本机数据源状态，核对主库指纹并清理自有卷；此工具不修复或掩盖原生Windows占用根因。
+
+## Q1第一批Redis连接层（2026-12-11实现，12-13基础验收完成）
+
+实际新增J/qa/infrastructure/{IndexRedisProperties,IndexRedisConfiguration,IndexRedisStatus}，TcmPlatformApplication明确排除默认Redis/Repository/全局健康自动配置；Boot BOM管理Redis starter。infra/redis/{cache,streams}.conf与compose qa-redis双实例，scripts/dev_redis.py管理本地认证服务，Import-DevEnvironment白名单导入runtime/index-redis.env（不导入probe账户）。
+
+J/qa/{IndexRedisConfigurationTest,IndexRedisConnectionsIntegrationTest,RedisApplicationAvailabilityIntegrationTest}；scripts/tests/test_qa_redis_infrastructure.py及workflow环境/选择规则自检。真实Redis用TCM_Q1_REDIS_TESTS=1显式选择，重启故障只在UUID临时项目；全Spring启动测试必须经test-qa-isolated包装器。当前只实现基础连接，outbox/Streams消费者/业务缓存/worker仍未实现，准确结果见[本批记录](docs/workflow/tasks/2026-12-11-q1-batch-one-redis.md)。
+
+## Q1设计入口（2026-12-11，尚未实施）
+
+[具体设计](docs/superpowers/specs/2026-12-11-q1-index-execution-design.md)、[12项实施任务](docs/superpowers/plans/2026-12-11-q1-index-execution.md)、[设计核验记录](docs/workflow/tasks/2026-12-11-core-mainline-q1.md)。新增Redis缓存与Streams：MySQL jobs/dispatch保持权威，发布/消费者/PEL恢复和版本缓存独立；B01—B20覆盖原双store/租约/CAS及Redis故障。拟增七表/扩列、Redis客户端/基础设施/测试均未创建；当前实际模块路径与Test-Policy不改。
+
+## Q0基础入口（2026-12-11）
+
+J/qa/domain/{RagContracts,IndexArtifactPolicy}；knowledge/application/RagEligibility、domain/RagEvidenceSnapshot、infrastructure/RagEvidenceRepository；V34 rag_index_generations/head/artifacts与qa精确锚点。AI/qa_contracts、providers、indexes/{chroma_http,chroma_store,graph_store}、dependency_probe/probe_api。契约[Q0](contracts/qa-internal.md)，模块[qa](docs/modules/qa.md)，[V34](docs/database/2026-12-11-q0-rag-foundation.md)。
+
+J/RagContractTest、IndexArtifactPolicyTest、RagEligibilityIntegrationTest、RagFoundationMigrationTest；AI新增五组Q0测试和既有健康/解析消费者；scripts/qa_isolation、test-qa-isolated、probe_qa、probe-qa及工具策略单测。Test-Policy扩展严格资格共享消费者及qaTools实际执行；保留Q1—Q4未实施缺口，不以Q0基础代表问答可用。实际验收见[Q0记录](docs/workflow/tasks/2026-12-11-core-mainline-q0.md)。
+
 > 2026-12-11，D43：当前开发入口转到qa检索与问答，按Q0—Q4后接学习、推荐；G5/G6及专业治理增强延后。见[Q0接续记录](docs/workflow/tasks/2026-12-11-core-mainline-q0.md)，当前业务仍待实现。
+
+Q0细化入口（2026-12-11，仅设计）：[具体设计](docs/superpowers/specs/2026-12-11-q0-foundation-design.md)、[实施计划](docs/superpowers/plans/2026-12-11-q0-foundation.md)。覆盖契约、严格RAG资格、兼容数据基础与真实依赖核验；文中的新表/类/路由/测试为计划创建，未增加实际模块入口或改变测试选择。
 
 ## G4 独立专题圈（D42，2026-12-11已验收）
 
@@ -142,7 +187,7 @@ source新增backend/.../source/EpubFiles.java与ai-service/app/epub.py；由Sour
 | knowledge 知识中心、药材方剂、纠错 | modules/knowledge/{api.ts,taxonomyApi.ts,KnowledgeTaxonomyAdminView.vue,KnowledgeListView.vue,KnowledgeCatalogCard.vue,KnowledgeTypeIcon.vue,KnowledgeDetailView.vue,KnowledgeRead.vue,KnowledgeEvidence.vue,herbImages.ts,KnowledgeEditorView.vue,FormulaCompareView.vue,FormulaSelectionBar.vue,formulaShelf.ts,library.ts,library.css} | knowledge/api/{KnowledgeController,KnowledgeTaxonomyController}.java、knowledge/application/{KnowledgeService,KnowledgeTaxonomy}.java | knowledge_entries、knowledge_aliases、knowledge_revision_names、knowledge_revision_aliases、herb_profiles、formula_profiles、formula_ingredients、knowledge_relations；复用content_categories/content_tags/revision_tags（V10列与约束） | /knowledge、/knowledge/categories、/knowledge/tags、/admin/knowledge/*、/contributions/knowledge、/formulas/* | J/{KnowledgeWorkflowIntegrationTest,KnowledgeTaxonomyIntegrationTest,KnowledgeTaxonomyMigrationTest}.java；F/modules/knowledge/{editor,KnowledgeEditorView,KnowledgeTaxonomyAdminView,KnowledgeDetailView,KnowledgeListView,KnowledgeCatalogCard,KnowledgeEvidence,FormulaCompareView,formulaShelf}.test.ts；frontend/e2e/{stage-two,knowledge-library,knowledge-taxonomy}.spec.ts（后两者显式隔离环境启用） | [知识](docs/modules/knowledge.md)；已实现 |
 | platform 通用响应、可见性、运维能力及 AI 内部入口 | shared/api；router；app；modules/knowledge/JobsView.vue | common/；operations/CapabilitiesController.java；任务在 source/ | sys_audit_logs、async_jobs、async_job_attempts（通知表预建不等于有通知 API） | /capabilities、/actuator/health/*；AI /internal/v1/health/*、/capabilities、/parse | 全部 J 测试；F/shared/api/client.test.ts、router/access.test.ts；ai-service/tests/test_health.py | [平台](docs/modules/platform.md)；部分实现 |
 | community 社区、讨论、治理 | modules/community/{CommunityListView,DiscussionEditorView,CommunityReader,MarkdownEditor}.vue；modules/account/ArticleEditorView.vue | community/api/{CommunityController,CommunityArticleController,CommunityPolicyController,CommunityAdminController}.java | community_sections、community_post_profiles、community_comments、community_section_members、community_article_quotas | /posts、/community/sections、/community/text-policy、/me/articles；精确契约见DTO/API | F/modules/community/*.test.ts；frontend/e2e/community-experience.spec.ts；J/CommunityWorkflowIntegrationTest.java等（本轮未跑Java） | [社区](docs/modules/community.md)；第一批已实现，第二轮UI见下节，后续治理不据此宣称完成 |
-| qa 检索与问答 | 无专属页面 | qa/ 为空包；ai-service 当前只有解析/健康 | qa_sessions、qa_messages、qa_runs、qa_retrieval_hits、qa_citations、qa_feedback、qa_saved_answers | contracts 中 /qa/* 为计划，不是当前路由 | 无问答专项测试；能力不可用用 test_health.py 与身份集成基线 | [问答](docs/modules/qa.md)；待实现 |
+| qa 检索与问答 | 无专属页面 | qa/domain、application、infrastructure已实现Q0/Q1基础与部分接入；AI含探针及契约 | qa_sessions、qa_messages、qa_runs、qa_retrieval_hits、qa_citations、qa_feedback、qa_saved_answers | contracts 中 /qa/* 为计划，不是当前路由 | 无问答专项测试；能力不可用用 test_health.py 与身份集成基线 | [问答](docs/modules/qa.md)；待实现 |
 | learning 学习、试卷、错题 | 无专属页面 | learning/ 为空包 | learning_topics、topic_profiles、learning_cards、topic_cards、card_knowledge_links、question_profiles、question_options、question_knowledge_links、learning_assessments、assessment_questions、user_enrollments、user_card_progress、quiz_attempts、quiz_attempt_items、quiz_attempt_answers、user_wrong_questions | /topics、/assessments 等仅契约设计 | 无专项测试，不宣称覆盖 | [学习](docs/modules/learning.md)；待实现 |
 | recommendation 推荐、事件归因 | 无专属页面 | recommendation/ 为空包 | user_tag_preferences、user_interest_scores、recommendation_strategies、recommendation_requests、recommendation_items、recommendation_feedback、behavior_events | /recommendations 等仅契约设计 | 无专项测试，不宣称覆盖 | [推荐](docs/modules/recommendation.md)；待实现 |
 

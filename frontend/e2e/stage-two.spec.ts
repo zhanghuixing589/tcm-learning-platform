@@ -194,7 +194,7 @@ test("real source upload, parsing, two reviews and public knowledge preserve evi
     jobsPage.getByRole("heading", { name: "技术任务", exact: true }),
   ).toBeVisible();
   await expect(
-    jobsPage.getByText("等待第四阶段索引服务", { exact: true }).first(),
+    jobsPage.getByText(/向量和图谱分别构建/).first(),
   ).toBeVisible();
   await readerPage.goto("/reviews");
   await expect(

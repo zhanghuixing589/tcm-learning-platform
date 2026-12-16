@@ -1,0 +1,134 @@
+[
+  {
+    "name": "valid",
+    "valid": true,
+    "input": {
+      "contractVersion": 1,
+      "generation": "g001",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "question": "合成问题",
+      "channels": [
+        "VECTOR"
+      ],
+      "topK": 10,
+      "templateId": null,
+      "parameters": {}
+    }
+  },
+  {
+    "name": "invalid-0",
+    "valid": false,
+    "input": {
+      "contractVersion": 1,
+      "generation": "g001",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "question": "合成问题",
+      "channels": [
+        "VECTOR"
+      ],
+      "topK": 51,
+      "templateId": null,
+      "parameters": {}
+    }
+  },
+  {
+    "name": "invalid-1",
+    "valid": false,
+    "input": {
+      "contractVersion": 1,
+      "generation": "g001",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "question": "合成问题",
+      "channels": [
+        "VECTOR"
+      ],
+      "topK": true,
+      "templateId": null,
+      "parameters": {}
+    }
+  },
+  {
+    "name": "invalid-2",
+    "valid": false,
+    "input": {
+      "contractVersion": 1,
+      "generation": "g001",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "question": " ",
+      "channels": [
+        "VECTOR"
+      ],
+      "topK": 10,
+      "templateId": null,
+      "parameters": {}
+    }
+  },
+  {
+    "name": "invalid-3",
+    "valid": false,
+    "input": {
+      "contractVersion": 1,
+      "generation": "g001",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "question": "合成问题",
+      "channels": [
+        "GRAPH"
+      ],
+      "topK": 10,
+      "templateId": null,
+      "parameters": {}
+    }
+  },
+  {
+    "name": "invalid-4",
+    "valid": false,
+    "input": {
+      "contractVersion": 1,
+      "generation": "g001",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "question": "合成问题",
+      "channels": [
+        "VECTOR"
+      ],
+      "topK": 10,
+      "templateId": "MATCH (n) DELETE n",
+      "parameters": {}
+    }
+  },
+  {
+    "name": "invalid-5",
+    "valid": false,
+    "input": {
+      "contractVersion": 1,
+      "generation": "g001",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "question": "合成问题",
+      "channels": [
+        "VECTOR"
+      ],
+      "topK": 10,
+      "templateId": null,
+      "parameters": {
+        "cypher": "unsafe"
+      }
+    }
+  },
+  {
+    "name": "controlled-graph",
+    "valid": true,
+    "input": {
+      "contractVersion": 1,
+      "generation": "g001",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "question": "合成问题",
+      "channels": [
+        "GRAPH"
+      ],
+      "topK": 10,
+      "templateId": "FORMULA_INGREDIENTS",
+      "parameters": {
+        "resourceId": "55"
+      }
+    }
+  }
+]

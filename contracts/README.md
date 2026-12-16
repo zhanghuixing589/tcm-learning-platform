@@ -1,5 +1,15 @@
 # API与服务契约基线
 
+## Q1 索引执行
+
+[双路执行、代次运维、技术任务](qa-indexing.md) 已接入内部 v2 写入与读回、Java 校验、管理 API 和 /admin/jobs。原 v1 协议独立，问答路由仍属后续。
+
+- [Q1 索引 v2 与 Streams 消息 v1](qa-indexing.md)（2026-12-15）已接入双路执行、校验回调、SQL 提交与代次管理。
+
+2026-12-15第五批已实现正式向量组件与批次/封存根摘要，受控Chroma REST经固定真实镜像验证；HTTP编排/Java提交仍待接入，见[第五批记录](../docs/workflow/tasks/2026-12-15-q1-batch-five.md)。
+
+- [Q0内部契约](qa-internal.md)（2026-12-11）：依赖探针、分层能力状态与索引/移除/检索两端类型。业务路由仍待Q1—Q3，Java公共qa仍不可用；下文早期约定按此增量区分当前实现。
+
 - [G4 独立专题圈与观察期](community-circles.md)：独立圈/申请/成员/政策/冻结统计、POST可选归属及身份禁用联动；G5仍关闭。
 
 - [科普投稿专业领域目录](professional-submission-catalog.md)：D41正式12类目录，与历史审核/授权读取分开，V32无自动授权。

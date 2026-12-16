@@ -11,6 +11,7 @@ import static cn.tcm.platform.content.ContentSupport.*;
 
 @Service
 public class KnowledgeService {
+    private final cn.tcm.platform.qa.application.IndexEvents indexEvents;
     private final ContentSupport c;
     private final cn.tcm.platform.identity.application.ProfessionalAuthorizationService professional;
     private final KnowledgeTaxonomy taxonomy;
@@ -29,7 +30,7 @@ public class KnowledgeService {
      *
      * @param c 内容支撑组件
      */
-    public KnowledgeService(ContentSupport c,KnowledgeTaxonomy taxonomy,cn.tcm.platform.source.application.SourceEvidence evidence,cn.tcm.platform.source.application.SourceRights rights,cn.tcm.platform.source.infrastructure.SourceReadingData readingData,cn.tcm.platform.identity.application.ProfessionalAuthorizationService professional){this.professional=professional;this.c=c;this.taxonomy=taxonomy;sourceEvidence=evidence;sourceRights=rights;this.readingData=readingData;}
+    public KnowledgeService(ContentSupport c,KnowledgeTaxonomy taxonomy,cn.tcm.platform.source.application.SourceEvidence evidence,cn.tcm.platform.source.application.SourceRights rights,cn.tcm.platform.source.infrastructure.SourceReadingData readingData,cn.tcm.platform.identity.application.ProfessionalAuthorizationService professional,cn.tcm.platform.qa.application.IndexEvents indexEvents){this.indexEvents=indexEvents;this.professional=professional;this.c=c;this.taxonomy=taxonomy;sourceEvidence=evidence;sourceRights=rights;this.readingData=readingData;}
     /** 查询知识分类目录。 */
     public List<Map<String,Object>> categories(String type){return taxonomy.directories(type);}
     /** 按资源编号查询知识资源，并根据需要申请数据库行锁。 */
@@ -237,7 +238,7 @@ public class KnowledgeService {
         for(var in:inputs)validate(actor,in,0);return map("items",inputs.stream().map(in->createValidated(actor,in)).toList());
     }
     /** 暂停已发布知识的公开可见性，并记录原因和移除索引任务。 */
-    @Transactional public Map<String,Object> suspend(long actor,long resource,String reason){professional.lockActor(actor);var r=resource(resource,true);if(r.get("published_revision_id")==null)throw ApiException.conflict("此知识尚未发布");professional.requireTarget(actor,"REVISION",number(r.get("published_revision_id")));c.db.update("UPDATE content_resources SET visibility_status='SUSPENDED',suspended_reason=?,lock_version=lock_version+1 WHERE id=?",text(reason,1000,true),resource);c.job("REMOVE_INDEX",number(r.get("published_revision_id")),"suspend:"+r.get("lock_version"));c.audit(actor,"KNOWLEDGE_SUSPEND","RESOURCE",resource);return map("id",""+resource,"visibilityStatus","SUSPENDED");}
+    @Transactional public Map<String,Object> suspend(long actor,long resource,String reason){professional.lockActor(actor);var r=resource(resource,true);if(r.get("published_revision_id")==null)throw ApiException.conflict("此知识尚未发布");professional.requireTarget(actor,"REVISION",number(r.get("published_revision_id")));String suspensionReason=text(reason,1000,true);if(!"SUSPENDED".equals(r.get("visibility_status"))){c.db.update("UPDATE content_resources SET visibility_status='SUSPENDED',suspended_reason=?,lock_version=lock_version+1 WHERE id=?",suspensionReason,resource);indexEvents.resourceChanged(resource,"knowledge-suspend:"+resource+":"+r.get("lock_version"));}c.audit(actor,"KNOWLEDGE_SUSPEND","RESOURCE",resource);return map("id",""+resource,"visibilityStatus","SUSPENDED");}
     /** 针对已发布知识提交纠错反馈，并关联用户、资源和修订版本。 */
     @Transactional public Map<String,Object> feedback(long actor,long resource,String content){c.require(actor,"content:feedback");var detail=publishedView(actor,resource);long feedback=c.insert("INSERT INTO resource_feedback(user_id,resource_id,revision_id,kind,content) VALUES(?,?,?,'CORRECTION',?)",actor,resource,id((String)detail.get("revisionId")),text(content,10000,true));return feedbackView(c.row("SELECT * FROM resource_feedback WHERE id=?",feedback));}
     /** 分页查询反馈；普通用户只能查看自己的反馈，审核人员可按状态查看全部反馈。 */

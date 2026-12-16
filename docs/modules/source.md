@@ -1,5 +1,9 @@
 # 来源文件与解析
 
+## Q1第三批接入（2026-12-14，本批验收完成）
+
+SourceRights仅在quote/RAG授权实际变化时发索引事件，单独撤公开阅读/下载不收紧RAG；SourceService首次停用推进来源lock_version并同事务撤销依赖指针，重复停用不重复业务失效。旧泛REMOVE_INDEX写入替换为精确产物清理与等待代次意图。 证据见[第三批记录](../workflow/tasks/2026-12-14-q1-batch-three.md)。
+
 ## P6对象权限与用途核实（2026-12-04）
 
 SourceRead、SourceView和SourceOverviewView不再因持有source:review便在access缺失时展示专业维护或特权下载；有效对象能力由服务端access给出，原拥有者/公开版权的基础阅读逻辑保留。来源与科普共享文件不共享业务用途、审核/发布或生命周期，不把来源APPROVED或现有RAG许可标记当成科普发布/实际RAG入库资格。
@@ -61,7 +65,7 @@ file_objects 保存受控文件对象，file_upload_grants（V5/V6）保存每�
 
 Java 向 `/internal/v1/parse` 传 `{fileName,contentBase64}` 和内部凭据/traceId，Python 返回 parserName、segments。浏览器不能指定文件系统路径。执行由 Java 保留 jobId/parseRunId/runToken 并做租约和条件回写；晚到旧任务不能覆盖新执行。
 
-来源停用会影响证据、知识及个人中心可见性，因此停用不能作为 source 单模块操作验收。索引任务当前等待后续服务，不能因任务存在就宣称检索索引已完成。
+来源停用会影响证据、知识及个人中心可见性，因此停用不能作为 source 单模块操作验收。索引任务经 SourceJobs 委派给 IndexJobsAdmin，按 SQL 显示单路状态与双路就绪度。重试先校验权限，再按通道检查当前目标或冻结清理集合。来源失效同步清指针，后台删除不阻塞撤权。见[双路执行契约](../../contracts/qa-indexing.md)。
 
 ## 接口与测试
 

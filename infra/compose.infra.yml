@@ -1,6 +1,27 @@
 name: tcm-learning-platform
 
 services:
+  qa-redis-cache:
+    profiles: ["qa-redis"]
+    image: redis@sha256:b1addbe72465a718643cff9e60a58e6df1841e29d6d7d60c9a85d8d72f08d1a7
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
+    ports: ["127.0.0.1:16379:6379"]
+    volumes:
+      - ./redis/cache.conf:/usr/local/etc/redis/redis.conf:ro
+      - ../runtime/index-redis/cache.acl:/run/secrets/users.acl:ro
+    mem_limit: 128m
+    restart: unless-stopped
+  qa-redis-streams:
+    profiles: ["qa-redis"]
+    image: redis@sha256:b1addbe72465a718643cff9e60a58e6df1841e29d6d7d60c9a85d8d72f08d1a7
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
+    ports: ["127.0.0.1:16380:6379"]
+    volumes:
+      - ./redis/streams.conf:/usr/local/etc/redis/redis.conf:ro
+      - ../runtime/index-redis/streams.acl:/run/secrets/users.acl:ro
+      - qa-redis-streams-data:/data
+    mem_limit: 384m
+    restart: unless-stopped
   converter:
     profiles: ["converter"]
     image: tcm-source-converter:local
@@ -52,5 +73,32 @@ services:
       retries: 6
       start_period: 10s
 
+  qa-chroma:
+    profiles: ["qa"]
+    image: chromadb/chroma@sha256:1e0b73a187a28757c572acba508c46f48c9e8b0acaf5c20e6d95cdedce1acdf6
+    ports:
+      - "127.0.0.1:18006:8000"
+    environment:
+      ANONYMIZED_TELEMETRY: "False"
+    volumes:
+      - qa-chroma-data:/data
+    restart: unless-stopped
+  qa-neo4j:
+    profiles: ["qa"]
+    image: neo4j@sha256:11840c0d05d796e092205eea604aec64d447e3f259fb7bde105d0adc14c8dd4f
+    ports:
+      - "127.0.0.1:17687:7687"
+    environment:
+      NEO4J_AUTH: "neo4j/${AI_NEO4J_PASSWORD:-}"
+      NEO4J_server_memory_heap_initial__size: "256m"
+      NEO4J_server_memory_heap_max__size: "256m"
+      NEO4J_server_memory_pagecache_size: "128m"
+    volumes:
+      - qa-neo4j-data:/data
+    restart: unless-stopped
+
 volumes:
+  qa-redis-streams-data:
+  qa-chroma-data:
+  qa-neo4j-data:
   minio-data:

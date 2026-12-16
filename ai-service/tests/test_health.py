@@ -27,7 +27,8 @@ def test_liveness_and_readiness_work_without_model(client):
 
 def test_missing_model_is_explicit_and_no_secret_is_returned(client):
     response = client.get("/internal/v1/capabilities", headers={"X-Internal-Token": TOKEN})
-    assert response.json()["data"]["generation"] == {"available": False, "code": "MODEL_NOT_CONFIGURED"}
+    assert response.json()["data"]["generation"]["available"] is False
+    assert response.json()["data"]["generation"]["code"] == "MODEL_NOT_CONFIGURED"
     assert TOKEN not in response.text
 
 
@@ -45,4 +46,5 @@ def test_trace_header_propagates_only_valid_identifier(client):
 def test_configured_key_does_not_claim_generation_is_implemented():
     client = TestClient(create_app(Settings(_env_file=None, internal_token=TOKEN, model_api_key="test-key")))
     response = client.get("/internal/v1/capabilities", headers={"X-Internal-Token": TOKEN})
-    assert response.json()["data"]["generation"] == {"available": False, "code": "NOT_IMPLEMENTED"}
+    assert response.json()["data"]["generation"]["available"] is False
+    assert response.json()["data"]["generation"]["code"] == "NOT_IMPLEMENTED"

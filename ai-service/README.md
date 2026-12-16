@@ -1,5 +1,31 @@
 # 当前阶段
 
+## Q1 双路执行
+
+内部 v2 indexes 的 upsert、seal、remove 已接入 executor。仅消费 Java 授权的当前物理范围，图谱只操作三种 Projection 标签。seal 由 Java 回调返回固定批次，读回失败不生成成功回执。应用不直连业务 MySQL。运行前核对 BACKEND_URL、AI_INTERNAL_TOKEN、嵌入配置、独立 Chroma/Neo4j 与 AI_INDEX_NAMESPACE。详见[契约](../contracts/qa-indexing.md)和[测试](../docs/workflow/README.md)。
+
+## Q1第五批向量组件（2026-12-15）
+
+app/indexes/vector_projection.py新增正式隔离投影与受控Chroma REST，覆盖单条嵌入、重放对账、完整读回封存与精确删除。组件需接收可信Java授权及固定expected_batches，尚未安装HTTP编排/Work，既有写入口仍503。`runtime/qa-q0/verified/Scripts/python.exe scripts/run_q1_vector_acceptance.py`（项目根）显式创建/清理带runId标签的独立固定镜像Chroma，不使用主站集合、不调用真实模型；普通pytest的真实项保持条件skip。完整结果和摘要定义见[第五批记录](../docs/workflow/tasks/2026-12-15-q1-batch-five.md)。
+
+## Q1第四批内部边界（2026-12-15，组件验收完成）
+
+app/index_api.py安装GET /internal/v2/indexes/config及POST upsert/seal/remove；写入口应用认证、runToken格式与实际流2MiB限制在正文解析前，随后经index_execution固定Java validate回调核活任务。回调trust_env=false、禁止重定向、响应16KiB、超时/错误脱敏。默认无正式store执行器，校验后明确503 INDEX_EXECUTOR_NOT_INSTALLED，不进行模型/store调用或返回成功清单。后续任务7—9接入正式执行。见[第四批](../docs/workflow/tasks/2026-12-14-q1-batch-four.md)。
+
+## Q0基础（2026-12-11）
+
+最终依赖补验：用户配置Key后，qwen-plus生成、text-embedding-v4/1024维嵌入真实小样通过（2026-12-11 16:49，runId17ce5feb-6d7b-42b0-a3e6-c794385dd619）。结合此前双store写读删，Q0基础验收完成。能力仍不开放正式检索/生成业务，后文“真实模型后置”为历史过程；具体边界与证据见执行记录。
+
+新增qa_contracts、providers、indexes、dependency_probe/probe_api；实际路由和字段见[Q0内部契约](../contracts/qa-internal.md)。默认无模型也可解析，依赖配置可选；GET能力不调用模型，显式探针成功也不开放正式问答。
+
+Chroma使用现有httpx直接实现REST v2薄客户端，Neo4j驱动5.28.8；Python仍固定3.11，具体版本由requirements.lock决定。本次用uv 0.13.14保留原锁约束解析新依赖，并在独立干净环境安装锁、检查兼容及import。锁头保留实际生成命令；重新生成时在仓库根运行同一命令并把输出核验后移入正式lock，不直接升级正在运行的主站venv。
+
+核对Chroma SDK 1.5.9时确认其默认timeout=None、HttpClient覆盖自定义传输且拒绝自定义API类；最终不引入该SDK，改为chroma_http显式HTTP超时/响应体上限并真实补验。probe超时按每次网络请求计，不承诺首次导入和多次store调用的总时长为10秒。未配置的生成/嵌入明确报MODEL_NOT_CONFIGURED；真实模型验收按用户要求后置。
+
+本轮干净验证环境在ignored runtime/qa-q0/verified，未替换主站.venv；新依赖的本地验收命令可用`./scripts/probe-qa.ps1 -Python runtime/qa-q0/verified/Scripts/python.exe -Mode IsolatedSmoke -Components chroma,graph`。实际开发运行前将已验证lock安装到对应环境，并通过scripts/dev.ps1管理应用，不能以旧运行进程当新代码验收。
+
+配置步骤与真实证据见[Q0执行记录](../docs/workflow/tasks/2026-12-11-core-mainline-q0.md)。普通pytest中的容器专项跳过仍按下文说明，不记为通过。
+
 2026-11-26来源阅读V2：新增process_api/processing/reader/conversion及受限转换容器，精确协议见contracts/source-reading-v2.md。当前`TCM_CONVERTER_TESTS=1 python -m pytest -q`71项通过、0跳过（runtime/source-reader-design/v2-ai-all-real.log），包含真实DOC、扫描PDF、6种媒体和隔离预算；这不替代具体图书和前后端链路验收。XML单元在构造树之前限制8MiB；EPUB局部超限保留失败位置和其余可靠单元，Word超限XML安全拒绝。复杂版式/扫描页不虚构可引用文字，完整质量边界见infra/converter/README.md。
 
 独立 Python3.11 / FastAPI 服务，依赖锁定在 `requirements.lock`。已实现配置验证、内部凭据校验、traceId、健康、能力状态及第二阶段确定性文档解析。

@@ -1,5 +1,9 @@
 # 身份与权限
 
+## Q1第三批接入（2026-12-14，本批验收完成）
+
+IdentityService.status保留管理权限、不能自禁用、会话撤销与社区处理；状态实际变化后以credential_version构造同事务索引事件，禁用撤旧指针，启用生成新epoch重核，重复相同状态不重复投递。 证据见[第三批记录](../workflow/tasks/2026-12-14-q1-batch-three.md)。
+
 ## P6最终切换（2026-12-04，D38）
 
 本地数据已由用户确认为开发测试数据，按显式清单迁移。V26停用REVIEWER全部权限模板及contribution:submit/community:moderate宽授权，保留字典、账号关系与历史。新增community:article:history只给内容运营；专业授权管理仅接受PROFESSIONAL_REVIEWER，不再兼容旧身份。角色映射、幂等和冲突保护由scripts/role_permission_cutover.py完成，源码/测试入口scripts/tests/test_role_permission_cutover.py；不猜测新资质或扩大范围。下方仅核实记录为旧检查点，当前验收见[P6切换](../workflow/tasks/2026-12-04-role-permission-p6-cutover.md)与[契约](../../contracts/role-permission-cutover.md)。

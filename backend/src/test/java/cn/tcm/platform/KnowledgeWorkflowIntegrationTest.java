@@ -17,6 +17,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest @AutoConfigureMockMvc @Transactional
 class KnowledgeWorkflowIntegrationTest {
+    @Autowired cn.tcm.platform.qa.infrastructure.IndexRepository indexLedger;
+    @Autowired cn.tcm.platform.qa.infrastructure.IndexRedisProperties indexRedis;
     @Autowired MockMvc mvc; @Autowired ObjectMapper json; @Autowired JdbcTemplate db;
     @Autowired PasswordEncoder passwords;
     record User(long id,String token) {}
@@ -57,9 +59,11 @@ class KnowledgeWorkflowIntegrationTest {
         call(author,post("/api/v1/revisions/"+revision+"/submit"),null,200);
         call(author,patch("/api/v1/knowledge/"+id+"/draft"),in,409);
         call(other,get("/api/v1/knowledge/"+id),null,404);
+        var config=new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode().put("contractVersion",2).put("namespace",indexRedis.namespace()).put("providerCode","synthetic").put("embeddingModel","synthetic").put("embeddingDimensions",1024).put("embeddingDistance","cosine").put("chunkVersion","v2").put("factTemplateVersion","v2").put("graphProjectionVersion","v2");
+        indexLedger.createGeneration("publication_"+UUID.randomUUID().toString().replace("-",""),config);
         JsonNode review=task(reviewer,revision);approve(reviewer,review);
         approve(reviewer,review); // same actor/decision/note is idempotent even with original lock version
-        assertThat(db.queryForObject("SELECT COUNT(*) FROM async_jobs WHERE revision_id=?",Integer.class,revision)).isZero();
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM async_jobs WHERE revision_id=? AND JSON_EXTRACT(payload,'$.contractVersion')=2",Integer.class,revision)).isEqualTo(2);
         JsonNode published=call(other,get("/api/v1/knowledge/"+id),null,200);
         assertThat(published.path("canonicalName").asText()).isEqualTo(in.get("canonicalName"));
         JsonNode revised=call(author,post("/api/v1/knowledge/"+id+"/revise"),null,200);
@@ -180,7 +184,7 @@ class KnowledgeWorkflowIntegrationTest {
             assertThat(ready.await(15,java.util.concurrent.TimeUnit.SECONDS)).isTrue();start.countDown();
             assertThat(List.of(results.get(0).get(30,java.util.concurrent.TimeUnit.SECONDS),results.get(1).get(30,java.util.concurrent.TimeUnit.SECONDS))).containsExactlyInAnyOrder(200,409);
             assertThat(db.queryForObject("SELECT COUNT(*) FROM review_events WHERE review_task_id=? AND action='APPROVE'",Integer.class,task)).isEqualTo(1);
-            assertThat(db.queryForObject("SELECT COUNT(*) FROM async_jobs WHERE revision_id=?",Integer.class,revision)).isZero();
+            assertThat(db.queryForObject("SELECT COUNT(*) FROM async_jobs WHERE revision_id=? AND JSON_EXTRACT(payload,'$.intentVersion')=1 AND last_error='WAITING_FOR_GENERATION'",Integer.class,revision)).isEqualTo(1);
         } finally {pool.shutdownNow();cleanupCommittedFixtures(users);}
     }
     private void cleanupCommittedFixtures(List<User> users) {
