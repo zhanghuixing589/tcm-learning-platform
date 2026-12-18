@@ -141,7 +141,7 @@ watch([() => item.value?.revisionId, () => route.hash], async () => {
             <p v-if="item.aliases?.length" class="detail-aliases">别名：{{ item.aliases.join('、') }}</p>
             <p class="library-hint">{{ stateLabels[item.visibilityStatus] || item.visibilityStatus }}<span v-if="item.updatedAt"> · 更新于 {{formatDate(item.updatedAt)}}</span></p>
           </div>
-          <figure v-if="image" class="detail-herb-image"><img :src="image.src" :alt="image.alt" width="640" height="360"/><figcaption>{{image.alt}}</figcaption></figure><div class="detail-actions"><button v-if="item.type === 'FORMULA'" type="button" class="library-secondary" :disabled="shelf.includes(item.id) || shelf.selected.length >= 3" @click="shelf.add(item)">{{shelf.includes(item.id)?'已加入比较':'加入方剂比较'}}</button><el-button
+          <figure v-if="image" class="detail-herb-image"><img :src="image.src" :alt="image.alt" width="640" height="360"/><figcaption>{{image.alt}}</figcaption></figure><div class="detail-actions"><RouterLink v-if="session.user?.permissions.includes('qa:ask')" class="library-secondary" :to="{path:'/qa',query:{revisionId:item.revisionId, resourceId:item.id}}">围绕此条提问</RouterLink><button v-if="item.type === 'FORMULA'" type="button" class="library-secondary" :disabled="shelf.includes(item.id) || shelf.selected.length >= 3" @click="shelf.add(item)">{{shelf.includes(item.id)?'已加入比较':'加入方剂比较'}}</button><el-button
             :loading="busy"
             :type="bookmarked ? 'primary' : 'default'"
             :aria-pressed="bookmarked === true"

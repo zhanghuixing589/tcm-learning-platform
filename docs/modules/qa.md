@@ -1,5 +1,17 @@
 # 检索与问答
 
+## Q4 页面和反馈（2026-12-16）
+
+[接口](../../contracts/qa-learning.md) · [验收](../workflow/tasks/2026-12-16-q4.md)。QaView 处理会话、断线恢复、手动停止和切换账号后的旧回写。AnswerDetails 提交评价、保存并显示运行信息，FormulaPanel 逐项确认药材。QaSessions 串行化提交，QaGeneration 在会话锁下写入本人评价与保存。阅读入口经过独立授权。下方保留各阶段历史。
+
+> Q3（2026-12-16）已接入本人会话、消息幂等、运行领取、检索重验、精确引用、流式生成与停止恢复。[协议](../../contracts/qa-generation.md)及[验收](../workflow/tasks/2026-12-16-q3-generation.md)优先于下方历史阶段。共享发布与来源测试选择包含 QaSessionsIntegrationTest、QaGenerationIntegrationTest、QaHttpIntegrationTest。Q4 页面和反馈已接入。
+
+## Q2 检索与方剂（2026-12-16）
+
+RetrievalService 按 qa:ask 校验身份，查询正式名称、别名和当前 ACTIVE 双路清单。RetrievalClient 仅调用内部检索，Python 用显式问题向量、受限物理范围及参数化图谱模板召回。Java 重新定位原文、检查双路指针和依赖资格，合并同一依据的来源信号。没有 ACTIVE 或某路不可用时显式返回降级信息。FormulaRecognition 处理药材逐项确认和有依据的组成对比。详见[接口](../../contracts/qa-retrieval.md)和[执行记录](../workflow/tasks/2026-12-16-q2-retrieval.md)。
+
+Q2 没有会话写入和生成。Q3 已接入上下文、生成前再验、无证据拒答和流式生成，Q4 负责用户页面和反馈。
+
 ## Q1 双路执行与代次管理（2026-12-15）
 
 启用两个任务开关、专用 Streams 连接及匹配的配置摘要后，IndexScheduler 通过 IndexWork 调用 Python。IndexCommitService 核对活租约、目标 epoch、固定快照、资格、批次根摘要和数量。单路先提交自己的指针，配对后目标 READY。IndexReadFence 每次重查当前 ACTIVE、双指针与来源资格。IndexMaintenance 分页补目标、核验代次和回收孤立产物。IndexJobsAdmin 和 IndexSummaryCache 只给技术任务页提供进度，权限、状态和重试取自 SQL。
@@ -56,7 +68,7 @@ Python app/qa_contracts、providers/{http,embedding,generation}、indexes/{chrom
 
 按 `docs/05-开发顺序与验收.md` 第四阶段、`contracts/README.md` 问答/内部服务约定及 `database/检索投影设计.md` 分别加载所需章节。架构定义 Java 负责会话权限及证据有效性，Python 负责检索/生成；MySQL 为事实来源，Chroma/Neo4j 为可重建投影。
 
-V1 预建 qa_sessions、qa_messages、qa_runs、qa_retrieval_hits、qa_citations、qa_feedback、qa_saved_answers。`/qa/sessions`、消息/stream/stop 及 Python retrieve/generate-stream 仍是计划，不能由契约推定已实现。
+V1 预建 qa_sessions、qa_messages、qa_runs、qa_retrieval_hits、qa_citations、qa_feedback、qa_saved_answers。`/qa/sessions`、消息/stream/stop 及 Python retrieve/generate-stream 均已接入，反馈与保存已在 Q4 接入。
 
 ## 计划中的关键规则
 

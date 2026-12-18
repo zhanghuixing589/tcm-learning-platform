@@ -1,5 +1,17 @@
 # 当前阶段
 
+## Q4 能力声明
+
+问答页面开放状态由 Java /api/v1/capabilities 提供。内部探针只报告依赖配置与最近探测结果。真实生成通过[独立浏览器测试](../docs/workflow/tasks/2026-12-16-q4.md)验证。
+
+## Q3 内部流式生成
+
+POST /internal/v1/generate-stream 通过内部令牌鉴权，固定 AI_MODEL_BASE_URL、AI_MODEL_NAME、AI_MODEL_API_KEY。每进程最多五路，禁止自动重试。见[协议](../contracts/qa-generation.md)。
+
+## Q2 检索
+
+POST /internal/v1/retrieve 使用内部鉴权。只查询 Java 绑定的 Q1 存储范围，Chroma 查询显式调用现有嵌入配置，Neo4j 使用只读会话和固定模板。没有生成调用。见[接口](../contracts/qa-retrieval.md)和[验收](../docs/workflow/tasks/2026-12-16-q2-retrieval.md)。
+
 ## Q1 双路执行
 
 内部 v2 indexes 的 upsert、seal、remove 已接入 executor。仅消费 Java 授权的当前物理范围，图谱只操作三种 Projection 标签。seal 由 Java 回调返回固定批次，读回失败不生成成功回执。应用不直连业务 MySQL。运行前核对 BACKEND_URL、AI_INTERNAL_TOKEN、嵌入配置、独立 Chroma/Neo4j 与 AI_INDEX_NAMESPACE。详见[契约](../contracts/qa-indexing.md)和[测试](../docs/workflow/README.md)。

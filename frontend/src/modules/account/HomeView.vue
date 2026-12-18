@@ -37,7 +37,7 @@ const paths = [
       <RouterLink to="/knowledge"><AccountIcon name="book" :size="28" /><span><strong>知识百科</strong><small>学习中医药核心知识</small></span></RouterLink>
       <RouterLink to="/knowledge?type=FORMULA"><AccountIcon name="file" :size="28" /><span><strong>方剂与经典</strong><small>理解组成，追溯来源</small></span></RouterLink>
       <RouterLink to="/community"><AccountIcon name="users" :size="28" /><span><strong>科普社区</strong><small>交流见解，分享所学</small></span></RouterLink>
-      <div class="shortcut-upcoming"><AccountIcon name="search" :size="28" /><span><strong>AI 问答 <em>待开放</em></strong><small>基于知识溯源的智能问答</small></span></div>
+      <RouterLink to="/qa"><AccountIcon name="search" :size="28" /><span><strong>AI 问答</strong><small>提问、识方与查阅出处</small></span></RouterLink>
     </nav>
     <HomeContent>
       <template #sidebar>
@@ -47,6 +47,6 @@ const paths = [
         </aside>
       </template>
     </HomeContent>
-    <section class="home-future" aria-labelledby="future-title"><h2 id="future-title">更多学习方式，正在生长</h2><p>问答助手 · 学习与测验 · 个性化推荐 · 个人知识库 <span>尚未开放</span></p></section>
+    <section class="home-future" aria-labelledby="future-title"><h2 id="future-title">更多学习方式，正在生长</h2><p>学习与测验 · 个性化推荐 · 个人知识库 <span>尚未开放</span></p></section>
   </div>
 </template>

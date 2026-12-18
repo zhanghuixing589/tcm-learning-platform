@@ -57,6 +57,9 @@ class VectorProjection:
             raise ProviderError('VECTOR_CONTEXT_INVALID') from None
         return digest(key)
 
+    def read_collection(self, generation):
+        return self._collection(generation, create=False)
+
     def _collection(self, generation, create=True):
         name=collection_name(self.config.index_namespace, generation)
         metadata={'q1_config':self.config_hash,'q1_generation':generation,'q1_namespace':self.config.index_namespace,

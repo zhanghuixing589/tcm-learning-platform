@@ -32,7 +32,10 @@ class DependencyProbe:
         result={}
         for component,label in [('embedding','embedding'),('chroma','vectorIndex'),('graph','graph'),('generation','generation')]:
             state=self.state(component)
-            # Provider readiness never asserts implementation of retrieval or streaming.
+            if component=='generation':
+                result[label]={**state,'implemented':True,'available':False,'dependencyCode':state['code'],
+                               'code':state['code']}
+                continue
             result[label]={**state,'available':False,'dependencyCode':state['code'],'code':'NOT_IMPLEMENTED' if (component=='generation' and self.config.model_api_key) or state['configured'] else state['code']}
         return result
 

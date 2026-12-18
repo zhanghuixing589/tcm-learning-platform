@@ -56,7 +56,7 @@ class ChromaHttpClient:
 class HttpCollection:
     def __init__(self,client,path,metadata=None,configuration=None):self.client=client;self.path=path;self.metadata=metadata;self.configuration=configuration
     def add(self,**payload):return self.client.request('POST',self.path+'/add',payload)
-    def query(self,**payload):return self.client.request('POST',self.path+'/query',{**payload,'include':['distances']})
+    def query(self,**payload):return self.client.request('POST',self.path+'/query',{'include':['distances'],**payload})
     def get(self,**payload):return self.client.request('POST',self.path+'/get',payload)
     def count(self):
         value=self.client.request('GET',self.path+'/count')

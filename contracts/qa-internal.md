@@ -1,5 +1,9 @@
 # Q0内部契约 v1
 
+> Q3 的生成输入、事件、终态和取消以[流式协议](qa-generation.md)为准。
+
+2026-12-16 更新。v1/retrieve 已实现，传输时附加受限的 bindings 列表，原查询与结果夹具保持兼容。结构化候选只由 Java 生成。图谱返回定位线索，引用由 Java 重建。详见 [Q2 当前契约](qa-retrieval.md)。下文 Q0 未安装的说明为历史状态。
+
 2026-12-11后续设计：Q1拟以独立v2索引协议支持完整artifact的分批/封存、事实文本与精确quote分离及活租约回调，见[Q1设计](../docs/superpowers/specs/2026-12-11-q1-index-execution-design.md)。当前v1类型/夹具/实际路由均未改，拟新增路由和contracts/qa-indexing.md尚未实现；不得将此设计链接解读为服务已支持v2。
 
 本轮Redis修订仅属Q1提案：Streams通知使用独立schemaVersion=1，字段是dispatch/job引用，无runToken、凭据或正文；它与HTTP索引contractVersion=2不是同一个版本号。MySQL仍核任务资格和当前产物，提交后ACK、未完成任务可补发；实际v1路由/DTO/夹具不变。
@@ -71,7 +75,7 @@ hit字段均需出现，segmentId可null；rawMetric为有限数值或null，met
 
 ### POST /internal/v1/generate-stream（Q3）
 
-保留runId/promptVersion、裁剪后上下文和本轮引用白名单。Q0不安装伪流式路由；SSE事件、终态、取消和重连在Q3完整冻结并验收。
+保留runId/promptVersion、裁剪后上下文和本轮引用白名单。Q3 已安装该路由，详见[事件与终态](qa-generation.md)。
 
 ## 配置与验证
 

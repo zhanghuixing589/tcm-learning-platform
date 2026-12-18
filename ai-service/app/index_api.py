@@ -16,7 +16,7 @@ def install_indexes(application, authorize, settings, result):
 
     @application.exception_handler(RequestValidationError)
     async def invalid_request(request, error):
-        if request.url.path in ('/internal/v2/indexes/upsert', '/internal/v2/indexes/seal', '/internal/v2/indexes/remove'):
+        if request.url.path in ('/internal/v1/retrieve', '/internal/v2/indexes/upsert', '/internal/v2/indexes/seal', '/internal/v2/indexes/remove'):
             return JSONResponse(status_code=400, content={'code': 'VALIDATION_ERROR', 'data': None})
         return await previous_validation_handler(request, error)
 

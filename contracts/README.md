@@ -1,8 +1,14 @@
 # API与服务契约基线
 
+- [Q4 场景提问、引用、运行记录、评价和保存](qa-learning.md)。
+
+- [Q3 本人会话、停止、历史和 SSE](qa-generation.md) 已接入。/capabilities 中 qa.sessionApi=true，qa.available=true 表示页面已接入，不能据此推断模型健康。
+
+- [Q2 检索与方剂](qa-retrieval.md)（2026-12-16）。已接入药材解析确认、方剂匹配和内部多路检索。Q3 服务见上方契约。下文早期规划与实际状态不一致时以分阶段契约为准。
+
 ## Q1 索引执行
 
-[双路执行、代次运维、技术任务](qa-indexing.md) 已接入内部 v2 写入与读回、Java 校验、管理 API 和 /admin/jobs。原 v1 协议独立，问答路由仍属后续。
+[双路执行、代次运维、技术任务](qa-indexing.md) 已接入内部 v2 写入与读回、Java 校验、管理 API 和 /admin/jobs。原 v1 协议独立。
 
 - [Q1 索引 v2 与 Streams 消息 v1](qa-indexing.md)（2026-12-15）已接入双路执行、校验回调、SQL 提交与代次管理。
 

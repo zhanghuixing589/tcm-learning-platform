@@ -9,7 +9,7 @@ import java.util.Map;
 public class CapabilitiesController {
     @GetMapping("/api/v1/capabilities")
     public ApiResponse<?> capabilities() {
-        return ApiResponse.ok(Map.of("identity",true,"qa",Map.of("available",false,"code","NOT_IMPLEMENTED",
-                "message","智能问答将在检索与问答阶段开放")));
+        return ApiResponse.ok(Map.of("identity",true,"qa",Map.of("available",true,"code","OK","sessionApi",true,
+                "message","可使用知识问答，生成依赖以实际请求为准")));
     }
 }

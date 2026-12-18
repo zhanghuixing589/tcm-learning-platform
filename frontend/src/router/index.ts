@@ -129,6 +129,11 @@ export const router = createRouter({
         { path: "science/operations", component: () => import("../modules/knowledge/ScienceOperationsView.vue"), meta: { requiresAuth: true, permission: "science:review", title: "科普运营" } },
         { path: "science/cases", component: () => import("../modules/knowledge/ScienceCasesView.vue"), meta: { requiresAuth: true, title: "科普复核事项" } },
         {
+          path: "qa",
+          component: () => import("../modules/qa/QaView.vue"),
+          meta: { requiresAuth: true, permission: "qa:ask", title: "知识问答" },
+        },
+        {
           path: "knowledge",
           component: () => import("../modules/knowledge/KnowledgeListView.vue"),
           meta: { requiresAuth: true, title: "知识中心" },

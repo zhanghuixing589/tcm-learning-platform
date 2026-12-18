@@ -1,5 +1,23 @@
 # 模块索引
 
+## Q4 用户问答（2026-12-16）
+
+- /qa 由 router、PortalLayout、HomeView、KnowledgeDetailView 接入。frontend/src/modules/qa 下 QaView、AnswerDetails、FormulaPanel、qa.css、sessions.ts、formulas.ts。
+- Java qa/api/QaController、application/{QaSessions,QaGeneration,FormulaRecognition} 和 operations/CapabilitiesController。沿用 qa_sessions、qa_messages、qa_runs、qa_retrieval_hits、qa_citations、qa_feedback、qa_saved_answers。依赖知识发布、来源授权及 /sources/:id/read 的固定阅读版。
+- [接口](contracts/qa-learning.md) · [问答模块](docs/modules/qa.md) · [验证记录](docs/workflow/tasks/2026-12-16-q4.md)。QaGenerationIntegrationTest、QaHttpIntegrationTest、QaBrowserAcceptanceTest、QaView.test.ts、e2e/q4-qa.spec.ts 和 q4-live.cjs。
+
+## Q3 会话和生成（2026-12-16）
+
+- Java qa/api/QaController、application/{QaSessions,QaGeneration}、infrastructure/GenerationClient。本人 sessions、messages、stream、stop、archive 和详情。依赖 qa:ask、RagEligibility、IndexReadFence、RetrievalService 及 V1/V34 问答表。
+- Python app/generation_api、providers/generation_stream、main、dependency_probe。前端 src/modules/qa/sessions.ts。能力声明 operations/CapabilitiesController。
+- Qa{Sessions,Generation,Http}IntegrationTest、test_generation_{stream,api}.py、sessions.test.ts。[契约](contracts/qa-generation.md) · [模块](docs/modules/qa.md) · [执行记录](docs/workflow/tasks/2026-12-16-q3-generation.md)。
+
+## Q2 检索与方剂（2026-12-16）
+
+- [问答](docs/modules/qa.md) · [知识](docs/modules/knowledge.md) · [契约](contracts/qa-retrieval.md) · [执行记录](docs/workflow/tasks/2026-12-16-q2-retrieval.md)。Java qa/application/{RetrievalService,FormulaRecognition}、qa/infrastructure/RetrievalClient、qa/api/FormulaRecognitionController。Python app/retrieval、app/indexes/{vector_projection,chroma_http}。前端 src/modules/qa/formulas.ts。
+- 依赖 qa:ask、RagEligibility、IndexReadFence、rag_index_head/generations/targets/artifacts/snapshots、knowledge_revision_names/aliases、formula_ingredients 和阅读版证据，无新表。POST /api/v1/qa/formulas/{parse,match}，内部 POST /internal/v1/retrieve。
+- Java {FormulaRecognition,Retrieval,IndexRealPipeline}IntegrationTest，Python tests/test_{retrieval,graph_projection}.py，前端 formulas.test.ts。共享发布链测试策略覆盖以上消费者。
+
 ## Q1 双路索引与运维（2026-12-16）
 
 - AI/app/indexes/{graph_projection,vector_projection,executor}.py、index_api.py、index_execution.py 负责双库写入、实际读回、按物理键删除。Java qa/application/{IndexWork,IndexCommitService,IndexReadFence,IndexGenerationService,IndexJobsAdmin}、qa/infrastructure/{IndexClient,IndexMaintenance,IndexSummaryCache} 和 qa/api/IndexGenerationController 使用 V34—V36 账本、async_jobs、sys_audit_logs。SourceJobs 委派技术任务展示与重试。
@@ -187,7 +205,7 @@ source新增backend/.../source/EpubFiles.java与ai-service/app/epub.py；由Sour
 | knowledge 知识中心、药材方剂、纠错 | modules/knowledge/{api.ts,taxonomyApi.ts,KnowledgeTaxonomyAdminView.vue,KnowledgeListView.vue,KnowledgeCatalogCard.vue,KnowledgeTypeIcon.vue,KnowledgeDetailView.vue,KnowledgeRead.vue,KnowledgeEvidence.vue,herbImages.ts,KnowledgeEditorView.vue,FormulaCompareView.vue,FormulaSelectionBar.vue,formulaShelf.ts,library.ts,library.css} | knowledge/api/{KnowledgeController,KnowledgeTaxonomyController}.java、knowledge/application/{KnowledgeService,KnowledgeTaxonomy}.java | knowledge_entries、knowledge_aliases、knowledge_revision_names、knowledge_revision_aliases、herb_profiles、formula_profiles、formula_ingredients、knowledge_relations；复用content_categories/content_tags/revision_tags（V10列与约束） | /knowledge、/knowledge/categories、/knowledge/tags、/admin/knowledge/*、/contributions/knowledge、/formulas/* | J/{KnowledgeWorkflowIntegrationTest,KnowledgeTaxonomyIntegrationTest,KnowledgeTaxonomyMigrationTest}.java；F/modules/knowledge/{editor,KnowledgeEditorView,KnowledgeTaxonomyAdminView,KnowledgeDetailView,KnowledgeListView,KnowledgeCatalogCard,KnowledgeEvidence,FormulaCompareView,formulaShelf}.test.ts；frontend/e2e/{stage-two,knowledge-library,knowledge-taxonomy}.spec.ts（后两者显式隔离环境启用） | [知识](docs/modules/knowledge.md)；已实现 |
 | platform 通用响应、可见性、运维能力及 AI 内部入口 | shared/api；router；app；modules/knowledge/JobsView.vue | common/；operations/CapabilitiesController.java；任务在 source/ | sys_audit_logs、async_jobs、async_job_attempts（通知表预建不等于有通知 API） | /capabilities、/actuator/health/*；AI /internal/v1/health/*、/capabilities、/parse | 全部 J 测试；F/shared/api/client.test.ts、router/access.test.ts；ai-service/tests/test_health.py | [平台](docs/modules/platform.md)；部分实现 |
 | community 社区、讨论、治理 | modules/community/{CommunityListView,DiscussionEditorView,CommunityReader,MarkdownEditor}.vue；modules/account/ArticleEditorView.vue | community/api/{CommunityController,CommunityArticleController,CommunityPolicyController,CommunityAdminController}.java | community_sections、community_post_profiles、community_comments、community_section_members、community_article_quotas | /posts、/community/sections、/community/text-policy、/me/articles；精确契约见DTO/API | F/modules/community/*.test.ts；frontend/e2e/community-experience.spec.ts；J/CommunityWorkflowIntegrationTest.java等（本轮未跑Java） | [社区](docs/modules/community.md)；第一批已实现，第二轮UI见下节，后续治理不据此宣称完成 |
-| qa 检索与问答 | 无专属页面 | qa/domain、application、infrastructure已实现Q0/Q1基础与部分接入；AI含探针及契约 | qa_sessions、qa_messages、qa_runs、qa_retrieval_hits、qa_citations、qa_feedback、qa_saved_answers | contracts 中 /qa/* 为计划，不是当前路由 | 无问答专项测试；能力不可用用 test_health.py 与身份集成基线 | [问答](docs/modules/qa.md)；待实现 |
+| qa 检索与问答 | /qa | qa/domain、application、infrastructure、api 已接入 Q0—Q3 | qa_sessions、qa_messages、qa_runs、qa_retrieval_hits、qa_citations、qa_feedback、qa_saved_answers | [会话和生成](contracts/qa-generation.md)、[检索和方剂](contracts/qa-retrieval.md) | QaSessions、QaGeneration、QaHttp 等专项 | [问答](docs/modules/qa.md)，Q4 页面已接入 |
 | learning 学习、试卷、错题 | 无专属页面 | learning/ 为空包 | learning_topics、topic_profiles、learning_cards、topic_cards、card_knowledge_links、question_profiles、question_options、question_knowledge_links、learning_assessments、assessment_questions、user_enrollments、user_card_progress、quiz_attempts、quiz_attempt_items、quiz_attempt_answers、user_wrong_questions | /topics、/assessments 等仅契约设计 | 无专项测试，不宣称覆盖 | [学习](docs/modules/learning.md)；待实现 |
 | recommendation 推荐、事件归因 | 无专属页面 | recommendation/ 为空包 | user_tag_preferences、user_interest_scores、recommendation_strategies、recommendation_requests、recommendation_items、recommendation_feedback、behavior_events | /recommendations 等仅契约设计 | 无专项测试，不宣称覆盖 | [推荐](docs/modules/recommendation.md)；待实现 |
 

@@ -48,7 +48,7 @@ foreach ($path in @('scripts/dev.ps1','scripts/Dev-Ports.ps1','scripts/Import-De
 }
 $plan = New-TestPlan @('community')
 Assert ($plan.missingCoverage.Count -eq 0 -and $plan.backend -contains '*' -and $plan.frontend -contains '*' -and $plan.ai.Count -gt 0) 'implemented community retains full-layer safety coverage'
-$plan = New-TestPlan @('qa')
+$plan = New-TestPlan @('learning')
 Assert ($plan.missingCoverage.Count -eq 1 -and $plan.backend -contains '*') 'planned module cannot masquerade as covered'
 $plan = New-TestPlan @('account')
 Assert ($plan.backend -contains 'CommunityWorkflowIntegrationTest' -and $plan.backend -contains 'CommunityArticleIntegrationTest' -and $plan.backend -contains 'CommunityConcurrencyTest' -and $plan.backend -contains 'CommunityWriteGuardIntegrationTest') 'personal resource capabilities retain indirect community permission consumers'
@@ -178,11 +178,11 @@ $qaPlan=New-TestPlan @('qa')
  Assert ($pipelinePlan.qaTools -and $pipelinePlan.workflow -and $pipelinePlan.backend -contains '*') 'isolated pipeline runner selects shared regression'
  $vectorPlan=Get-ChangedTestPlan @('scripts/run_q1_vector_acceptance.py')
  Assert ($vectorPlan.qaTools -and $vectorPlan.workflow -and $vectorPlan.backend -contains '*') 'isolated vector acceptance runner retains conservative shared coverage'
-Assert ($qaPlan.missingCoverage[0] -match 'Q0.*streaming.*unimplemented') 'Q0 suites do not masquerade as implemented conversation/streaming'
+Assert ($qaPlan.missingCoverage.Count -eq 0 -and $qaPlan.backend -contains '*' -and $qaPlan.frontend -contains '*' -and $qaPlan.ai -contains 'tests') 'Q4 keeps all layers and has dedicated suites'
 $sharedQa=New-TestPlan @('knowledge')
 Assert ($sharedQa.backend -contains 'RagEligibilityIntegrationTest') 'shared evidence changes select strict RAG gate'
 Assert ($sharedQa.backend -contains 'IndexDispatchIntegrationTest') 'shared job tables select Q1 outbox transaction and fencing regressions'
-foreach ($suite in @('IndexSnapshotIntegrationTest','IndexPublicationIntegrationTest','IndexInvalidationIntegrationTest','IndexLegacyJobsIntegrationTest','IndexJobLeaseIntegrationTest','IndexCommitIntegrationTest','IndexRealPipelineIntegrationTest','IndexGenerationIntegrationTest','IndexSummaryCacheIntegrationTest','IndexRedisConnectionsIntegrationTest','IndexJobsAdminIntegrationTest','IndexInternalApiIntegrationTest','IndexStreamsIntegrationTest','IndexSchedulerTest')) { Assert ($sharedQa.backend -contains $suite) "shared publication and rights changes select $suite" }
+foreach ($suite in @('IndexSnapshotIntegrationTest','IndexPublicationIntegrationTest','IndexInvalidationIntegrationTest','IndexLegacyJobsIntegrationTest','IndexJobLeaseIntegrationTest','IndexCommitIntegrationTest','IndexRealPipelineIntegrationTest','IndexGenerationIntegrationTest','FormulaRecognitionIntegrationTest','RetrievalIntegrationTest','QaSessionsIntegrationTest','QaGenerationIntegrationTest','QaHttpIntegrationTest','IndexSummaryCacheIntegrationTest','IndexRedisConnectionsIntegrationTest','IndexJobsAdminIntegrationTest','IndexInternalApiIntegrationTest','IndexStreamsIntegrationTest','IndexSchedulerTest')) { Assert ($sharedQa.backend -contains $suite) "shared publication and rights changes select $suite" }
 $redisPlan=Get-ChangedTestPlan @('scripts/dev_redis.py','scripts/tests/test_qa_redis_infrastructure.py')
 Assert ($redisPlan.qaTools -and $redisPlan.workflow -and $redisPlan.backend -contains '*') 'Redis infrastructure changes execute tool and shared regressions'
 @('INDEX_REDIS_CACHE_ENABLED=true','INDEX_REDIS_CACHE_PASSWORD=fixture-redis-only','INDEX_REDIS_CACHE_PROBE_PASSWORD=must-not-import','DB_PASSWORD=must-not-import') | Set-Content (Join-Path $environmentFixture 'runtime/index-redis.env')

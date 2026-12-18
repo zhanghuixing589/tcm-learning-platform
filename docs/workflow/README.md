@@ -1,5 +1,19 @@
 # 标准开发工作流
 
+## Q4 问答页面回归
+
+- 先构建 frontend。普通页面验收通过 frontend/e2e/q4-qa.spec.ts 在 Edge 检查桌面和手机，使用合成接口。前端组件测试在 src/modules/qa。
+- 真实模型浏览器测试只在独立 UUID 空库单独运行。先启动隔离的当前 Python 服务，按下节配置 TCM_AI_BASE_URL 和 TCM_AI_INTERNAL_TOKEN。仅测试进程设置 TCM_Q4_BROWSER=1，单独执行 `./scripts/test-qa-isolated.ps1 -TestPattern QaBrowserAcceptanceTest`。需要空闲的本机端口 19448、当前构建的 frontend/dist、Edge 和模型配置，产生真实模型请求。Java 随机端口启动，q4-live.cjs 用 Vite 预览本次产物并代理本次 Java。夹具提交合成知识以供独立 HTTP 请求读取，测试结束由包装器删除整个专属库。不开启该变量时专项默认跳过。
+- Q4 路径继续选择完整自动层。真实模型测试、浏览器测试需单独启用。见[执行记录](tasks/2026-12-16-q4.md)。
+
+## Q3 问答服务回归
+
+先预览 test-changed.ps1 -PlanOnly。用 `./scripts/test-qa-isolated.ps1 -TestPattern 'QaSessionsIntegrationTest,QaGenerationIntegrationTest,QaHttpIntegrationTest,RetrievalIntegrationTest'` 检查幂等、并发、权限、终态、撤权和引用。真实生成方法默认跳过。仅在合成隔离环境设置 TCM_Q3_REAL=1，TCM_AI_BASE_URL 指向本次隔离 Python 实例，TCM_AI_INTERNAL_TOKEN 与该实例的 AI_INTERNAL_TOKEN 匹配。模型配置按 AI 服务说明加载。验收后核对 runtime/qa-q0 下对应 UUID 报告的主库指纹和清理结果。Python 运行 tests/test_generation_api.py 和 tests/test_generation_stream.py，前端运行 src/modules/qa。见[记录](tasks/2026-12-16-q3-generation.md)。
+
+## Q2 检索联调
+
+隔离 MySQL 套件为 FormulaRecognitionIntegrationTest 和 RetrievalIntegrationTest。scripts/run_q1_pipeline.py 默认只运行真实双库存储专项，含关联和方剂模板。显式 --real-model 另经 IndexRealPipelineIntegrationTest 检查真实问题向量、三路融合与撤权，需要单独的小样授权。只使用合成输入，禁止把真实开关设到全局。见[验收记录](tasks/2026-12-16-q2-retrieval.md)。
+
 ## Q1 独立联调
 
 在根目录使用 runtime/qa-q0/verified/Scripts/python.exe scripts/run_q1_pipeline.py 运行隔离 Neo4j、Chroma 专项。显式附加 --real-model 改为真实嵌入链路，需要本地已配置的 runtime/qa.env、Docker、PowerShell 7、隔离 MySQL 工具和小样调用授权。该模式会产生嵌入费用，只使用合成测试资料，启用 TCM_Q1_REAL_MODELS、TCM_Q1_STORE_TESTS、TCM_Q1_REDIS_TESTS，独占两套 Redis 实例及回调端口。不要把这些变量全局设为 1。运行器按本次标签删除容器和匿名卷，SQL 由 test-qa-isolated.ps1 清理。技术任务浏览器场景为 frontend/e2e/q1-jobs.spec.ts，使用合成接口响应。
@@ -88,7 +102,7 @@
 | AI 代码/依赖 | AI 测试及 Java/前端消费者回归 |
 | Java 测试源码新增/修改/移动 | 全 Java 测试，避免新类被既有固定类列表漏选 |
 | community | 已实现工作流/文章/并发等专项，仍保守选择全后端/前端/AI；G1—G6未实现流程另按原计划验收 |
-| qa | Q0契约/严格证据/迁移/产物规则/探针与工具专项，保留全层安全回归；显式报告索引执行/检索/会话/流式仍未实现 |
+| qa | Q0契约/严格证据/迁移/产物规则/探针与工具专项，保留全层安全回归；Q1 索引、Q2 检索与 Q3 会话流式已有专项，Q4 页面、反馈和保存另有浏览器与接口专项 |
 | learning / recommendation | 既有基线回归 + 显式报告尚无专项套件；不能据此验收新业务 |
 | 纯已知 Markdown 文档/Skill | 不跑业务套件；检查链接、事实、规则冲突。contracts Markdown 属于契约变更，按保守规则处理 |
 | 本工作流脚本/自检 | 执行 workflow.Tests.ps1；其他脚本未知影响按保守规则处理 |

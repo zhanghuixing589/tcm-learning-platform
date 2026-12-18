@@ -1,5 +1,9 @@
 # 知识中心、药材与方剂
 
+## Q2 药材文本与方剂（2026-12-16）
+
+Java qa/application/FormulaRecognition 使用当前版本规范名、别名、formula_ingredients 和 RagEligibility。两个登录接口只读。按位置确认后，以药材集合交并比比较，失效组成不能部分参与。返回命中与缺少项的版本原文和定位，未识别项需要重新编辑。现有知识浏览、方剂比较和收藏接口保持不变。见[接口与类型](../../contracts/qa-retrieval.md)。
+
 ## Q1 检索资格与索引（2026-12-15）
 
 发布和失效继续通过 IndexEvents 写入意图。IndexCommitService、IndexReadFence 及代次检查共同使用 RagEligibility 复核来源、知识及关系端点。任务显示单路成功时仍需等待同快照配对和代次激活。详见[问答模块](qa.md)。

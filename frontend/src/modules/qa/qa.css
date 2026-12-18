@@ -1,0 +1,69 @@
+.qa-page{display:grid;grid-template-columns:242px minmax(0,1fr);gap:24px;width:min(1180px,100%);margin:24px auto;color:var(--ink);overflow-wrap:anywhere}
+.qa-page :is(button,summary,select){font:inherit;cursor:pointer;color:var(--primary);background:transparent;border:0;min-height:44px;padding:10px 12px;border-radius:8px}
+.qa-page :is(button,summary):hover,.qa-page [aria-current=true],.qa-page [aria-pressed=true]{background:var(--primary-soft);color:var(--primary-hover)}
+.qa-page button:disabled{opacity:.56;cursor:default}
+.qa-page button.qa-primary{background:var(--primary);color:white;font-weight:600;padding-inline:22px}
+.qa-page button.qa-primary:hover{background:var(--primary-hover)}
+.qa-rail,.qa-paper{border:1px solid var(--line);background:var(--paper);border-radius:16px;min-width:0;padding:20px}
+.qa-rail{align-self:start;background:#f2f5ef}
+.qa-rail>.qa-primary{width:100%;margin-bottom:16px}
+.qa-tabs,.qa-tools,.qa-session,.qa-paper>header,.qa-compose>div,.qa-formula label{display:flex;align-items:center;gap:6px;font-size:14px}
+.qa-tabs button[aria-pressed=true]{font-weight:bold}
+.qa-list{margin-top:10px;max-height:56vh;overflow:auto}
+.qa-list button{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;width:100%;text-align:left;color:var(--ink)}
+.qa-rail p,.qa-page small,.qa-tools p,.qa-intro p,.qa-formula p{color:var(--muted);line-height:1.75}
+.qa-rail p{font-size:14px}
+.qa-paper{display:flex;flex-direction:column;padding:0 30px 24px}
+.qa-paper>header,.qa-session,.qa-compose>div{justify-content:space-between}
+.qa-paper>header{padding:14px 0;border-bottom:1px solid var(--line)}
+.qa-paper h1{font-size:21px;margin:0}
+.qa-session strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qa-session button{flex-shrink:0}
+.qa-log{height:clamp(366px,54dvh,760px);overflow:auto;padding:14px 12px;scrollbar-gutter:stable}
+.qa-intro{text-align:center;padding-top:clamp(6px,4vh,52px)}
+.qa-intro img{width:130px;height:106px;object-fit:contain;mix-blend-mode:multiply}
+.qa-page h2{font:600 clamp(23px,2.1vw,30px)/1.45 var(--font-reading);color:#204d38;margin:12px 0}
+.qa-intro p{margin:6px 0 18px}
+.qa-intro button{border:1px solid var(--line);border-radius:24px;font-size:14px;margin:4px}
+.qa-question{background:#e5f1e8;width:fit-content;max-width:84%;padding:10px 18px;margin:10px 0 16px auto;border-radius:16px 16px 3px 16px}
+.qa-text{white-space:pre-wrap;line-height:1.9;margin:0}
+.qa-answer{margin:0 0 26px}
+.qa-page a{color:var(--primary);text-decoration:underline;text-underline-offset:4px}
+.qa-source{padding:12px 16px;background:#f7f7f1;border-left:3px solid #9caa83;margin:12px 0;font-size:14px}
+.qa-source blockquote{margin:6px 0 0;line-height:1.7;max-height:10em;overflow:auto}
+.qa-page [role=alert],.qa-page .qa-warning{color:var(--danger)}
+.qa-tools{flex-wrap:wrap;align-items:start}
+.qa-tools details[open]{width:100%}
+.qa-tools p{margin:0 12px}
+.qa-page textarea{display:block;box-sizing:border-box;width:100%;resize:vertical;font:inherit;line-height:1.7;color:inherit;padding:12px;border:1px solid var(--line);border-radius:10px;background:white}
+.qa-compose{margin-top:14px;padding:12px;border:1px solid #a6bcac;border-radius:16px;box-shadow:0 5px 18px #16472809}
+.qa-compose:focus-within{border-color:var(--primary)}
+.qa-compose textarea{border:none;resize:none;padding:4px 6px;outline:none}
+.qa-compose small{font-size:13px}
+.qa-compose button{flex-shrink:0}
+.qa-formula{padding:18px 0}
+.qa-formula form,.qa-formula article{border-top:1px solid var(--line);margin-top:20px;padding-top:12px}
+.qa-formula .qa-primary{margin-top:12px}
+.qa-formula label{flex-wrap:wrap;justify-content:space-between}
+.qa-page select{max-width:100%;border:1px solid var(--line);margin:4px 0}
+@media(max-width:820px){
+.qa-page{grid-template-columns:minmax(0,1fr);gap:12px;margin:12px auto}
+.qa-rail,.qa-paper{padding:12px}
+.qa-rail{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px}
+.qa-rail>.qa-primary{margin:0;width:auto;padding-inline:12px}
+.qa-rail .qa-tabs{justify-content:end}
+.qa-rail .qa-tabs button{padding-inline:6px}
+.qa-list,.qa-rail>p{grid-column:1/-1;margin:0}
+.qa-list{display:flex;overflow:auto}
+.qa-list p{margin:2px 0}
+.qa-list button{width:auto;max-width:180px;flex-shrink:0}
+.qa-paper>header{padding:0 0 8px}
+.qa-paper h1{font-size:18px}
+.qa-log{padding:8px 2px;height:clamp(310px,46dvh,580px)}
+.qa-intro{padding:0}
+.qa-intro img{height:74px}
+.qa-intro p{font-size:14px;margin:4px}
+.qa-tools{gap:0}
+.qa-compose{padding:8px;margin-top:6px}
+.qa-compose small{font-size:12px}
+}

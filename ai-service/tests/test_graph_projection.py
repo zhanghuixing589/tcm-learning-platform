@@ -84,6 +84,23 @@ def test_real_graph():
         from concurrent.futures import ProcessPoolExecutor
         with ProcessPoolExecutor(2) as pool:
             first,_=pool.map(write_attempt,['1','2'])
+        from app.retrieval import Query,search
+        def lookup(request, auth, template):
+            return search(c,Query(contractVersion=1,generation=request['generation'],configHash=request['configHash'],
+                question='synthetic',channels=['GRAPH'],topK=5,templateId=template,
+                parameters={'resourceId':request['facts'][0]['sourceResourceId']},
+                bindings=[{'artifactId':request['artifactId'],'storageKey':auth['storageKey']}])).hits
+        assert lookup(b,a,'RELATED_KNOWLEDGE')[0].text==b['facts'][0]['factKey']
+        assert not lookup(b,a,'FORMULA_INGREDIENTS')
+        _,formula,owner=sample('CONTAINS','4')
+        for node in formula['nodes']:
+            node['knowledgeType']='FORMULA' if node['revisionId']==formula['facts'][0]['sourceRevisionId'] else 'HERB'
+        formula['factHash']=fact_digest(formula)
+        formula['batchHash']=batch_digest(formula)
+        owner.update(formula)
+        g.upsert(formula,owner)
+        assert lookup(formula,owner,'FORMULA_INGREDIENTS')[0].artifactId=='4'
+        g.remove(formula['generation'],owner['storageKey'])
         # A successful first MERGE followed by a property conflict must roll back the entire transaction.
         _,other,auth=sample(artifact='3')
         atoms,_=project([other],auth['storageKey'])

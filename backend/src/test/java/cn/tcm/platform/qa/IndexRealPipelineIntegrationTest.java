@@ -35,6 +35,7 @@ class IndexRealPipelineIntegrationTest extends IndexBusinessFixture {
             r.add(p+".password",()->env.get("Q1_REDIS_PASS"));r.add(p+".ssl",()->"false");
         }
     }
+    @Autowired RetrievalService retrieval;
     @Autowired IndexJobs jobs;
     @Autowired IndexGenerationService generations;
     @Autowired IndexWork work;
@@ -169,6 +170,15 @@ class IndexRealPipelineIntegrationTest extends IndexBusinessFixture {
                 attempts.get(1).get(30,java.util.concurrent.TimeUnit.SECONDS))).containsExactlyInAnyOrder(200,409);
         }finally{pool.shutdownNow();}
         assertThat(scalar("SELECT lock_version FROM rag_index_head WHERE id=1")).isOne();
+        db.update("INSERT IGNORE INTO sys_user_roles(user_id,role_id) SELECT ?,id FROM sys_roles WHERE code='LEARNER'",OWNER);
+        var found=retrieval.retrieve(OWNER,"固定别名",5);
+        assertThat(found.unavailable()).isEmpty();
+        assertThat(found.candidates()).hasSize(1);
+        var answer=found.candidates().get(0);
+        assertThat(answer.evidence().quoteText()).isEqualTo("合成测试");
+        assertThat(answer.signals()).extracting(RetrievalService.Signal::channel)
+            .containsExactlyInAnyOrder("STRUCTURED","VECTOR","GRAPH");
+        assertThat(answer.signals()).anyMatch(s->"cosine_distance".equals(s.metricName())&&s.rawMetric()!=null);
         var rebuilding=generations.change(OWNER,"CREATE",0,input("rebuild").put("expectedHeadVersion",1)
             .put("generation",properties.namespace()+"_next")).path("id").asLong();
         generations.seed(rebuilding);
@@ -177,6 +187,7 @@ class IndexRealPipelineIntegrationTest extends IndexBusinessFixture {
         cacheProof(scalar("SELECT job_id FROM rag_index_artifacts WHERE id=?",artifacts.get(0)),artifacts.get(0),hash);
         tx.executeWithoutResult(s->{db.update("UPDATE source_documents SET rag_use_allowed=0 WHERE id=?",DOCUMENT);events.documentChanged(DOCUMENT,"fixture-revoked");});
         for(long id:artifacts)assertThat(fence.canRead(id,hash)).isFalse();
+        assertThat(retrieval.retrieve(OWNER,"固定别名",5).candidates()).isEmpty();
         for(int i=0;i<8;i++)if(relay.tick()==IndexDispatchRelay.Result.EMPTY)break;
         for(int i=0;i<12&&scalar("SELECT COUNT(*) FROM rag_index_artifacts WHERE status='DELETED'")<2;i++){
             for(var message:consumer.read(1)){

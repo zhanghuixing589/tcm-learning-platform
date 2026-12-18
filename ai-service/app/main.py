@@ -15,7 +15,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         candidate = request.headers.get("X-Trace-Id", "")
         request.state.trace_id = candidate if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", candidate) else str(uuid.uuid4())
         index_write = request.url.path in ('/internal/v2/indexes/upsert', '/internal/v2/indexes/seal', '/internal/v2/indexes/remove')
-        if index_write or request.url.path in ("/internal/v1/parse", "/internal/v2/process", "/internal/v1/dependencies/probe"):
+        qa_request = request.url.path in ("/internal/v1/retrieve", "/internal/v1/generate-stream")
+        if index_write or qa_request or request.url.path in ("/internal/v1/parse", "/internal/v2/process", "/internal/v1/dependencies/probe"):
             supplied = request.headers.get("X-Internal-Token", "")
             if not secrets.compare_digest(supplied.encode('utf-8'), config.internal_token.get_secret_value().encode('utf-8')):
                 response = JSONResponse(status_code=401, content={"code":"UNAUTHENTICATED","message":"内部凭据无效","data":None,"traceId":request.state.trace_id})
@@ -29,8 +30,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             chunks = []; received = 0
             async for chunk in request.stream():
                 received += len(chunk)
-                if received > (2 * 1024 * 1024 if index_write else (4096 if request.url.path != '/internal/v1/parse' else 14 * 1024 * 1024)):
-                    response = JSONResponse(status_code=400, content={"code":"VALIDATION_ERROR" if index_write or request.url.path.endswith('/probe') else "DOCUMENT_INVALID","message":"请求超过大小限制","data":None,"traceId":request.state.trace_id})
+                if received > (2 * 1024 * 1024 if index_write or qa_request else (4096 if request.url.path != '/internal/v1/parse' else 14 * 1024 * 1024)):
+                    response = JSONResponse(status_code=400, content={"code":"VALIDATION_ERROR" if index_write or qa_request or request.url.path.endswith('/probe') else "DOCUMENT_INVALID","message":"请求超过大小限制","data":None,"traceId":request.state.trace_id})
                     response.headers["X-Trace-Id"] = request.state.trace_id
                     response.headers["Cache-Control"] = "no-store"
                     return response
@@ -70,4 +71,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     install_probe(application, authorize, config, result)
     from app.index_api import install_indexes
     install_indexes(application, authorize, config, result)
+    from app.retrieval import install_retrieval
+    install_retrieval(application, authorize, config, result)
+    from app.generation_api import install_generation
+    install_generation(application, authorize, config)
     return application

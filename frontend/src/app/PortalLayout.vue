@@ -59,6 +59,7 @@ watch(() => [route.path, route.query.q], () => {
       <RouterLink to="/knowledge">知识中心</RouterLink>
       <RouterLink to="/science">科普中心</RouterLink>
       <RouterLink to="/community">科普社区</RouterLink>
+      <RouterLink v-if="session.user?.permissions.includes('qa:ask')" to="/qa">知识问答</RouterLink>
       <template v-if="session.user"
         ><details ref="workspaceMenu" class="nav-workspace"><summary>工作空间</summary><div class="workspace-links"><RouterLink to="/science/contributions">我的科普投稿</RouterLink><RouterLink v-if="session.user.permissions.includes('science:review')" to="/science/operations">科普运营</RouterLink><RouterLink v-if="session.user.roles.includes('ADMIN')" to="/science/cases">专业争议协调</RouterLink><RouterLink to="/contribute">贡献工作台</RouterLink
         ><RouterLink
