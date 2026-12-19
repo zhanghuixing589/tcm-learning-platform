@@ -177,7 +177,7 @@ test("community sections, discussions, threaded comments and personal interactio
   const commentsApi = `/api/v1/posts/${postId}/comments`;
   await test.step("reader searches and filters, reads Markdown and records one view", async () => {
     await readerPage.goto("/community");
-    await readerPage.getByLabel("搜索社区内容").fill(title);
+    await readerPage.getByLabel("搜索社区帖子").fill(title);
     await readerPage.getByRole("navigation", { name: "内容发现类型" }).getByRole("button", { name: "科普文章", exact: true }).click();
     await expect(readerPage.getByText("没有符合条件的内容。")).toBeVisible();
     await readerPage.getByRole("navigation", { name: "内容发现类型" }).getByRole("button", { name: "学习讨论", exact: true }).click();

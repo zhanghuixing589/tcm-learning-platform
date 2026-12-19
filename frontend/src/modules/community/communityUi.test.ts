@@ -31,7 +31,7 @@ it('keeps the compact discovery toolbar accessible and retains search, sort and 
  await wrapper.findAll('button').find(button=>button.text()==='推荐')!.trigger('click');await flushPromises();
  await wrapper.findAll('button').find(button=>button.text()==='下一页')!.trigger('click');await flushPromises();
  expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({q:'本草',sort:'LATEST_REPLY',type:'POST',page:2}));
- expect(wrapper.get('label.community-field').text()).toContain('搜索社区内容');wrapper.unmount();
+ expect(wrapper.get('label.community-field').text()).toContain('搜索社区帖子');wrapper.unmount();
 });
 
 it('preserves applied filters and pagination requests through the discovery tabs', async () => {

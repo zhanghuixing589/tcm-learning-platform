@@ -255,7 +255,7 @@ test("exact excerpts persist, all six shared forms save, and independent proposa
     await page.setViewportSize({ width: 390, height: 844 });
     await selectCanonical(page);
     await page.getByRole("toolbar", { name: "选文操作" })
-      .getByRole("button", { name: "整理为知识", exact: true }).click();
+      .getByRole("button", { name: "新建知识", exact: true }).click();
     const mobileWorkspace = page.getByRole("dialog", { name: "知识整理工作区" });
     await expect(mobileWorkspace).toBeVisible();
     const readingDraftTitle = `Synthetic reading draft ${actors.suffix}`;

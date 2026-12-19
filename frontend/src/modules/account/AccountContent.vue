@@ -461,7 +461,8 @@ function groupAt(index: number) {
                 :to="`/account/${item.resourceType === 'POST' ? 'posts' : 'articles'}/${item.id}`"
                 >{{ item.title || "未命名内容" }}</RouterLink><RouterLink
                 v-else-if="item.available"
-                :to="`/resources/${item.id}`"
+                :to="item.resourceType === 'KNOWLEDGE' ? '/knowledge/' + item.id
+                  : item.resourceType === 'POST' ? '/community/posts/' + item.id : '/resources/' + item.id"
                 >{{ item.title }}</RouterLink
               ><span v-else>内容暂不可查看</span>
             </h3>

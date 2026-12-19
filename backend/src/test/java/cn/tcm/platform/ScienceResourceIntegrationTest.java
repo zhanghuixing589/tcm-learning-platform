@@ -104,6 +104,8 @@ class ScienceResourceIntegrationTest {
         String uid=reader.path("units").get(0).path("id").asText();String block=db.queryForObject("SELECT id FROM source_reading_blocks WHERE edition_id=?",String.class,eid);
         var progress=Map.of("editionId",eid,"unitId",uid,"blockId",block,"offset",2,"readingMode","PLAIN_TEXT","fontSize",20);
         call(as(u,put(path+"/reading-progress").contentType("application/json").content(json.writeValueAsString(progress))),200);
+        call(as(u,get("/api/v1/science/reading-history?limit=0")),400);
+        assertThat(call(as(u,get("/api/v1/science/reading-history")),200).toString()).doesNotContain("revisionId");
         assertThat(db.queryForObject("SELECT COUNT(*) FROM source_reading_progress WHERE document_id=?",Long.class,doc)).isZero();
         call(as(u,put(path+"/reading-progress").contentType("application/json").content(json.writeValueAsString(progress))),409);
         db.update("UPDATE source_documents SET availability='SUSPENDED',public_reading_allowed=0,public_download_allowed=0 WHERE id=?",doc);

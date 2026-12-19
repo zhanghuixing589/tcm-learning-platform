@@ -1,6 +1,7 @@
 package cn.tcm.platform.science.application;
 
 import cn.tcm.platform.science.infrastructure.ScienceRepository;
+import cn.tcm.platform.science.infrastructure.ScienceVisibility;
 import cn.tcm.platform.source.application.SourceFiles;
 import cn.tcm.platform.source.infrastructure.ReadingProductAccess;
 import cn.tcm.platform.source.infrastructure.SourceReadingData;
@@ -30,6 +31,29 @@ public class ScienceReader {
         if(!"PDF".equalsIgnoreCase(Objects.toString(e.get("format"),"")))throw ApiException.missing();
         var f=repo.support().row("SELECT * FROM file_objects WHERE id=?",v.get("file_id"));f.put("original_name","science-preview.pdf");return files.openOriginal(f);
     }
+    public List<Map<String,Object>> recent(long actor, int limit) {
+        if (limit < 1 || limit > 50) throw ApiException.invalid("阅读记录数量应在 1 到 50 之间");
+        String query = """
+            SELECT r.id, v.id revision_id, v.title, u.title unit_title, u.unit_no, p.updated_at
+            FROM science_reading_progress p
+            JOIN science_revisions v ON v.id=p.revision_id
+            JOIN science_resources r ON r.id=v.resource_id
+            JOIN science_revision_processing b ON b.revision_id=v.id
+            JOIN file_processing_products fp ON fp.id=b.product_id AND fp.file_id=b.file_id
+            JOIN file_objects f ON f.id=fp.file_id
+            JOIN source_reading_editions e ON e.id=p.edition_id AND e.id=fp.reading_edition_id
+            JOIN source_reading_units u ON u.id=p.unit_id AND u.edition_id=e.id
+            WHERE p.user_id=? AND fp.status='SUCCEEDED' AND fp.processor_version=?
+              AND fp.file_sha256=f.sha256 AND e.file_sha256=f.sha256 AND e.status='READY'
+              AND JSON_EXTRACT(v.rights,'$.publicReadingAllowed')=CAST('true' AS JSON)
+              AND """ + " " + ScienceVisibility.publicSql("r","v") +
+            " ORDER BY p.updated_at DESC,p.revision_id DESC LIMIT ?";
+        return repo.support().db.queryForList(query,actor,ReadingProductAccess.VERSION,limit).stream()
+            .map(row -> map("id",sid(row.get("id")), "revisionId",sid(row.get("revision_id")),
+                "title",row.get("title"), "unitTitle",row.get("unit_title"), "unitNo",row.get("unit_no"),
+                "updatedAt",utc(row.get("updated_at")))).toList();
+    }
+
     public Map<String,Object> progress(long actor,long resource,Long revision){
         var v=repo.readable(actor,resource,revision,false);var e=products.edition(number(v.get("id")));
         var rows=repo.support().db.queryForList("SELECT * FROM science_reading_progress WHERE user_id=? AND revision_id=? AND edition_id=?",actor,v.get("id"),e.get("id"));
@@ -46,10 +70,10 @@ public class ScienceReader {
         repo.support().row("SELECT id FROM sys_users WHERE id=? FOR UPDATE",actor);var rows=repo.support().db.queryForList("SELECT lock_version FROM science_reading_progress WHERE user_id=? AND revision_id=? AND edition_id=? FOR UPDATE",actor,v.get("id"),eid);
         if(rows.isEmpty()){
             if(input.hasNonNull("expectedVersion")&&input.path("expectedVersion").asInt()!=0)throw ApiException.conflict("阅读进度版本已变化");
-            repo.support().db.update("INSERT INTO science_reading_progress(user_id,revision_id,edition_id,unit_id,block_id,text_offset,page_number,font_size,reading_mode) VALUES(?,?,?,?,?,?,?,?,?)",actor,v.get("id"),eid,uid,bid,offset,page,font,mode);
+            repo.support().db.update("INSERT INTO science_reading_progress(user_id,revision_id,edition_id,unit_id,block_id,text_offset,page_number,font_size,reading_mode,updated_at,lock_version) VALUES(?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(3),1)",actor,v.get("id"),eid,uid,bid,offset,page,font,mode);
         }else{
             if(!input.hasNonNull("expectedVersion")||input.path("expectedVersion").asInt()!=((Number)rows.get(0).get("lock_version")).intValue())throw ApiException.conflict("阅读进度已在其他窗口更新");
-            repo.support().db.update("UPDATE science_reading_progress SET unit_id=?,block_id=?,text_offset=?,page_number=?,font_size=?,reading_mode=?,lock_version=lock_version+1 WHERE user_id=? AND revision_id=? AND edition_id=?",uid,bid,offset,page,font,mode,actor,v.get("id"),eid);
+            repo.support().db.update("UPDATE science_reading_progress SET unit_id=?,block_id=?,text_offset=?,page_number=?,font_size=?,reading_mode=?,updated_at=UTC_TIMESTAMP(3),lock_version=lock_version+1 WHERE user_id=? AND revision_id=? AND edition_id=?",uid,bid,offset,page,font,mode,actor,v.get("id"),eid);
         }return progress(actor,resource,number(v.get("id")));
     }
 }

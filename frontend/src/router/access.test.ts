@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { safeRedirect, canEnter } from "./access";
+import { safeRedirect, canEnter, authTarget } from "./access";
 
 describe("route access", () => {
   it("allows only local redirects outside login and register", () => {
@@ -47,4 +47,14 @@ describe("route access", () => {
     ).toBe(false);
     expect(canEnter({ anyPermissions: [] }, { permissions: [] })).toBe(false);
   });
+});
+
+it("keeps the original internal query and hash through registration", () => {
+  const target = "/science/resources/42?revisionId=9&read=1#chapter";
+  const signup = authTarget("/register", target);
+  expect(authTarget("/login", signup.query.redirect, true)).toEqual({
+    path: "/login", query: { redirect: target, registered: "1" },
+  });
+  for (const unsafe of ["//example.com", "/register", "/login?x", ["/qa"]])
+    expect(authTarget("/register", unsafe).query.redirect).toBe("/account");
 });

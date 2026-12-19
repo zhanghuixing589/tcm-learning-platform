@@ -4,10 +4,12 @@ import { useRouter } from "vue-router";
 import { useSessionStore } from "../../shared/stores/session";
 import ContentGlyph from "../../app/ui/ContentGlyph.vue";
 import AccountIcon from "./AccountIcon.vue";
+import { useRecentReading, readingLink, readingLabel } from '../knowledge/recentReading';
 import HomeContent from "./HomeContent.vue";
 import "./home.css";
 import "./home-design.css";
 const router = useRouter(), session = useSessionStore();
+const { records } = useRecentReading(1);
 const query = ref("");
 function search() {
   void router.push({ path: "/knowledge", query: query.value.trim() ? { q: query.value.trim() } : {} });
@@ -42,7 +44,7 @@ const paths = [
     <HomeContent>
       <template #sidebar>
         <aside class="home-sidebar" aria-label="我的学习">
-          <section class="home-panel home-learning"><h2>我的学习</h2><div class="home-study-intro"><AccountIcon name="book" :size="30" /><div><strong>{{ session.user ? '欢迎回来，' + session.user.nickname : '开启你的本草之旅' }}</strong><p>{{ session.user ? '从收藏与阅读记录，继续探索。' : '登录后收藏知识，记录阅读足迹。' }}</p></div></div><RouterLink class="home-start-learning" :to="session.user ? '/account?section=history' : '/login?redirect=/account'">{{ session.user ? '继续阅读' : '登录，开始学习' }} <AccountIcon name="arrow" :size="16" /></RouterLink><RouterLink :to="session.user ? '/account?section=bookmarks' : '/login?redirect=/account?section=bookmarks'"><AccountIcon name="bookmark" />我的收藏<AccountIcon name="arrow" :size="16" /></RouterLink><RouterLink :to="session.user ? '/account?section=history' : '/login?redirect=/account?section=history'"><AccountIcon name="clock" />浏览历史<AccountIcon name="arrow" :size="16" /></RouterLink><div class="home-upcoming-row"><AccountIcon name="file" />个人知识库<span>尚未开放</span></div><div class="home-upcoming-row"><AccountIcon name="check" />学习与测验<span>尚未开放</span></div></section>
+          <section class="home-panel home-learning"><h2>我的学习</h2><div class="home-study-intro"><AccountIcon name="book" :size="30" /><div><strong>{{ session.user ? '欢迎回来，' + session.user.nickname : '开启你的本草之旅' }}</strong><p>{{ session.user ? records[0] ? readingLabel(records[0]) : '从收藏与阅读记录，继续探索。' : '登录后收藏知识，记录阅读足迹。' }}</p></div></div><RouterLink class="home-start-learning" :to="session.user ? records[0] ? readingLink(records[0]) : '/science' : '/login?redirect=/account'">{{ session.user ? records[0] ? '继续阅读' : '前往科普中心' : '登录，开始学习' }} <AccountIcon name="arrow" :size="16" /></RouterLink><RouterLink :to="session.user ? '/account?section=bookmarks' : '/login?redirect=/account?section=bookmarks'"><AccountIcon name="bookmark" />我的收藏<AccountIcon name="arrow" :size="16" /></RouterLink><RouterLink :to="session.user ? '/account?section=history' : '/login?redirect=/account?section=history'"><AccountIcon name="clock" />浏览历史<AccountIcon name="arrow" :size="16" /></RouterLink><div class="home-upcoming-row"><AccountIcon name="file" />个人知识库<span>尚未开放</span></div><div class="home-upcoming-row"><AccountIcon name="check" />学习与测验<span>尚未开放</span></div></section>
           <section class="home-panel home-paths"><h2>循着兴趣学本草</h2><nav aria-label="学习入口"><RouterLink v-for="path in paths" :key="path.kind" :to="path.to" class="learning-path"><ContentGlyph :kind="path.kind" /><span><strong>{{ path.title }}</strong><small>{{ path.label }}</small></span><AccountIcon name="arrow" :size="16" /></RouterLink></nav></section>
         </aside>
       </template>

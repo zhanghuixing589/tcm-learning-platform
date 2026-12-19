@@ -24,7 +24,34 @@ public class CommunityCommentRepository {
     private static final String SELECT = select("v");
     private final ContentSupport sql;
 
-    public CommunityCommentRepository(ContentSupport sql) { this.sql = sql; }
+    private final cn.tcm.platform.operations.infrastructure.NotificationRepository notices;
+    private final java.time.Clock clock;
+
+    public CommunityCommentRepository(ContentSupport sql,
+            cn.tcm.platform.operations.infrastructure.NotificationRepository notices, java.time.Clock clock) {
+        this.sql = sql;
+        this.notices = notices;
+        this.clock = clock;
+    }
+
+    public void notifyFirstPublication(long comment) {
+        Location item = locate(comment);
+        boolean reply = item.parentId() != null;
+        long recipient = reply ? locate(item.parentId()).authorId()
+            : ((Number)sql.row("SELECT owner_id FROM content_resources WHERE id=?",item.resourceId()).get("owner_id")).longValue();
+        if (recipient == item.authorId()) return;
+        notices.send(recipient, "comment-published:" + comment, reply ? "COMMENT_REPLY" : "POST_COMMENT",
+            reply ? "你的评论有新回复" : "你的内容有新评论", "打开讨论查看，内容以当前可见状态为准。",
+            "/resources/" + item.resourceId() + "?comment=" + comment, item.resourceId(), clock.instant());
+    }
+
+    public long pageOf(long resource, long comment) {
+        return 1 + sql.count("""
+            SELECT COUNT(*) FROM community_comments c JOIN community_comments target ON target.id=?
+            WHERE c.resource_id=? AND c.public_floor=1 AND c.root_comment_id <=> target.root_comment_id
+              AND (c.created_at,c.id)<(target.created_at,target.id)
+            """,comment,resource) / 20;
+    }
 
     public record Location(long id, long resourceId, long authorId, Long rootId, Long parentId) {}
     public record LockedComment(Location location, String status, Long publishedRevisionId, int lockVersion) {}
@@ -142,6 +169,7 @@ public class CommunityCommentRepository {
     public void publish(long comment, long revision, boolean edited) {
         sql.db.update("UPDATE community_comments SET published_revision_id=?,candidate_revision_id=NULL,public_floor=1,lock_version=lock_version+? WHERE id=?",
                 revision, edited ? 1 : 0, comment);
+        if (!edited) notifyFirstPublication(comment);
     }
 
     public void delete(long comment) {

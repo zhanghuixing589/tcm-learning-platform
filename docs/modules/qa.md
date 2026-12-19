@@ -1,5 +1,9 @@
 # 检索与问答
 
+## 2026-12-18 第二阶段流程优化
+
+个人中心进入 /qa?view=saved，复用已保存列表。知识版本上下文优先，新对话清除入口参数。AnswerDetails 保存成功提示个人中心入口。
+
 ## Q4 页面和反馈（2026-12-16）
 
 [接口](../../contracts/qa-learning.md) · [验收](../workflow/tasks/2026-12-16-q4.md)。QaView 处理会话、断线恢复、手动停止和切换账号后的旧回写。AnswerDetails 提交评价、保存并显示运行信息，FormulaPanel 逐项确认药材。QaSessions 串行化提交，QaGeneration 在会话锁下写入本人评价与保存。阅读入口经过独立授权。下方保留各阶段历史。

@@ -1,5 +1,26 @@
 # 模块索引
 
+## 全站搜索（D55，2026-12-18）
+前端 app/PortalLayout.vue、modules/search/{SearchView.vue,search.ts}、router/index.ts。后端 content/api/SearchController、content/application/SearchService，GET /api/v1/search。只读依赖知识版本与标签、来源、科普目录、社区治理、公开用户。参见 docs/modules/content.md 和 contracts/search.md。回归入口 PersonalCenterIntegrationTest、CommunityDecisionIntegrationTest、PortalLayout.test.ts、SearchView.test.ts。
+
+## 阅读视图（2026-12-18）
+
+ScienceOverviewView → science-reading.css、ReaderOutline、ReaderPdf 可选适应宽度、useScienceProgress；社区 CommunityReader 的 ARTICLE 分支 → article-reading.css。定向测试和浏览器验收见[阅读记录](docs/workflow/tasks/2026-12-18-reading.md)。
+
+## P2 贡献与审核（2026-12-18）
+
+SourceReaderView、KnowledgeDraftForm、KnowledgeEditorView → stageApi.saveDraft / revisionAction；ProfessionalClassification → ReviewView 刷新任务后 claim；content/ReviewService → REVIEW_RESULT → notificationApi / NotificationsView。测试入口 KnowledgeEditorView、ProfessionalClassification、ReviewView、Notifications、KnowledgeWorkflowIntegrationTest、source-reading.spec.ts。见[验收记录](docs/workflow/tasks/2026-12-18-p2.md)。
+
+## P1 入口和导航（2026-12-18）
+
+PortalLayout / KnowledgeListView 控制搜索范围，AccountContent 分流详情，AccountView 负责个人事务和已保存回答，QaView 识别 /qa?view=saved，KnowledgeEvidence 先查 readerApi.evidencePreview，ScienceContributionsView 链接贡献资格。测试见同名视图用例及[隔离记录](docs/workflow/tasks/2026-12-18-p1.md)。
+
+## P0 续读、互动通知和注册回跳（2026-12-18）
+
+- 科普 → 首页 / 目录 / 个人历史：ScienceController、ScienceReader、ScienceVisibility、V37 science_reading_progress.updated_at，GET /science/reading-history，前端 knowledge/{recentReading,useScienceProgress,ScienceHistory,ScienceOverviewView}。测试 ScienceResourceIntegrationTest、ScienceMigrationTest、ScienceWorkflow.test、useScienceProgress.test。见 [科普契约](contracts/science-foundation.md)。
+- 社区 → 消息：CommunityCommentRepository、CommunityRiskReviewService、NotificationRepository、CommunityCommentService.position、CommentThread，GET /posts/{resourceId}/comments/{commentId}/position。测试 CommunityWorkflowIntegrationTest，见 [通知契约](contracts/community-governance-workflow.md)。
+- 身份与文章：PortalLayout、AuthView 共用 router/access.authTarget；ArticleEditorView、ComposeGuide、ComposeNavigation 及工作台、分区、话题展示文章审核暂停。身份回归见 access.test、ArticleEditorView.test。
+
 ## Q4 用户问答（2026-12-16）
 
 - /qa 由 router、PortalLayout、HomeView、KnowledgeDetailView 接入。frontend/src/modules/qa 下 QaView、AnswerDetails、FormulaPanel、qa.css、sessions.ts、formulas.ts。

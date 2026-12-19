@@ -52,7 +52,9 @@ class CommunityDecisionIntegrationTest {
  Fixture hidden()throws Exception{long a=account("LEARNER"),r=account("LEARNER"),g=account("COMMUNITY_MODERATOR");var p=publish(a);String id=report(r,p).path("caseId").asText();var d=command(g,"community/governance/cases/"+id+"/decisions",decision(0,"HIDE","VERSION"),201);return new Fixture(a,r,g,id,p,d);}
  @Test void hideIsAtomicVersionBoundAndNotifiedWithoutRewritingPublication()throws Exception{
   long author=account("LEARNER"),reporter=account("LEARNER"),governor=account("COMMUNITY_MODERATOR");var p=publish(author);var report=report(reporter,p);String caseId=report.path("caseId").asText();
+  assertThat(call(reporter,get("/api/v1/search").param("type","POST").param("q","G2 original"),200).path("total").asLong()).isEqualTo(1);
   var d=call(governor,body(post("/api/v1/community/governance/cases/"+caseId+"/decisions").header("Idempotency-Key",UUID.randomUUID().toString()),decision(0,"HIDE","VERSION")),201);
+  assertThat(call(reporter,get("/api/v1/search").param("type","POST").param("q","G2 original"),200).path("total").asLong()).isZero();
   assertThat(d.path("action").asText()).isEqualTo("HIDE");assertThat(d.path("appealDeadline").isTextual()).isTrue();
   call(reporter,get("/api/v1/posts/"+p.path("id").asText()),404);call(reporter,get("/api/v1/resources/"+p.path("id").asText()),404);
   assertThat(db.queryForObject("SELECT visibility_status FROM content_resources WHERE id=?",String.class,p.path("id").asText())).isEqualTo("PUBLISHED");

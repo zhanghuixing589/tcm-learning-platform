@@ -38,7 +38,9 @@ class RedisApplicationAvailabilityIntegrationTest {
     }
     @Test void ordinaryPublicCapabilityAndAuthenticationStillWork() throws Exception {
         mvc.perform(get("/api/v1/capabilities")).andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.qa.available").value(false));
+            .andExpect(jsonPath("$.data.qa.available").value(true))
+            .andExpect(jsonPath("$.data.qa.sessionApi").value(true))
+            .andExpect(jsonPath("$.data.qa.code").value("OK"));
         mvc.perform(get("/api/v1/admin/jobs")).andExpect(status().isUnauthorized());
     }
 }

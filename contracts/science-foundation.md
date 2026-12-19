@@ -1,5 +1,10 @@
 # 独立科普资源基础契约（P3）
 
+## 2026-12-18 个人续读
+
+- GET `/api/v1/science/reading-history?limit=20`，需登录，limit 为 1–50 的整数。成功 data 是数组。只取本人保存的、当前仍公开可读且处理产物与阅读版本一致的记录。按最后保存时间、修订 ID 降序排列。字段为字符串 id（科普资源）、revisionId、title，可空 unitTitle，整数 unitNo，可空 UTC 时间 updatedAt。空列表返回 []。未登录 401，参数无效 400。无 userId 入参。打开时阅读接口再次鉴权。
+- 既有 reading-progress PUT 传 editionId、unitId、readingMode、fontSize 和 expectedVersion。结构化正文传 blockId 与 Unicode 码点 offset，原件预览按单元和页码恢复。偏移越界 400，旧版本 409。新记录初始 lockVersion 为 1，读取后按实际版本更新，旧记录版本保持。V37 新增可空 updated_at 与个人时间索引，旧进度没有可靠时间，保留空值排在新记录后。保存时间由服务端决定。
+
 以下记载P3交付边界。P4扩展及当前访问规则以[科普审核发布契约](science-workflow.md)为准；P3的“尚无审核/发布/目录切换”不再描述当前实现。
 
 P3仅提供已认证投稿者的私人资源和文件阅读基础。现有`/science`页面继续沿用原来源适配；审核、医学复核、显式发布及目录切换由P4接入，本契约不提供submit/review/publish命令。

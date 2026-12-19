@@ -80,7 +80,7 @@ class CommunityGovernanceMigrationTest {
         assertThatThrownBy(()->sql("INSERT INTO community_appeals(case_id,decision_id,round_no,applicant_id,reason,evidence,created_at) VALUES(940,950,3,901,'reason','facts',UTC_TIMESTAMP(3))")).isInstanceOf(SQLException.class);
         assertThatThrownBy(()->sql("INSERT INTO community_governance_events(case_id,actor_id,event_type,appeal_id,payload,created_at) VALUES(941,903,'WRONG_APPEAL',970,'{}',UTC_TIMESTAMP(3))")).isInstanceOf(SQLException.class);
         assertThat(number("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name<>'flyway_schema_history'")).isEqualTo(139);
-        assertThat(number("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1")).isEqualTo(36);
+        assertThat(number("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1")).isEqualTo(37);
     }
     @Test void emptySchemaIncludesAllWorkflowTablesAndNoInventedDecisions() throws Exception {
         migrate(null);

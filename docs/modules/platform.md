@@ -1,5 +1,16 @@
 # 公共设施、运行与内部服务
 
+## 全站搜索（2026-12-18）
+PortalLayout 顶部提交到登录路由 /search，跨模块只读接口见 ../../contracts/search.md。测试策略将 modules/search 加入内容依赖链。
+
+## 2026-12-18 第二阶段流程优化
+
+PortalLayout 顶部搜索面向全部知识，列表内搜索保留筛选。工作空间保留贡献和角色任务，个人举报、提交检查与案件移至 AccountView。
+
+## 2026-12-18 第一阶段流程优化
+
+NotificationRepository 增加来自社区首次公开评论与回复的调用。沿用已有消息接口、用户归属与事件唯一约束。P0 相关接口及回归入口见 MODULE_INDEX.md。
+
 ## Q1第四批调度与内部边界（2026-12-15，组件验收完成）
 
 IndexWorkerConfiguration在两个jobs开关开启后装配具名Streams消费者；只有IndexScheduler.Work bean存在才启动执行调度，目前无正式执行器。poll/BLOCK、30秒恢复、20秒心跳与两个worker分开，不占SourceScheduler。精确validate路由经内部应用/活任务认证过滤器，未扩大/internal/**权限。Redis应用ACL仅增加固定Lua所需EVAL/EVALSHA/SCRIPT LOAD/TIME；本机ACL/服务未改，新UUID夹具验证新权限。见[第四批](../workflow/tasks/2026-12-14-q1-batch-four.md)。

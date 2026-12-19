@@ -14,6 +14,7 @@ import CommunityReferences from "./CommunityReferences.vue";
 import SectionPanel from "./SectionPanel.vue";
 import "./community.css";
 import "./community-experience.css";
+import "./article-reading.css";
 import CommunityRelated from "./CommunityRelated.vue";
 import type { CommunityHeading } from "./reading";
 import CommunityOutline from "./CommunityOutline.vue";
@@ -105,7 +106,7 @@ onBeforeUnmount(() => { epoch++; policyRequests.invalidate(); commentCounts.inva
 </script>
 
 <template>
-  <div class="community-reading community-experience-reader" :class="{ 'reader-discussion': item.resourceType === 'POST' }">
+  <div class="community-reading community-experience-reader" :class="{ 'reader-discussion': item.resourceType === 'POST', 'reader-article': item.resourceType === 'ARTICLE' }">
     <article class="community-reader-content">
       <header class="community-article-header">
         <div class="community-meta reader-kicker">
@@ -143,7 +144,7 @@ onBeforeUnmount(() => { epoch++; policyRequests.invalidate(); commentCounts.inva
       </div>
       <p v-if="reportMessage" role="status">{{ reportMessage }}</p>
       <ReportDialog v-if="reporting" :key="item.id + ':' + item.revisionId" :target="{targetKind:'RESOURCE',targetId:item.id,observedRevisionId:item.revisionId}" @close="reporting = false" @submitted="reporting = false; reportMessage = '举报已受理，可在工作空间的我的举报查看。'" />
-      <CommentThread :id="'community-comments-' + item.id" :key="item.id+':'+session.user?.id+':'+session.user?.permissions.join('|')" :resource-id="item.id" :can-comment="!!session.user?.permissions.includes('community:post')&&item.capabilities.canComment" :comments-enabled="item.commentsEnabled" :policy="policy" @changed="refreshCommentCount" />
+      <CommentThread :focus-comment="typeof $route?.query?.comment === 'string' ? $route.query.comment : undefined" :id="'community-comments-' + item.id" :key="item.id+':'+session.user?.id+':'+session.user?.permissions.join('|')" :resource-id="item.id" :can-comment="!!session.user?.permissions.includes('community:post')&&item.capabilities.canComment" :comments-enabled="item.commentsEnabled" :policy="policy" @changed="refreshCommentCount" />
     </article>
     <aside class="community-reader-rail" aria-label="作者与延伸阅读">
       <section class="reader-author-card"><p class="community-rail-eyebrow">{{ item.resourceType === 'ARTICLE' ? '这篇分享来自' : '讨论发起人' }}</p><RouterLink :to="'/users/' + item.owner.id" :aria-label="`查看${item.owner.nickname}的主页`"><UserAvatar :nickname="item.owner.nickname" :url="item.owner.avatarUrl" /></RouterLink><h2><RouterLink :to="'/users/' + item.owner.id">{{ item.owner.nickname }}</RouterLink></h2><RouterLink :to="'/users/' + item.owner.id">看看 TA 的公开分享 →</RouterLink></section>

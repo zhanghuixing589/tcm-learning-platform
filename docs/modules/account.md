@@ -1,5 +1,20 @@
 # 个人中心与既有文章
 
+## 全站搜索（2026-12-18）
+公开用户检索仅匹配 ACTIVE 用户昵称，链接到 /users/:userId。本人收藏、历史与关注列表仍走原有独立查询。PersonalCenterIntegrationTest 覆盖昵称、草稿、停用及私密字段隔离。
+
+## 2026-12-18 第三阶段贡献与审核
+
+NotificationsView 对 REVIEW_RESULT 且路径严格匹配 /knowledge/正整数 的通知提供正式版本与稿件两个入口。旧通知、退回和其他类型保留原关联记录。已读状态与跳转独立。
+
+## 2026-12-18 第二阶段流程优化
+
+AccountContent 的可用知识、帖子分别进入知识详情和讨论详情，文章保留资源页，个人发表仍进管理页。AccountView 的社区事务包含举报、提交检查和案件，移动端在更多菜单展开。已保存回答受 qa:ask 控制。
+
+## 2026-12-18 第一阶段流程优化
+
+首页原“继续阅读”区域和个人历史使用本人可读科普进度。无记录时引导前往科普中心。保留原收藏与历史接口。旧文章入口和编辑前说明审核暂停，提交检查仍冻结当前稿，保留草稿和旧记录。
+
 P6（2026-12-04）：贡献资格入口使用source:submit/knowledge:submit/science:submit或独立文章投稿权限，不再以contribution:submit放行；本人保留历史REVIEWER身份时明确显示“审核者（旧角色）”，不把它解释成有效审核权限。公开身份白名单不变。[最终契约](../../contracts/role-permission-cutover.md)。
 
 P5（2026-12-03）：PersonalCenterService.resource/ownArticle传给CommunityPostRepository.Grantee的第三项改为独立community:post:pin；与帖子/文章/分区canPin一致，不以旧community:moderate推断治理或稿件访问权。归属、公开版本和私人稿件权限不变；共享测试选择增加社区工作流/文章/写入守卫/并发回归。见[社区权限契约](../../contracts/community-role-permissions.md)。

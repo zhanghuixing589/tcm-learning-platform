@@ -1,5 +1,24 @@
 # 独立科普资源
 
+## 全站搜索（2026-12-18）
+ScienceCenterView 按当前目录切换搜索提示和 BOOK、DOCUMENT 条件。全站结果按公开书目标题匹配，按指定修订进入资料概览，保留原阅读权限。
+
+## 2026-12-18 科普阅读模式
+
+ScienceOverviewView 保持既有权限与固定修订。进入阅读后书目信息及作者操作可从资料信息打开。多单元提供前后切换，手机目录可展开。ReaderPdf 仅在科普页默认启用 fitWidth，画布和文字层同时缩放。useScienceProgress 计入吸顶工具栏，软换行按字符范围恢复。详见[验收记录](../workflow/tasks/2026-12-18-reading.md)。
+
+## 2026-12-18 阅读目录
+
+ScienceCenterView 使用两个等宽快捷入口。books 对应 BOOK，documents 对应 DOCUMENT，全部资源不传类型。前端与服务端均只支持这两类，目录、投稿、审核及阅读 API 不变。
+
+## 2026-12-18 第二阶段流程优化
+
+我的科普投稿在无记录且无 science:submit 时引导至 /account?section=qualification#identity-permissions。已有投稿、可投稿空状态与加载失败分别处理。
+
+## 2026-12-18 第一阶段流程优化
+
+ScienceReader.recent 复用公开可见性和正式产物约束。V37 仅追加保存时间和索引。useScienceProgress 在滚动停顿、切章、站内离开及页面隐藏时保存，手动操作继续可用。正文按原文块和 Unicode 偏移，预览按页。版本冲突停止自动写回，提示重新载入。首页和历史分别读 1 条和最近 50 条。
+
 ## D41 投稿专业领域（2026-12-06实现，2026-12-07验收完成）
 
 ScienceEditorView通过professionalApi.submissionDomains读取用户确认的12类真实中文领域，V32提供独立记录。旧完整专业目录、测试领域及历史授权不修改；新领域空关键词、无自动授权。旧修订包含目录外ID时提示重新核对，新修订只携带当前所选正式ID，原固定版本保留。见[目录契约](../../contracts/professional-submission-catalog.md)与MODULE_INDEX中的专项测试。

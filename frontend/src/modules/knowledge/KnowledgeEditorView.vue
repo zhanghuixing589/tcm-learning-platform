@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import ProfessionalClassification from "./ProfessionalClassification.vue";
 import { computed, ref, watch } from "vue";
-import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
+import { onBeforeRouteUpdate, onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
 import {
   stageApi,
   stateLabels,
@@ -78,37 +78,37 @@ function refresh() {
 function payload() {
   return knowledgePayload(form.value);
 }
-function save() {
+async function save(andSubmit = false) {
+  if (busy.value || !editable.value) return;
   const value = payload();
   validation.value = validateKnowledge(value);
   if (validation.value.length) {
     document.getElementById("knowledge-validation")?.focus();
     return;
   }
-  act(
-    () =>
-      stageApi.saveDraft(isNew.value ? null : String(route.params.id), {
-        ...value,
-        expectedVersion: item.value?.lockVersion,
-      }),
-    (result) => {
-      apply(result);
-      if (isNew.value) router.replace(`/contribute/knowledge/${result.id}`);
-    },
+  const creating = isNew.value;
+  const id = creating ? null : String(route.params.id);
+  await act(
+    () => stageApi.saveDraft(id, { ...value, expectedVersion: item.value?.lockVersion }),
+    apply,
     "知识草稿已保存",
   );
+  if (actionError.value || !item.value || route.params.id !== (id ?? "new")) return;
+  const savedId = item.value.id;
+  if (andSubmit) await submitSaved();
+  if (creating && item.value?.id === savedId && isNew.value)
+    await router.replace("/contribute/knowledge/" + savedId);
 }
-function submit() {
-  if (!item.value) return;
-  if (dirty.value) {
-    actionError.value = "请先保存当前修改，再提交审核";
-    return;
-  }
-  act(
-    () => stageApi.revisionAction(item.value!.revisionId, "submit"),
+async function submitSaved() {
+  if (!item.value || busy.value || dirty.value || item.value.revisionState !== "DRAFT") return;
+  const revision = item.value.revisionId;
+  await act(
+    () => stageApi.revisionAction(revision, "submit"),
     apply,
     "知识已提交审核，当前版本已冻结",
   );
+  if (actionError.value && item.value?.revisionId === revision)
+    actionError.value = "草稿已保存，未确认提交成功。请核对稿件状态后重试：" + actionError.value;
 }
 function withdraw() {
   if (!item.value) return;
@@ -122,10 +122,12 @@ function revise() {
   if (!item.value) return;
   act(() => stageApi.revise(item.value!.id), apply, "已复制为新版本草稿");
 }
-watch(() => route.params.id, refresh, { immediate: true });
-onBeforeRouteLeave(
-  () => !dirty.value || window.confirm("当前草稿有未保存的修改，确定离开吗？"),
-);
+watch(() => route.params.id, (id) => {
+  if (!item.value || id !== item.value.id) refresh();
+}, { immediate: true });
+const canLeave = () => !busy.value && (!dirty.value || window.confirm("当前草稿有未保存的修改，确定离开吗？"));
+onBeforeRouteLeave(canLeave);
+onBeforeRouteUpdate((to, from) => to.params.id === from.params.id || canLeave());
 </script>
 <template>
   <section class="stage-page">
@@ -170,28 +172,27 @@ onBeforeRouteLeave(
       <p v-if="item?.categoryLegacy" class="stage-file-note">
         原目录为历史归档目录。原正式版本保持不变，本次保存前请选择所属类型的新目录或未分类。
       </p>
-      <form @submit.prevent="save">
+      <form @submit.prevent="save()">
         <KnowledgeDraftForm
           v-model="form"
           :categories="categories"
           :tags="tags"
-          :editable="editable"
+          :editable="editable && !busy"
           :is-new="isNew"
           :previous-tags="item?.tags"
         />
         <div class="stage-actions stage-sticky-actions">
           <el-button
             v-if="editable"
-            type="primary"
             native-type="submit"
             :loading="busy"
             >保存知识草稿</el-button
           ><el-button
-            v-if="item && editable"
-            :disabled="dirty"
+            v-if="editable"
+            type="primary"
             :loading="busy"
-            @click="submit"
-            >提交知识审核</el-button
+            @click="isNew || dirty ? save(true) : submitSaved()"
+            >{{ isNew || dirty ? "保存并提交审核" : "提交知识审核" }}</el-button
           ><el-button
             v-if="item?.revisionState === 'IN_REVIEW'"
             :loading="busy"

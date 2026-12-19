@@ -57,6 +57,30 @@ class PersonalCenterIntegrationTest {
         if(published) db.update("UPDATE content_resources SET visibility_status='PUBLISHED',published_revision_id=(SELECT id FROM content_revisions WHERE resource_id=?),published_at=UTC_TIMESTAMP(3) WHERE id=?",id,id);
         return id;
     }
+    @Test void globalSearchUsesPublicRevisionsAndNicknamesOnly() throws Exception {
+        User viewer=user(), author=user();
+        String term="搜_%!索";
+        db.update("UPDATE sys_users SET nickname=? WHERE id=?",term,author.id());
+        long published=resource(author,true);
+        resource(author,false);
+        db.update("UPDATE content_revisions SET body=? WHERE created_by=?",term,author.id());
+        var url="/api/v1/search";
+        mvc.perform(get(url).param("q",term)).andExpect(status().isUnauthorized());
+        call(as(viewer,get(url).param("q"," ")),400);
+        call(as(viewer,get(url).param("q",term).param("type","PRIVATE")),400);
+        call(as(viewer,get(url).param("q",term).param("page","0")),400);
+        JsonNode all=call(as(viewer,get(url).param("q",term)),200);
+        assertThat(all.path("total").asLong()).isEqualTo(2);
+        assertThat(all.path("groups").size()).isEqualTo(6);
+        assertThat(all.toString()).doesNotContain("username","bio","body","password","roles");
+        JsonNode articles=call(as(viewer,get(url).param("q",term).param("type","ARTICLE")),200);
+        assertThat(articles.path("groups").get(0).path("results").path("items").get(0).path("id").asText()).isEqualTo(""+published);
+        String login=db.queryForObject("SELECT username FROM sys_users WHERE id=?",String.class,author.id());
+        assertThat(call(as(viewer,get(url).param("q",login).param("type","USER")),200).path("total").asLong()).isZero();
+        db.update("UPDATE sys_users SET status='DISABLED' WHERE id=?",author.id());
+        assertThat(call(as(viewer,get(url).param("q",term)),200).path("total").asLong()).isZero();
+    }
+
     @Test void summaryAndPublicProfileProtectPrivateFields() throws Exception {
         User a=user(),b=user();
         db.update("INSERT INTO sys_user_roles(user_id,role_id) SELECT ?,id FROM sys_roles WHERE code IN ('ADMIN','REVIEWER','CONTENT_OPERATOR','PROFESSIONAL_REVIEWER','COMMUNITY_MODERATOR')",a.id());

@@ -36,6 +36,7 @@ async function start(){
   if(!account.user)return;
   void refresh();
   const {resourceId,revisionId}=route.query;
+  showSaved.value=route.query.view==='saved' && !resourceId && !revisionId;
   if(!revisionId&&!resourceId)return;
   const n=epoch;blocked.value=true;
   try{
@@ -49,7 +50,8 @@ async function start(){
 watch([()=>account.user?.id,()=>route.fullPath],start,{immediate:true});
 onBeforeUnmount(()=>{++epoch;++sidebar;controller?.abort()});
 function fresh(){
-  if(route.query.revisionId||route.query.resourceId)void router.replace("/qa");
+  showSaved.value=false;
+  if(route.query.revisionId||route.query.resourceId||route.query.view==='saved')void router.replace("/qa");
   else reset();
 }
 async function scroll(id?:string){

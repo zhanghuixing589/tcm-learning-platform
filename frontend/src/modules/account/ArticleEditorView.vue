@@ -326,6 +326,10 @@ onBeforeUnmount(() => { contextVersion++; requests.invalidate(); });
       </div>
       <RouterLink v-if="article?.published" class="community-button" :to="'/resources/' + article.id">查看公开版本</RouterLink>
     </header>
+    <p class="stage-file-note">文章审核暂停。可以保存草稿，提交只会冻结版本并记录检查，不会公开。
+      <RouterLink v-if="session.user?.permissions.includes('community:post')" to="/community/posts/new">发起讨论</RouterLink>
+      <RouterLink v-if="session.user?.permissions.includes('science:submit')" to="/science/contributions/new">投稿科普资料</RouterLink>
+    </p>
     <ComposeNavigation kind="ARTICLE" :editing="!isNew" />
     <div class="compose-layout"><div class="compose-main">
     <p v-if="loading" role="status">正在读取稿件…</p>
@@ -381,7 +385,7 @@ onBeforeUnmount(() => { contextVersion++; requests.invalidate(); });
           <button v-if="editable" class="community-primary" type="submit" :disabled="busy || overLimit">保存草稿</button>
           <button v-if="editable && isNew && overLimit && quota && quota.bodyCharLimit < quota.bodyHardLimit"
             type="button" data-create-draft-identity :disabled="busy" @click="createIdentity">创建私有草稿以申请扩容</button>
-          <button v-if="article?.capabilities.canSubmit" type="button" :disabled="busy || dirty || mustRefresh || overLimit" @click="action('submit')">提交审核</button>
+          <button v-if="article?.capabilities.canSubmit" type="button" :disabled="busy || dirty || mustRefresh || overLimit" @click="action('submit')">提交检查并冻结版本</button>
           <button v-if="article?.capabilities.canWithdraw" type="button" :disabled="busy || mustRefresh" @click="action('withdraw')">撤回审核</button>
           <button v-if="article?.capabilities.canRevise" type="button" :disabled="busy || mustRefresh" @click="action('revise')">
             {{ article.revisionState === 'APPROVED' ? '创建修订' : '创建新草稿' }}
@@ -390,7 +394,7 @@ onBeforeUnmount(() => { contextVersion++; requests.invalidate(); });
         </div>
         <p v-if="editable && dirty" class="muted">当前修改尚未保存。</p>
         <p v-if="editable && article && !dirty && !article.capabilities.canSubmit && (!section || !eligible(section)) && !published" class="muted">
-          提交审核前，请选择可投稿的分区并保存。
+          提交检查前，请选择可投稿的分区并保存。
         </p>
       </form>
       <ReferenceOrder v-if="article && editable" :references="form.references"

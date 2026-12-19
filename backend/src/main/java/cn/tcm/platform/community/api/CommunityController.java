@@ -103,6 +103,11 @@ public class CommunityController {
         return ApiResponse.ok(posts.diff(actor(actor), id(fromRevisionId), id(toRevisionId)));
     }
 
+    @GetMapping("/posts/{resourceId}/comments/{commentId}/position")
+    public ApiResponse<?> position(Principal actor,@PathVariable String resourceId,@PathVariable String commentId) {
+        return ApiResponse.ok(comments.position(actor(actor),id(resourceId),id(commentId)));
+    }
+
     @GetMapping("/posts/{resourceId}/comments")
     public ApiResponse<?> comments(Principal actor, @PathVariable String resourceId, @RequestParam(required = false) String rootId,
                                   @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "20") int pageSize) {

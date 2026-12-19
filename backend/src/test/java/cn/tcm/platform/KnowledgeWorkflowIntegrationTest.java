@@ -63,6 +63,8 @@ class KnowledgeWorkflowIntegrationTest {
         indexLedger.createGeneration("publication_"+UUID.randomUUID().toString().replace("-",""),config);
         JsonNode review=task(reviewer,revision);approve(reviewer,review);
         approve(reviewer,review); // same actor/decision/note is idempotent even with original lock version
+        assertThat(db.queryForList("SELECT relative_path FROM user_notifications WHERE event_key=? AND kind='REVIEW_RESULT'",
+                String.class, "review:" + review.path("id").asText())).containsExactly("/knowledge/" + id);
         assertThat(db.queryForObject("SELECT COUNT(*) FROM async_jobs WHERE revision_id=? AND JSON_EXTRACT(payload,'$.contractVersion')=2",Integer.class,revision)).isEqualTo(2);
         JsonNode published=call(other,get("/api/v1/knowledge/"+id),null,200);
         assertThat(published.path("canonicalName").asText()).isEqualTo(in.get("canonicalName"));

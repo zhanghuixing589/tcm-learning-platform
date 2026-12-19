@@ -118,6 +118,11 @@ export const router = createRouter({
           meta: { requiresAuth: true, title: "贡献资格" },
         },
         {
+          path: "search",
+          component: () => import("../modules/search/SearchView.vue"),
+          meta: { requiresAuth: true, title: "全站搜索" },
+        },
+        {
           path: "science",
           component: () => import("../modules/knowledge/ScienceCenterView.vue"),
           meta: { requiresAuth: true, title: "科普中心" },

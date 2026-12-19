@@ -50,6 +50,8 @@ export const communityApi = {
   revisions: (id: string, page: number) => get<Page<RevisionHeader>>("/me/posts/" + id + "/revisions", { page }),
   diff: (fromRevisionId: string, toRevisionId: string) =>
     get<RevisionDiff>("/me/community-revisions/diff", { fromRevisionId, toRevisionId }),
+  commentPosition: (id: string, comment: string) =>
+    get<{rootId:string;rootPage:number;replyPage:number|null}>(posts + "/" + id + "/comments/" + comment + "/position"),
   comments: (id: string, page: number, rootId?: string) => get<Page<Comment>>(posts + "/" + id + "/comments", { page, rootId }),
   createComment: (id: string, input: CommentCreate, command: CommandHeaders) =>
     post<Comment>(posts + "/" + id + "/comments", input, command),

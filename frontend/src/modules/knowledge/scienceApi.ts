@@ -13,7 +13,11 @@ export const scienceLabels: Record<string, string> = { LOW: '低风险', GENERAL
 async function get<T>(path: string, params?: object) { return (await api.http.get<Envelope<T>>(path, { params })).data.data; }
 async function post<T>(path: string, input?: object) { return (await api.http.post<Envelope<T>>(path, input)).data.data; }
 const root = '/science/resources';
+export interface RecentReading {
+  id:string; revisionId:string; title:string; unitTitle:string|null; unitNo:number; updatedAt:string|null;
+}
 export const scienceApi = {
+  history: (limit = 20) => get<RecentReading[]>('/science/reading-history', {limit}),
   upload: async (file: File) => { const body = new FormData(); body.append('file', file); return (await api.http.post<Envelope<{ id: string; sha256: string }>>('/science/files', body)).data.data; },
   create: (input: ScienceInput) => post<ScienceResource>(root, input),
   revise: (id: string, input: ScienceInput) => post<ScienceResource>(`${root}/${id}/revisions`, input),

@@ -1,5 +1,10 @@
 # G2普通裁决、私有通知与申诉
 
+## 2026-12-18 讨论互动通知
+
+- 一级评论首次公开向资源作者发送 POST_COMMENT。回复只向直接回复对象发送 COMMENT_REPLY。本人不通知，审核暂留不通知，人工放行首次公开后通知，编辑和重复请求不重复发送。通知和发布同事务，事件键按评论 ID 唯一。通知不含正文，站内链接为 /resources/{resourceId}?comment={commentId}。沿用本人消息列表和标为已读接口。
+- GET `/api/v1/posts/{resourceId}/comments/{commentId}/position`，登录并检查资源和评论可见性。路径 ID 为正整数。成功 data 含字符串 rootId、整数 rootPage、可空整数 replyPage。页码从 1 起，使用评论列表默认每页 20 条、created_at 与 id 升序，保留已公开占位。未登录 401，参数不合法 400，评论不存在、已删除、不可见或跨帖 404。不提供评论正文，页面仍经列表接口逐次读取并检查状态。只读无副作用。
+
 2026-12-05，承接[G1受理](community-governance.md)及D39。前缀`/api/v1`，Envelope、字符串ID、UTC ISO时间及PageResult沿公共约定。page默认1，pageSize默认20、最大100；未知字段400。G2a/G2b联合验证前不启动新运行包；医学/高敏感专业裁决、账号处罚和来源转换不在本包。
 
 ## 接口

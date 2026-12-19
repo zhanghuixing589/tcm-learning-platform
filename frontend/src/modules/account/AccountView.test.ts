@@ -12,11 +12,11 @@ async function setup(path = "/account") {
   const get = vi.spyOn(api.http, "get").mockImplementation(async url => ({ data: { data: String(url).endsWith("profile-summary")
     ? { profile: { id: "1", nickname: "学习者", bio: null, roles: ["LEARNER"] }, receivedLikes: 5, followingCount: 2, followerCount: 3 }
     : { items: [], total: 0 } } }));
-  const router = createRouter({ history: createMemoryHistory(), routes: ["/account", "/account/settings", "/users/:userId", "/applications", "/community", "/personal-library", "/learning"].map(path => ({ path, component: { template: "<div/>" } })) });
+  const router = createRouter({ history: createMemoryHistory(), routes: ["/account", "/account/settings", "/users/:userId", "/applications", "/community", "/personal-library", "/learning", "/qa", "/account/reports", "/account/community/risks", "/account/community/cases"].map(path => ({ path, component: { template: "<div/>" } })) });
   await router.push(path);
   const wrapper = mount(AccountView, { global: { plugins: [pinia, router], stubs: { ContributionQualification: { template: '<section id="identity-permissions">贡献资格</section>' }, AccountSettingsView: { props: ["embedded"], template: '<section>个人资料编辑</section>' }, ElSkeleton: true, ElPagination: true, ElButton: { template: '<button><slot/></button>' } } } });
   await flushPromises();
-  return { wrapper, router, get };
+  return { wrapper, router, get, session: useSessionStore(pinia) };
 }
 afterEach(() => vi.restoreAllMocks());
 
@@ -51,5 +51,19 @@ it("redirects old relationship URLs to the shared public profile relationship pa
   expect(router.currentRoute.value.path).toBe("/users/1");
   expect(router.currentRoute.value.query).toMatchObject({ section: "following", q: "本草", page: "2" });
   expect(wrapper.find(".relationship-panel").exists()).toBe(false);
+  wrapper.unmount();
+});
+
+it("groups personal cases and gates saved answers by the active permission", async () => {
+  const { wrapper, session } = await setup();
+  const group = wrapper.get('nav[aria-label="社区事务"]');
+  expect(group.findAll("a").map(a => a.attributes("href"))).toEqual([
+    "/account/reports", "/account/community/risks", "/account/community/cases",
+  ]);
+  const saved = 'a[href="/qa?view=saved"]';
+  expect(wrapper.find(saved).exists()).toBe(false);
+  session.user!.permissions.push("qa:ask");
+  await flushPromises();
+  expect(wrapper.get(saved).text()).toContain("已保存回答");
   wrapper.unmount();
 });

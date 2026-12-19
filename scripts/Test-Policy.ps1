@@ -22,7 +22,7 @@ function New-TestPlan {
     if ($chain -and 'backend' -in $Layers -and $backend -notcontains '*') { $backend += @('RagEligibilityIntegrationTest','IndexDispatchIntegrationTest','IndexSnapshotIntegrationTest','IndexPublicationIntegrationTest','IndexInvalidationIntegrationTest','IndexLegacyJobsIntegrationTest','IndexJobLeaseIntegrationTest','IndexCommitIntegrationTest','IndexRealPipelineIntegrationTest','IndexGenerationIntegrationTest','FormulaRecognitionIntegrationTest','RetrievalIntegrationTest','QaSessionsIntegrationTest','QaGenerationIntegrationTest','QaHttpIntegrationTest','IndexSummaryCacheIntegrationTest','IndexRedisConnectionsIntegrationTest','IndexJobsAdminIntegrationTest','IndexInternalApiIntegrationTest','IndexStreamsIntegrationTest','IndexSchedulerTest') }
     if ('frontend' -in $Layers) {
         if ($global -or $future.Count -gt 0) { $front = @('*') }
-        elseif ($chain) { $front = @('src/modules/community','src/modules/account','src/modules/knowledge','src/modules/qa','src/shared/api/client.test.ts','src/router/access.test.ts') }
+        elseif ($chain) { $front = @('src/modules/search','src/modules/community','src/modules/account','src/modules/knowledge','src/modules/qa','src/shared/api/client.test.ts','src/router/access.test.ts') }
     }
     if ('ai' -in $Layers -and ($global -or @($Modules | Where-Object { $_ -in @('source','science','content','knowledge','qa') }).Count -gt 0 -or $future.Count -gt 0)) { $ai = @('tests') }
     [pscustomobject][ordered]@{

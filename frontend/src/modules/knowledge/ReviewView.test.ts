@@ -9,7 +9,7 @@ import { testPolicy } from "../community/testFixtures";
 import ReviewView from "./ReviewView.vue";
 
 afterEach(() => vi.restoreAllMocks());
-async function page(submittedBy: string, kind: "SOURCE" | "ARTICLE" = "SOURCE", reviewerId: string | null = "1") {
+async function page(submittedBy: string, kind: "SOURCE" | "ARTICLE" = "SOURCE", reviewerId: string | null = "1", preReview = false) {
   const pinia = createPinia();
   useSessionStore(pinia).user = {
     id: "1",
@@ -33,6 +33,10 @@ async function page(submittedBy: string, kind: "SOURCE" | "ARTICLE" = "SOURCE", 
     status: "PENDING",
     reviewNote: null,
     lockVersion: 7,
+    professional: preReview ? {
+      taskId:"8", state:"PENDING" as const, systemDomainIds:["2"],
+      supplementDomainIds:[], requiredDomainIds:[], lockVersion:7,
+    } : undefined,
     createdAt: "",
     events: [],
   };
@@ -48,10 +52,31 @@ async function page(submittedBy: string, kind: "SOURCE" | "ARTICLE" = "SOURCE", 
     ],
   });
   await router.push("/reviews/8");
-  const wrapper = mount(ReviewView, { global: { plugins: [pinia, router] } });
+  const wrapper = mount(ReviewView, { global: { plugins: [pinia, router], stubs: {
+    ProfessionalClassification: { template: '<button id="combined" @click="$emit(\'confirmedForClaim\')">确认并领取</button>' },
+  } } });
   await flushPromises();
   return { wrapper, decide, router, value };
 }
+it("hides topic confirmation and claim controls from the submitter", async () => {
+  const {wrapper} = await page("1","SOURCE",null,true);
+  expect(wrapper.find("#combined").exists()).toBe(false);
+  expect(wrapper.text()).not.toContain("请先在上方确认专业主题");
+  wrapper.unmount();
+});
+it.each([null, "3"])("checks the latest task version and claimant after confirmation (%s)",async (reviewerId) => {
+  const {wrapper,value} = await page("2","SOURCE",null,true);
+  const confirmed = {...value, reviewerId, lockVersion:8, professional:{
+    ...value.professional!, state:"CONFIRMED" as const, requiredDomainIds:["2"], lockVersion:8,
+  }};
+  vi.mocked(stageApi.review).mockResolvedValue(confirmed);
+  const claim = vi.spyOn(stageApi,"claim").mockResolvedValue(confirmed);
+  await wrapper.get("#combined").trigger("click");
+  await flushPromises();
+  if (reviewerId) expect(claim).not.toHaveBeenCalled();
+  else expect(claim).toHaveBeenCalledWith("8",8);
+  wrapper.unmount();
+});
 it.each([null,"1"])("keeps legacy ARTICLE history visible without claim or decision controls when reviewer=%s",async(reviewer)=>{
   const {wrapper,decide}=await page("2","ARTICLE",reviewer);
   try {expect(wrapper.text()).toContain("旧文章审核已暂停");expect(wrapper.text()).toContain("学习资料");expect(wrapper.text()).not.toContain("领取审核任务");expect(wrapper.find('form').exists()).toBe(false);expect(decide).not.toHaveBeenCalled();}

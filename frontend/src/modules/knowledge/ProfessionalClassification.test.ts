@@ -27,3 +27,22 @@ it('requires pre-review justification and clears stale actions after a revoked g
   await wrapper.get('textarea').setValue('核对全文确认'); await wrapper.get('form').trigger('submit'); await flushPromises();
   expect(wrapper.find('form').exists()).toBe(false); expect(wrapper.emitted('invalid')).toHaveLength(1); wrapper.unmount();
 });
+
+it('requests a claim only for an explicit combined action after successful confirmation', async () => {
+  const confirm = vi.spyOn(professionalApi, 'confirm').mockResolvedValue({
+    ...classification, state: 'CONFIRMED', requiredDomainIds: ['1'], lockVersion: 4,
+  });
+  const wrapper = await page(true);
+  expect(wrapper.text()).not.toContain('确认并领取');
+  await wrapper.setProps({allowClaim: true});
+  const claim = wrapper.findAll('button').find(button => button.text() === '确认并领取')!;
+  await claim.trigger('click');
+  expect(confirm).not.toHaveBeenCalled();
+  await wrapper.get('textarea').setValue('核对全文');
+  await claim.trigger('click');
+  await flushPromises();
+  expect(confirm).toHaveBeenCalledTimes(1);
+  expect(wrapper.emitted('confirmedForClaim')).toHaveLength(1);
+  expect(wrapper.emitted('changed')).toBeUndefined();
+  wrapper.unmount();
+});

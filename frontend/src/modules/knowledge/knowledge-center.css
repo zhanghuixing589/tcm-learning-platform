@@ -91,7 +91,6 @@
 @media (max-width: 1200px) {
   .knowledge-design-v3 .library-layout { grid-template-columns: 138px minmax(0,1fr); gap: 18px; }
   .catalog-content-columns { grid-template-columns: minmax(0,1fr) 200px; gap: 14px; }
-  .catalog-section-label > span { display: none; }
   .knowledge-design-v3 .knowledge-search { max-width: 60%; }
   .catalog-banner h1 { font-size: 34px; }
 }
@@ -121,7 +120,6 @@
   .knowledge-design-v3 .library-main { padding-inline: 12px; }
   .catalog-toolbar { flex-wrap: wrap; gap: 8px; }
   .catalog-section-label { width: 100%; }
-  .catalog-section-label > span { display: inline; }
   .knowledge-design-v3 .knowledge-search { width: 100%; max-width: 100%; }
   .knowledge-design-v3.stage-page form.knowledge-search input[type=search] { font-size: 14px; min-height: 42px; }
   .knowledge-design-v3 .knowledge-search button { min-height: 42px; }

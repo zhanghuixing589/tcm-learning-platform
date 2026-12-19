@@ -51,7 +51,7 @@ async function protectedCall<T>(request: () => Promise<T>): Promise<T> {
     throw e;
   }
 }
-function refresh() {
+function refresh(thenClaim = false) {
   item.value = null;
   domainNotes.value = {};
   note.value = "";
@@ -77,14 +77,16 @@ function refresh() {
       item.value = value.detail;
       segments.value = value.parts;
       articlePolicy.value = value.policy;
+      if (thenClaim && pending.value && !self.value && !value.detail.reviewerId && value.detail.professional?.state === "CONFIRMED")
+        void claim(true);
     },
   );
 }
-function claim() {
+async function claim(afterConfirmation = false) {
   if (!item.value || self.value || item.value.professional && item.value.professional.state !== "CONFIRMED") return;
   const id = item.value.id,
     version = item.value.lockVersion;
-  act(
+  await act(
     async () => {
       await protectedCall(() => stageApi.claim(id, version));
       return stageApi.review(id);
@@ -92,6 +94,8 @@ function claim() {
     (value) => (item.value = value),
     "已领取审核任务",
   );
+  if (afterConfirmation && actionError.value && route.params.id === id)
+    actionError.value = "专业主题已确认，未确认领取成功。请刷新任务状态后核对：" + actionError.value;
 }
 function submit() {
   if (!item.value || self.value || !pending.value || !mine.value) return;
@@ -164,7 +168,7 @@ function submit() {
       : "审核已退回，作者可复制新稿后修订",
   );
 }
-watch([() => route.params.id, () => session.user?.id, () => session.user?.permissions.join(",")], refresh, { immediate: true });
+watch([() => route.params.id, () => session.user?.id, () => session.user?.permissions.join(",")], () => refresh(), { immediate: true });
 </script>
 <template>
   <section class="stage-page">
@@ -174,7 +178,7 @@ watch([() => route.params.id, () => session.user?.id, () => session.user?.permis
       :error="error"
       :action-error="actionError"
       :message="message"
-      @retry="refresh"
+      @retry="refresh()"
       ><ScienceReviewPanel v-if="item?.science" :key="`${item.id}-${item.lockVersion}-${item.science.lockVersion}`" :item="item" @changed="refresh" @invalid="item=null"/><template v-else-if="item"
         ><header class="stage-heading">
           <div>
@@ -193,7 +197,7 @@ watch([() => route.params.id, () => session.user?.id, () => session.user?.permis
               {{ stateLabels[item.status] || item.status }}
             </p>
           </div>
-          <el-button @click="refresh">刷新任务状态</el-button>
+          <el-button @click="refresh()">刷新任务状态</el-button>
         </header>
         <p v-if="self" class="error-message" role="alert">
           不能审核本人提交的内容，请由其他专业审核者处理。
@@ -267,7 +271,16 @@ watch([() => route.params.id, () => session.user?.id, () => session.user?.permis
             :policy="articlePolicy"
           />
         </section>
-        <ProfessionalClassification v-if="item.professional && item.kind !== 'ARTICLE' && pending" :kind="item.documentId ? 'SOURCE' : item.proposalId ? 'PROPOSAL' : 'REVISION'" :target="item.documentId || item.proposalId || item.revisionId || ''" reviewer @changed="refresh" @invalid="refresh" />
+        <ProfessionalClassification
+          v-if="!self && item.professional && item.kind !== 'ARTICLE' && pending"
+          :kind="item.documentId ? 'SOURCE' : item.proposalId ? 'PROPOSAL' : 'REVISION'"
+          :target="item.documentId || item.proposalId || item.revisionId || ''"
+          reviewer
+          :allow-claim="!item.reviewerId"
+          @changed="refresh()"
+          @confirmed-for-claim="refresh(true)"
+          @invalid="refresh()"
+        />
         <section class="stage-section">
           <h2>审核处理</h2>
           <p v-if="!pending">
@@ -277,20 +290,20 @@ watch([() => route.params.id, () => session.user?.id, () => session.user?.permis
             >
           </p>
           <p v-else-if="item.kind === 'ARTICLE'" role="status">旧文章审核已暂停，历史记录可查询；待内容运营审核及必要专业复核新流程接入后处理。</p>
-          <p v-else-if="item.professional && item.professional.state !== 'CONFIRMED'">完成专业主题预审确认后才能领取和决定。</p>
+          <p v-else-if="!self && item.professional && item.professional.state !== 'CONFIRMED'">请先在上方确认专业主题。<span v-if="!item.reviewerId">可同时申请领取，系统将单独核验审核资格。</span></p>
           <template v-else-if="!self"
             ><p v-if="item.reviewerId && !mine" class="stage-file-note">
               该任务已被其他审核者领取。刷新后可查看最新处理结果。
               <span>
                 仅在原领取人当前专业授权已失效时可接手。
-                <el-button :loading="busy" @click="claim">接手失效领取</el-button>
+                <el-button :loading="busy" @click="claim()">接手失效领取</el-button>
               </span>
             </p>
             <div v-else-if="!mine">
               <p class="stage-hint">
                 请先领取任务，再核对来源、正文和结构化事实。
               </p>
-              <el-button type="primary" :loading="busy" @click="claim"
+              <el-button type="primary" :loading="busy" @click="claim()"
                 >领取审核任务</el-button
               >
             </div>

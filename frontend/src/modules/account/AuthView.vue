@@ -3,7 +3,7 @@ import { reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { api, errorMessage } from "../../shared/api/client";
 import { useSessionStore } from "../../shared/stores/session";
-import { safeRedirect } from "../../router/access";
+import { safeRedirect, authTarget } from "../../router/access";
 import {
   PASSWORD_MIN_LENGTH,
   PASSWORD_MAX_LENGTH,
@@ -35,7 +35,7 @@ async function submit() {
   try {
     if (props.register) {
       await api.http.post("/auth/register", form);
-      await router.push({ path: "/login", query: { registered: "1" } });
+      await router.push(authTarget("/login", route.query.redirect, true));
     } else {
       await session.login(form.username, form.password);
       await router.push(safeRedirect(route.query.redirect));
@@ -116,7 +116,7 @@ async function submit() {
     </el-form>
     <p class="form-switch">
       {{ register ? "已有账号？" : "还没有账号？" }}
-      <RouterLink :to="register ? '/login' : '/register'">{{
+      <RouterLink :to="authTarget(register ? '/login' : '/register', route.query.redirect)">{{
         register ? "立即登录" : "创建账号"
       }}</RouterLink>
     </p>

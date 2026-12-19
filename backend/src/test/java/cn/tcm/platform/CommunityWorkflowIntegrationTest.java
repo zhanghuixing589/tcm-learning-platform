@@ -284,6 +284,11 @@ class CommunityWorkflowIntegrationTest {
         String secondRoot = call(other, create(path, Map.of("body", "另一个根"), "comment-root2"), 201).path("id").asText();
         var reply = call(other, create(path, Map.of("body", "初次回复", "rootCommentId", rootId, "replyToCommentId", rootId), "comment-reply"), 201);
         String replyId = reply.path("id").asText();
+        call(other, create(path, Map.of("body", "初次回复", "rootCommentId", rootId, "replyToCommentId", rootId), "comment-reply"), 201);
+        assertThat(sql.count("SELECT COUNT(*) FROM user_notifications WHERE resource_id=? AND user_id=? AND kind='POST_COMMENT'",id,owner)).isEqualTo(1);
+        assertThat(sql.count("SELECT COUNT(*) FROM user_notifications WHERE resource_id=? AND user_id=? AND kind='COMMENT_REPLY'",id,owner)).isEqualTo(1);
+        assertThat(call(owner,get("/api/v1"+path+"/"+replyId+"/position"),200).path("rootId").asText()).isEqualTo(rootId);
+        call(owner,get("/api/v1/posts/"+otherId+"/comments/"+replyId+"/position"),404);
         call(owner, create(path, Map.of("body", "跨串", "rootCommentId", secondRoot, "replyToCommentId", replyId), "comment-cross-thread"), 400);
         call(owner, create("/posts/" + otherId + "/comments", Map.of("body", "跨帖", "rootCommentId", rootId, "replyToCommentId", rootId), "comment-cross-post"), 400);
         call(owner, create(path, Map.of("body", "回复到回复", "rootCommentId", rootId, "replyToCommentId", replyId), "comment-nested-reply"), 201);

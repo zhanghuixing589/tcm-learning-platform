@@ -66,7 +66,7 @@ onBeforeUnmount(requests.invalidate);
             class="community-button community-primary">在本区发布讨论</RouterLink>
           <RouterLink v-if="section.capabilities.canSubmitArticle"
             :to="{ path: '/account/articles/new', query: { section: section.id } }"
-            class="community-button">向本区投稿</RouterLink>
+            class="community-button">向本区投稿（审核暂停）</RouterLink>
         </div>
       </header>
       <div class="community-discovery-layout">

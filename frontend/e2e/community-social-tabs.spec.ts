@@ -32,10 +32,10 @@ test('community streams contain only posts and unfinished streams never reuse th
     await page.getByRole('button', { name: '先看最新帖子' }).click();
     await expect(page.locator('.feed-heading')).toBeVisible();
     await expect(tabs.getByRole('button', { name: '最新', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await page.getByRole('searchbox', { name: '搜索社区内容', exact: true }).fill('NO_MATCH_SOCIAL_' + Date.now());
+    await page.getByRole('searchbox', { name: '搜索社区帖子', exact: true }).fill('NO_MATCH_SOCIAL_' + Date.now());
     await page.locator('.community-filter button[type=submit]').click();
     await expect(page.getByText('没有符合条件的内容。', { exact: true })).toBeVisible();
-    await page.getByRole('searchbox', { name: '搜索社区内容', exact: true }).fill('');
+    await page.getByRole('searchbox', { name: '搜索社区帖子', exact: true }).fill('');
     await tabs.getByRole('button', { name: '推荐', exact: true }).click();
     await expect(page.locator('.feed-heading')).toBeVisible();
     await page.getByRole('combobox', { name: '排序', exact: true }).selectOption('LATEST_REPLY');

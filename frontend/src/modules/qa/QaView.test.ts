@@ -69,3 +69,22 @@ it("uses the server stop result and cancels the local stream",async()=>{
   expect(wrapper.text()).toContain("已停止生成");
   wrapper.unmount();
 });
+
+it("opens saved answers directly and leaves saved mode for a new conversation", async () => {
+  const pinia = createPinia();
+  useSessionStore(pinia).user = {id:"1", permissions:["qa:ask"], roles:[]} as unknown as User;
+  const router = createRouter({history:createMemoryHistory(), routes:[{path:"/qa",component:QaView}]});
+  await router.push("/qa?view=saved");
+  vi.spyOn(qaApi,"list").mockResolvedValue([]);
+  vi.spyOn(qaApi,"saved").mockResolvedValue([{id:"3",sessionId:"1",question:"已保存的问题"}]);
+  const create = vi.spyOn(qaApi,"create").mockResolvedValue({id:"1"});
+  const wrapper = mount(QaView,{global:{plugins:[pinia,router]}});
+  await flushPromises();
+  expect(wrapper.get(".qa-list").text()).toContain("已保存的问题");
+  await wrapper.get("button.qa-primary").trigger("click");
+  await flushPromises();
+  expect(router.currentRoute.value.fullPath).toBe("/qa");
+  expect(wrapper.get(".qa-list").text()).not.toContain("已保存的问题");
+  expect(create).not.toHaveBeenCalled();
+  wrapper.unmount();
+});

@@ -78,7 +78,7 @@ class IndexExecutionMigrationTest {
         var columns=oldColumns();var before=fingerprints(columns);String checksums=rows("SELECT version,checksum FROM flyway_schema_history ORDER BY installed_rank");
         migrate(null);
         assertThat(fingerprints(columns)).isEqualTo(before);
-        assertThat(rows("SELECT version,checksum FROM flyway_schema_history WHERE version NOT IN ('35','36') ORDER BY installed_rank")).isEqualTo(checksums);
+        assertThat(rows("SELECT version,checksum FROM flyway_schema_history WHERE version NOT IN ('35','36','37') ORDER BY installed_rank")).isEqualTo(checksums);
         assertThat(rows("SELECT check_state,check_id,check_lease_until,checked_at FROM rag_index_generations WHERE id=1")).isEqualTo("IDLE|null|null|null|\n");
         assertThatThrownBy(()->sql("UPDATE rag_index_generations SET check_state='RUNNING' WHERE id=1")).isInstanceOf(SQLException.class);
         assertThatThrownBy(()->sql("UPDATE rag_index_generations SET check_state='PASSED' WHERE id=1")).isInstanceOf(SQLException.class);

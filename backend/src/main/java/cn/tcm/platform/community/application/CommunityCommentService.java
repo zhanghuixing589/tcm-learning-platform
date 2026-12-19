@@ -62,6 +62,18 @@ public class CommunityCommentService {
         return comments.list(viewer, resource, rootId, page, size, offset);
     }
 
+    @Transactional(readOnly = true)
+    public java.util.Map<String,Object> position(long actor, long resource, long comment) {
+        permissions.requireActive(actor);
+        Viewer viewer = publicViewer(actor,resource);
+        Location item = comments.locate(comment);
+        if (item.resourceId()!=resource || sql.count("SELECT COUNT(*) FROM community_comments WHERE id=? AND public_floor=1",comment)!=1
+                || !"VISIBLE".equals(comments.view(viewer,comment).displayState())) throw ApiException.missing();
+        long root = item.rootId()==null ? comment : item.rootId();
+        return map("rootId",Long.toString(root),"rootPage",comments.pageOf(resource,root),
+            "replyPage",root==comment ? null : comments.pageOf(resource,comment));
+    }
+
     public CommentView create(long actor, long resource, String key, CommentCreate input) {
         permissions.requireActive(actor);
         sql.require(actor, POST);

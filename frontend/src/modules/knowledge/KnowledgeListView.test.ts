@@ -11,6 +11,8 @@ it('keeps search and cross-type tags when switching through the design quick ent
  vi.spyOn(stageApi,'categories').mockResolvedValue([]);
  vi.spyOn(stageApi,'knowledge').mockResolvedValue({items:[libraryItem('1')],total:1,page:1,pageSize:12});
  const {wrapper,router}=await setup('/knowledge?q=本草&tagId=t&page=2');
+ expect(wrapper.get('#library-query').attributes('placeholder')).toBe('在筛选结果中搜索');
+ expect(wrapper.get('.catalog-section-label').text()).toContain('本页搜索保留筛选');
  expect(wrapper.findAll('.catalog-type-shortcuts a')).toHaveLength(6);
  await wrapper.get('.catalog-type-shortcuts a[href*="type=FORMULA"]').trigger('click');await flushPromises();
  expect(router.currentRoute.value.query).toMatchObject({type:'FORMULA',q:'本草',tagId:'t'});

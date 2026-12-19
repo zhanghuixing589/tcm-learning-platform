@@ -1,5 +1,7 @@
 # API与服务契约基线
 
+- [全站搜索与模块范围](search.md)
+
 - [Q4 场景提问、引用、运行记录、评价和保存](qa-learning.md)。
 
 - [Q3 本人会话、停止、历史和 SSE](qa-generation.md) 已接入。/capabilities 中 qa.sessionApi=true，qa.available=true 表示页面已接入，不能据此推断模型健康。

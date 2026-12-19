@@ -41,7 +41,7 @@ watch(()=>[props.id,props.initial],()=>{
       </div>
       <div class="qa-tools">
         <template v-if="result.status==='COMPLETED'">
-          <button :disabled="busy" :aria-pressed="result.saved" @click="update(()=>qaApi.save(id,!result!.saved),'保存状态已更新')">{{result.saved?'取消保存':'保存回答'}}</button>
+          <button :disabled="busy" :aria-pressed="result.saved" @click="update(()=>qaApi.save(id,!result!.saved),result.saved?'已取消保存':'已保存，可在个人中心的「已保存回答」中查看')">{{result.saved?'取消保存':'保存回答'}}</button>
           <details><summary>{{result.rating?'修改评价':'评价回答'}}</summary>
             <form @submit.prevent="rating && update(()=>qaApi.rate(id,rating!,note),'评价已更新')">
               <select v-model="rating" aria-label="回答评价" required><option disabled :value="undefined">请选择评价</option><option value="HELPFUL">有帮助</option><option value="UNHELPFUL">没有帮助</option><option value="INCORRECT">内容有误</option></select>

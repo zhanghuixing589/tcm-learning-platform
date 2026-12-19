@@ -9,6 +9,12 @@ export function safeRedirect(value: unknown): string {
     return "/account";
   return value;
 }
+export function authTarget(path: "/login" | "/register", redirect: unknown, registered = false) {
+  return { path, query: {
+    ...(registered ? { registered: "1" } : {}),
+    ...(redirect ? { redirect: safeRedirect(redirect) } : {}),
+  } };
+}
 export function canEnter(
   meta: {
     requiresAuth?: boolean;

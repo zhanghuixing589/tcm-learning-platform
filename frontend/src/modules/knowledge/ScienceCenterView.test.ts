@@ -1,3 +1,4 @@
+import { createPinia } from 'pinia';
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { createMemoryHistory, createRouter } from 'vue-router';
@@ -11,7 +12,7 @@ const page = (items: ScienceResource[], total = items.length) => ({ items, total
 async function setup(path = '/science') {
  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/science', component: ScienceCenterView }, { path: '/science/resources/:id', component: { template: '<div />' } }, { path: '/science/resources/:id/read', component: { template: '<div />' } }] });
  await router.push(path); await router.isReady();
- const wrapper = mount(ScienceCenterView, { global: { plugins: [router] } }); wrappers.push(wrapper); await flushPromises(); return { wrapper, router };
+ const wrapper = mount(ScienceCenterView, { global: { plugins: [router, createPinia()] } }); wrappers.push(wrapper); await flushPromises(); return { wrapper, router };
 }
 it('uses independent published science and distinguishes authorized reading from a bibliographic entry', async () => {
  const list = vi.spyOn(scienceApi, 'catalog').mockResolvedValue(page([source('1'), source('2', { access: { read: false, download: false } }), source('3', { processingState: 'NOT_STARTED' })]));
@@ -21,7 +22,9 @@ it('uses independent published science and distinguishes authorized reading from
  expect(wrapper.find('a[href="/science/resources/2?revisionId=12&read=1"]').exists()).toBe(false);
  expect(wrapper.find('a[href="/science/resources/3?revisionId=12&read=1"]').exists()).toBe(false);
  expect(wrapper.find('a[href="/science/resources/2?revisionId=12"]').exists()).toBe(true);
- expect(wrapper.get('button[aria-label="科普视频，尚未开放"]').attributes('disabled')).toBeDefined();
+ const shortcuts = wrapper.get('.science-shortcuts');
+ expect(shortcuts.findAll('a').map(link => link.attributes('href'))).toEqual(['/science?kind=books', '/science?kind=documents']);
+ expect(shortcuts.find('button').exists()).toBe(false);
  expect(wrapper.text()).not.toContain('热门下载');
 });
 it('searches, filters across the whole catalog and paginates with route-restored conditions', async () => {

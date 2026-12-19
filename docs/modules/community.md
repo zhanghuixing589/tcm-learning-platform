@@ -1,5 +1,20 @@
 # 社区与治理
 
+## 全站搜索（2026-12-18）
+PostFeed 根据社区、分区、话题或圈子标示范围，沿用 POST 查询。全站对 ARTICLE、POST 独立分组，按 PublishedResourceAccess.AVAILABLE 排除治理限制。CommunityDecisionIntegrationTest 校验版本隐藏前后计数。
+
+## 2026-12-18 旧文章阅读排版
+
+CommunityReader 仅为 ARTICLE 添加 reader-article 样式，调整纸面、标题、作者栏和正文行距。讨论帖、留言、审核与文章发布范围不变。
+
+## 2026-12-18 第二阶段流程优化
+
+个人中心的社区事务链接 /account/reports、/account/community/risks 和 /account/community/cases。角色工作入口及审核权限不变。个人收藏中的帖子直达 /community/posts/:id。
+
+## 2026-12-18 第一阶段流程优化
+
+直接发布和人工放行首条公开评论向帖子作者或直接回复对象发送站内消息。本人和修订不重复发送。CommentThread 通过 position 定位页码，加载根评论和目标回复后再核对可见性。旧文章入口标注暂停，讨论发布不受影响。
+
 ## G4 独立专题圈（D42，2026-12-11验收完成）
 
 五目的分区及独立话题保持，新增独立无层级圈子，POST创建可选circleId且之后归属固定。普通建圈实时检查7天/3篇公开POST/最多一个观察圈；需要专业/高敏感复核的申请保持私有待处理。资料变更保存独立冻结申请，普通治理不得绕过专业复核或本人回避；ADMIN只维护政策，无自动治理资格。

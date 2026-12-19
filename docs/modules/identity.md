@@ -1,5 +1,9 @@
 # 身份与权限
 
+## 2026-12-18 第一阶段流程优化
+
+AuthView 和 PortalLayout 使用 authTarget，在登录、注册切换和注册成功后保留经 safeRedirect 校验的站内目标、查询参数与锚点。注册仍需手工登录，不在 URL 传入用户名或密码。
+
 ## Q1第三批接入（2026-12-14，本批验收完成）
 
 IdentityService.status保留管理权限、不能自禁用、会话撤销与社区处理；状态实际变化后以credential_version构造同事务索引事件，禁用撤旧指针，启用生成新epoch重核，重复相同状态不重复投递。 证据见[第三批记录](../workflow/tasks/2026-12-14-q1-batch-three.md)。

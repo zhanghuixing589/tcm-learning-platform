@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ScienceHistory from '../knowledge/ScienceHistory.vue';
 import { computed, nextTick, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useSessionStore } from "../../shared/stores/session";
@@ -66,8 +67,17 @@ watch(() => [route.fullPath, session.user?.id], () => {
           :aria-controls="privateLists.includes(active) ? 'library-panel' : undefined" :tabindex="active === tab.key || (!tabs.some(t => t.key === active) && index === 0) ? 0 : -1"
           @click="select(tab.key)" @keydown="moveTab($event, index)"><AccountIcon :name="tab.icon" :size="17" />{{ sectionLabels[tab.key] }}</button>
       </div>
+      <nav v-if="session.user?.permissions.includes('qa:ask')" class="account-nav-group" aria-label="我的问答">
+        <RouterLink to="/qa?view=saved"><AccountIcon name="message" :size="17" />已保存回答</RouterLink>
+      </nav>
       <button class="account-more-toggle" type="button" :aria-expanded="moreOpen" aria-controls="account-more-menu" @click="moreOpen = !moreOpen"><AccountIcon name="menu" :size="17" />更多管理入口</button>
       <div id="account-more-menu" class="account-center-tools" :class="{ 'is-open': moreOpen }">
+        <nav class="account-nav-group" aria-label="社区事务">
+          <p>社区事务</p>
+          <RouterLink to="/account/reports"><AccountIcon name="file" :size="17" />我的举报</RouterLink>
+          <RouterLink to="/account/community/risks"><AccountIcon name="check" :size="17" />我的提交检查</RouterLink>
+          <RouterLink to="/account/community/cases"><AccountIcon name="message" :size="17" />我的社区案件</RouterLink>
+        </nav>
         <nav v-for="group in groups" :key="group.label" class="account-nav-group" :aria-label="group.label"><p>{{ group.label }}</p>
           <RouterLink v-for="item in group.items" :key="item.key" :to="location(item.key)" :aria-current="active === item.key ? 'page' : undefined"><AccountIcon :name="item.icon" :size="17" />{{ item.label }}</RouterLink>
         </nav>
@@ -75,6 +85,7 @@ watch(() => [route.fullPath, session.user?.id], () => {
       </div>
     </aside>
     <div class="account-center-body">
+      <ScienceHistory v-if="active === 'history'" />
       <AccountContent v-if="privateLists.includes(active)" :key="session.user?.id" :can-publish="canPublish" external-navigation />
       <AccountSettingsView v-else-if="active === 'profile'" :key="`profile:${session.user?.id}`" embedded />
       <section v-else-if="active === 'qualification'" class="account-business-panel"><h1>贡献资格</h1><p class="account-panel-description">查看当前资格、申请记录与处理结果。</p><ContributionQualification :key="session.user?.id" /></section>

@@ -9,7 +9,7 @@ import CommentItem from "./CommentItem.vue";
 import CommunityPageBar from "./CommunityPageBar.vue";
 import {isPublishedSubmission,submissionMessage,submissionPath} from './riskSubmission';
 
-const props = defineProps<{ resourceId: string; canComment: boolean; policy: TextPolicy | null; commentsEnabled?: boolean }>();
+const props = defineProps<{ resourceId: string; canComment: boolean; policy: TextPolicy | null; focusComment?: string; commentsEnabled?: boolean }>();
 const emit = defineEmits<{ changed: [] }>();
 type CommentPage = { data: Page<Comment> | null; loading: boolean; error: string; requestedPage: number; ticket: number; open: boolean };
 type Conflict = { state: "refresh" | "unavailable" } | { state: "review"; latest: Comment };
@@ -236,7 +236,34 @@ async function remove(item: Comment) {
     if (current === epoch) busy.value = false;
   }
 }
-watch(() => props.resourceId, () => {
+async function locate(comment:string, current:number) {
+  try {
+    const pos = await communityApi.commentPosition(props.resourceId,comment);
+    if (current !== epoch) return;
+    await load(roots,pos.rootPage);
+    if (current !== epoch) return;
+    let page = roots;
+    if (pos.replyPage) {
+      replies[pos.rootId] = {...empty(),open:true};
+      page = replies[pos.rootId];
+      await load(page,pos.replyPage,pos.rootId);
+    }
+    await nextTick();
+    if (current !== epoch) return;
+    const node = document.getElementById('discussion-comment-' + comment);
+    if (!node || !page.data?.items.some(i=>i.id===comment && i.displayState==='VISIBLE')) {
+      error.value='评论已不可见或位置已变化，请刷新后重试。';
+      return;
+    }
+    node.focus({preventScroll:true});
+    node.scrollIntoView({block:'center'});
+  } catch (cause) {
+    if (current !== epoch) return;
+    error.value = isAxiosError(cause) && cause.response?.status===404 ? '该评论已删除或不可见。' : communityError(cause);
+    await load(roots,1);
+  }
+}
+watch(() => [props.resourceId,props.focusComment], () => {
   epoch++;
   keys.clear();
   resetComposer();
@@ -245,7 +272,8 @@ watch(() => props.resourceId, () => {
   busy.value = false;
   error.value = notice.value = "";
   riskLink.value='';
-  void load(roots, 1);
+  if (props.focusComment && /^[1-9]\d{0,18}$/.test(props.focusComment)) void locate(props.focusComment, epoch);
+  else void load(roots, 1);
 }, { immediate: true });
 onBeforeUnmount(() => { epoch++; });
 </script>
@@ -261,7 +289,7 @@ onBeforeUnmount(() => { epoch++; });
     <template v-if="roots.data">
       <p v-if="!roots.data.items.length" class="community-empty">{{ roots.data.total ? "本页没有评论。" : canComment ? "还没有评论，写下你的想法，开启交流。" : "还没有评论。" }}</p>
       <ul class="community-rows">
-        <li v-for="item in roots.data.items" :key="item.id" class="community-row">
+        <li v-for="item in roots.data.items" :key="item.id" :id="'discussion-comment-'+item.id" tabindex="-1" class="community-row">
           <CommentItem :item="item" :busy="busy" :writable="canComment" @reply="select($event, 'reply')" @edit="select($event, 'edit')" @remove="remove" />
           <button v-if="item.replyCount || replies[item.id]?.open" type="button" :data-replies="item.id"
             :aria-expanded="!!replies[item.id]?.open" :aria-controls="'comment-replies-' + item.id" @click="toggleReplies(item.id)">
@@ -276,7 +304,7 @@ onBeforeUnmount(() => { epoch++; });
             <template v-if="replies[item.id].data">
               <p v-if="!replies[item.id].data!.items.length" class="community-empty">本页没有回复。</p>
               <ul class="community-rows">
-                <li v-for="reply in replies[item.id].data!.items" :key="reply.id">
+                <li v-for="reply in replies[item.id].data!.items" :key="reply.id" :id="'discussion-comment-'+reply.id" tabindex="-1">
                   <CommentItem :item="reply" :busy="busy" :writable="canComment"
                     @reply="select($event, 'reply')" @edit="select($event, 'edit')" @remove="remove" />
                 </li>

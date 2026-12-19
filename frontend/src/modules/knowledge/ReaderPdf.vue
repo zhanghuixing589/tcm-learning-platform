@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch, nextTick } from "vue";
+import { onMounted, onBeforeUnmount, ref, watch, nextTick } from "vue";
 import {
   getDocument,
   GlobalWorkerOptions,
@@ -16,12 +16,28 @@ const props = defineProps<{
   documentId: string;
   pageNumber: number;
   scale: number;
+  fitWidth?: boolean;
   blobLoader?: () => Promise<Blob>;
 }>();
 const canvas = ref<HTMLCanvasElement>(),
   layer = ref<HTMLDivElement>(),
   error = ref(""),
   loading = ref(false);
+// Keep selectable text and the canvas at the same scale, including after rotation.
+const scrollBox = ref<HTMLDivElement>();
+const fit = ref(1);
+let observer: ResizeObserver | undefined;
+function fitPage() {
+  if (!scrollBox.value || !canvas.value?.width) return;
+  const width = scrollBox.value.clientWidth;
+  if (width) fit.value = Math.min(1, width / canvas.value.width);
+}
+onMounted(() => {
+  if (props.fitWidth && scrollBox.value && typeof ResizeObserver !== 'undefined') {
+    observer = new ResizeObserver(fitPage);
+    observer.observe(scrollBox.value);
+  }
+});
 let task: PDFDocumentLoadingTask | undefined,
   pdf: PDFDocumentProxy | undefined,
   renderTask: RenderTask | undefined,
@@ -55,6 +71,7 @@ async function render() {
       throw new Error("原始页面尺寸超出安全显示范围，请切换阅读模式");
     target.width = viewport.width;
     target.height = viewport.height;
+    fitPage();
     container.replaceChildren();
     container.style.setProperty("--scale-factor", String(props.scale));
     container.style.width = `${viewport.width}px`;
@@ -78,6 +95,7 @@ watch(() => [props.documentId, props.pageNumber, props.scale], render, {
   immediate: true,
 });
 onBeforeUnmount(() => {
+  observer?.disconnect();
   epoch++;
   renderTask?.cancel();
   textLayer?.cancel();
@@ -87,8 +105,8 @@ onBeforeUnmount(() => {
 <template>
   <p v-if="error" role="alert" class="error-message">{{ error }}</p>
   <p v-if="loading" role="status">正在绘制原始页面…</p>
-  <div class="pdf-scroll">
-    <div class="pdf-page">
+  <div ref="scrollBox" class="pdf-scroll">
+    <div class="pdf-page" :style="fitWidth ? { zoom: fit } : undefined">
       <canvas ref="canvas" aria-label="PDF 原始页面" />
       <div ref="layer" class="textLayer" />
     </div>

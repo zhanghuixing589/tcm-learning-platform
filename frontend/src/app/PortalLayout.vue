@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useSessionStore } from "../shared/stores/session";
+import { authTarget } from '../router/access';
 import AccountMenu from "./AccountMenu.vue";
 import NotificationBell from './NotificationBell.vue';
 import AccountIcon from "../modules/account/AccountIcon.vue";
@@ -12,7 +13,7 @@ const router = useRouter();
 const headerQuery = ref("");
 function searchFromHeader() {
   const q = headerQuery.value.trim();
-  void router.push({ path: "/knowledge", query: q ? { q } : {} });
+  if (q) void router.push({ path: "/search", query: { q } });
 }
 const menuOpen = ref(false);
 const workspaceMenu = ref<HTMLDetailsElement>();
@@ -39,8 +40,8 @@ onMounted(() => {
 });
 onBeforeUnmount(() => { document.removeEventListener("pointerdown", onPointerDown); headerSize?.disconnect(); document.documentElement.style.removeProperty('--portal-header-height'); });
 watch(() => route.fullPath, closeMenus);
-watch(() => [route.path, route.query.q], () => {
-  if (route.path === '/knowledge') headerQuery.value = String(route.query.q || '');
+watch(() => route.path === '/search' ? String(route.query.q || '') : null, q => {
+  headerQuery.value = q ?? '';
 }, { immediate: true });
 </script>
 <template>
@@ -70,8 +71,7 @@ watch(() => [route.path, route.query.q], () => {
           "
           to="/reviews"
           >内容审核</RouterLink
-        ><RouterLink to="/account/reports">我的举报</RouterLink
-        ><RouterLink to="/account/community/risks">我的提交检查</RouterLink><RouterLink v-if="session.user.permissions.includes('community:case:manage')" to="/community/governance/risks">风险核查</RouterLink><RouterLink to="/account/community/cases">我的社区案件</RouterLink
+        ><RouterLink v-if="session.user.permissions.includes('community:case:manage')" to="/community/governance/risks">风险核查</RouterLink
         ><RouterLink v-if="session.user.permissions.some(p=>['community:case:manage','community:appeal:review'].includes(p))" to="/community/governance/cases">治理待办</RouterLink
         ><RouterLink v-if="session.user.permissions.includes('community:section:govern')" to="/community/governance/circle-applications">圈子申请待办</RouterLink
         ><RouterLink
@@ -86,12 +86,12 @@ watch(() => [route.path, route.query.q], () => {
         ></div></details></template
       >
     </nav>
-    <form class="portal-header-search" role="search" aria-label="全站知识搜索" @submit.prevent="searchFromHeader"><button aria-label="提交知识搜索" type="submit"><AccountIcon name="search" :size="19"/></button><input v-model="headerQuery" aria-label="全站搜索知识" type="search" maxlength="100" placeholder="搜索知识…" /></form>
+    <form class="portal-header-search" role="search" aria-label="全站搜索" @submit.prevent="searchFromHeader"><button aria-label="提交全站搜索" type="submit"><AccountIcon name="search" :size="19"/></button><input v-model="headerQuery" aria-label="全站搜索关键词" type="search" maxlength="100" placeholder="搜全站 · 知识、书籍、帖子、用户…" title="搜索全站知识、书籍、文档、文章、帖子和用户" /></form>
     <div class="portal-tools">
       <NotificationBell />
       <button type="button" class="portal-capability" disabled aria-label="私信，尚未开放" title="私信尚未开放"><AccountIcon name="message" :size="21"/><span>私信<small>待开放</small></span></button>
       <AccountMenu v-if="session.user" @opened="closeMenus" />
-      <div v-else class="portal-auth"><RouterLink to="/login">登录</RouterLink><RouterLink to="/register">创建账号</RouterLink></div>
+      <div v-else class="portal-auth"><RouterLink :to="authTarget('/login', route.query.redirect)">登录</RouterLink><RouterLink :to="authTarget('/register', route.query.redirect)">创建账号</RouterLink></div>
     </div>
   </header>
   <main id="main" class="portal-main" tabindex="-1" @focusin="closeMenus"><RouterView /></main>

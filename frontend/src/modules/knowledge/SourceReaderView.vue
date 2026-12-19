@@ -170,7 +170,7 @@ const id = computed(() => String(route.params.id)),
   dirty = computed(
     () =>
       JSON.stringify(form.value) !== snapshot.value &&
-      !!(form.value.title || form.value.body || form.value.evidence.length),
+      snapshot.value !== "",
   ),
   editable = computed(() =>
     proposal.value
@@ -200,6 +200,7 @@ function clearUrls() {
 }
 async function load() {
   const ticket = ++epoch;
+  busy.value = false;
   ++unitEpoch;
   clearTimeout(progressTimer);
   clearTimeout(matchTimer);
@@ -540,6 +541,7 @@ async function persistSelection() {
 async function organize(
   target: "current" | "new" | "personal" | "other" = "current",
 ) {
+  if (busy.value) return;
   const life = epoch;
   busy.value = true;
   error.value = "";
@@ -698,13 +700,15 @@ async function useMatch(match: KnowledgeMatch) {
     busy.value = false;
   }
 }
-async function saveDraft() {
+async function saveDraft(andSubmit = false) {
+  if (busy.value || !canEdit.value || !editable.value) return;
   const life = epoch;
+  message.value = "";
+  error.value = "";
   const input = knowledgePayload(form.value);
   validation.value = validateKnowledge(input);
   if (validation.value.length) return;
   busy.value = true;
-  error.value = "";
   try {
     if (proposal.value) {
       const savedProposal = await readerApi.saveProposal(
@@ -729,35 +733,40 @@ async function saveDraft() {
       });
     }
     message.value = proposal.value ? "修订建议草稿已保存" : "知识草稿已保存";
+    if (andSubmit) await submitSaved(life);
   } catch (e) {
-    error.value = errorMessage(e);
+    if (life === epoch) error.value = errorMessage(e);
   } finally {
-    busy.value = false;
+    if (life === epoch) busy.value = false;
+  }
+}
+async function submitSaved(life: number) {
+  try {
+    if (proposal.value) {
+      const result = await readerApi.proposalAction(proposal.value.id, "submit");
+      if (life !== epoch) return;
+      proposal.value = result;
+    } else if (draft.value) {
+      const result = await stageApi.revisionAction(draft.value.revisionId, "submit");
+      if (life !== epoch) return;
+      draft.value = result;
+    } else return;
+    message.value = "已提交审核，当前版本已冻结";
+  } catch (e) {
+    if (life === epoch) {
+      message.value = "";
+      error.value = "草稿已保存，未确认提交成功。请核对稿件状态后重试：" + errorMessage(e);
+    }
   }
 }
 async function submit() {
-  if (dirty.value) {
-    error.value = "请先保存当前修改";
-    return;
-  }
+  if (busy.value || !canEdit.value || !editable.value) return;
+  if (dirty.value || (!draft.value && !proposal.value)) return saveDraft(true);
+  const life = epoch;
   busy.value = true;
-  try {
-    if (proposal.value)
-      proposal.value = await readerApi.proposalAction(
-        proposal.value.id,
-        "submit",
-      );
-    else if (draft.value)
-      draft.value = await stageApi.revisionAction(
-        draft.value.revisionId,
-        "submit",
-      );
-    message.value = "已提交审核";
-  } catch (e) {
-    error.value = errorMessage(e);
-  } finally {
-    busy.value = false;
-  }
+  error.value = "";
+  try { await submitSaved(life); }
+  finally { if (life === epoch) busy.value = false; }
 }
 watch(
   () => [form.value.canonicalName, form.value.type],
@@ -831,8 +840,8 @@ onBeforeRouteLeave(
         知识工作区（{{ form.evidence.length }}）
       </button>
     </header>
-    <p v-if="error" role="alert" class="error-message">{{ error }}</p>
-    <p v-if="message" role="status">{{ message }}</p>
+    <p v-if="error && !workspace" role="alert" class="error-message">{{ error }}</p>
+    <p v-if="message && !workspace" role="status">{{ message }}</p>
     <p v-if="loading" role="status">正在加载阅读版本…</p>
     <template v-if="reader"
       ><p class="stage-hint">
@@ -1103,22 +1112,24 @@ onBeforeRouteLeave(
             v-model="form"
             :categories="categories"
             :tags="tags"
-            :editable="editable"
+            :editable="editable && !busy"
             :is-new="!draft && !proposal"
           />
+          <p v-if="error" role="alert" class="error-message">{{ error }}</p>
+          <p v-if="message" role="status">{{ message }}</p>
           <div class="stage-actions">
             <button
               v-if="editable"
               :disabled="busy || !canEdit"
-              @click="saveDraft"
+              @click="saveDraft()"
             >
               {{ proposal ? "保存修订建议" : "保存知识草稿" }}</button
             ><button
-              v-if="(draft || proposal) && editable"
-              :disabled="busy || dirty"
+              v-if="editable"
+              :disabled="busy || !canEdit"
               @click="submit"
             >
-              提交审核</button
+              {{ dirty || (!draft && !proposal) ? "保存并提交审核" : "提交审核" }}</button
             ><RouterLink
               v-if="proposal"
               :to="`/contribute/proposals/${proposal.id}`"
@@ -1148,12 +1159,12 @@ onBeforeRouteLeave(
           {{
             busy
               ? "正在保存摘录"
-              : draft || proposal || form.evidence.length
-                ? "加入当前稿"
-                : "整理为知识"
+              : draft || proposal || dirty
+                ? "加入当前草稿"
+                : "新建知识"
           }}</button
-        ><button v-if="canEdit" :disabled="busy" @click="organize('new')">
-          新建知识</button
+        ><button v-if="canEdit && (!editable || draft || proposal || dirty)" :disabled="busy" @click="organize('new')">
+          另建知识</button
         ><button v-if="canEdit" :disabled="busy" @click="organize('other')">
           加入其他草稿</button
         ><button v-if="canEdit" :disabled="busy" @click="organize('personal')">

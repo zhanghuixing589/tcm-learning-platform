@@ -167,7 +167,7 @@ test('community discovery, publishing, review and conversation retain their real
     });
     await test.step('discovery shows only posts and retains search, streams, real counts and pagination', async () => {
       await reader.page.goto('/community');
-      await reader.page.getByLabel('搜索社区内容').fill(String(suffix));
+      await reader.page.getByLabel('搜索社区帖子').fill(String(suffix));
       await reader.page.locator('.community-filter button[type=submit]').click();
       await expect(reader.page.locator('.community-post-card')).toHaveCount(1);
       await expect(reader.page.locator('.post-card-discussion')).toHaveCount(1);
@@ -179,10 +179,10 @@ test('community discovery, publishing, review and conversation retain their real
       await reader.page.getByRole('navigation', { name: '内容发现类型' }).getByRole('button', { name: '关注', exact: true }).click();
       await expect(reader.page.getByText('关注动态暂未开放',{exact:true})).toBeVisible();
       await reader.page.getByRole('navigation',{name:'内容发现类型'}).getByRole('button',{name:'推荐',exact:true}).click();
-      await reader.page.getByLabel('搜索社区内容').fill('没有匹配结果的验收搜索');
+      await reader.page.getByLabel('搜索社区帖子').fill('没有匹配结果的验收搜索');
       await reader.page.getByLabel('排序').selectOption('LATEST_REPLY');
       await expect(reader.page.getByText('没有符合条件的内容。', { exact: true })).toBeVisible();
-      await reader.page.getByLabel('搜索社区内容').fill(String(suffix));
+      await reader.page.getByLabel('搜索社区帖子').fill(String(suffix));
       await reader.page.getByRole('navigation', { name: '内容发现类型' }).getByRole('button', { name: '最新', exact: true }).click();
       await expect(reader.page.locator('.community-post-card')).toHaveCount(1);
       await expect(reader.page.getByRole('button', { name: '下一页', exact: true })).toBeDisabled();

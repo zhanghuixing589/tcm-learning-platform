@@ -18,3 +18,26 @@ it('retains the new revision form when saving fails and never changes the review
 it('keeps operations controls open when the explicit publish command is rejected',async()=>{vi.spyOn(scienceApi,'operations').mockResolvedValue({items:[resource({reviewState:'APPROVED',catalogKind:'BOOK'})],total:1,page:1,pageSize:20});const publish=vi.spyOn(scienceApi,'publish').mockRejectedValue(new Error('专业结论仍未满足发布条件'));const {w}=await page(ScienceOperationsView,'operator');await w.get('tbody button').trigger('click');await w.findAll('button').find(b=>b.text()==='正式发布当前审核修订')!.trigger('click');await flushPromises();expect(publish).toHaveBeenCalledWith(expect.objectContaining({revisionId:'11',lockVersion:4}));expect(w.get('[role="alert"]').text()).toContain('专业结论仍未满足发布条件');expect(w.text()).toContain('当前修订 ID：11');});
 it('allows operations to refer professional review after approving operations without publishing',async()=>{vi.spyOn(scienceApi,'operations').mockResolvedValue({items:[resource({reviewState:'APPROVED',professionalState:'REQUIRED',riskBasis:'实际内容涉及医学原理',catalogKind:'BOOK'})],total:1,page:1,pageSize:20});const refer=vi.spyOn(scienceApi,'refer').mockResolvedValue({taskId:'13',reused:false});const publish=vi.spyOn(scienceApi,'publish');const {w}=await page(ScienceOperationsView,'operator');await w.get('tbody button').trigger('click');await w.findAll('button').find(b=>b.text()==='转专业复核 / 校验可复用结论')!.trigger('click');await flushPromises();expect(refer).toHaveBeenCalledWith(expect.objectContaining({revisionId:'11',lockVersion:4}));expect(publish).not.toHaveBeenCalled();});
 it('saves progress against the pinned edition without closing the reader or losing its optimistic version',async()=>{vi.spyOn(scienceApi,'detail').mockResolvedValue(resource());vi.spyOn(scienceApi,'reader').mockResolvedValue({revisionId:'11',edition:{id:'4'},units:[{id:'22',title:'冻结的阅读单元'}],outline:[],assets:[],progress:null} as never);vi.spyOn(scienceApi,'unit').mockResolvedValue({id:'22',title:'冻结的阅读单元',availableReadingModes:['PLAIN_TEXT'],capabilities:{fontSizeAdjustable:true},nodes:[],blocks:[]} as never);const save=vi.spyOn(scienceApi,'saveProgress').mockResolvedValue({editionId:'4',unitId:'22',lockVersion:1});const {w}=await page(ScienceOverviewView,'reader');await w.findAll('button').find(b=>b.text()==='开始阅读')!.trigger('click');await flushPromises();await w.findAll('button').find(b=>b.text()==='保存阅读位置')!.trigger('click');await flushPromises();expect(w.find('.science-reader').exists()).toBe(true);await w.findAll('button').find(b=>b.text()==='保存阅读位置')!.trigger('click');await flushPromises();expect(save).toHaveBeenLastCalledWith('1',expect.objectContaining({editionId:'4',unitId:'22',expectedVersion:1}),'11');});
+
+it('keeps single-section documents focused and lets readers adjust the text within the saved range', async () => {
+  vi.spyOn(scienceApi,'detail').mockResolvedValue(resource({catalogKind:'DOCUMENT'}));
+  vi.spyOn(scienceApi,'reader').mockResolvedValue({
+    revisionId:'11',edition:{id:'4'},units:[{id:'22',title:'第 1 节'}],outline:[],assets:[],progress:null,
+  } as never);
+  vi.spyOn(scienceApi,'unit').mockResolvedValue({
+    id:'22',title:'第 1 节',availableReadingModes:['PLAIN_TEXT'],capabilities:{fontSizeAdjustable:true},nodes:[],blocks:[],
+  } as never);
+  vi.spyOn(scienceApi,'saveProgress').mockResolvedValue({editionId:'4',unitId:'22',lockVersion:1});
+  const {w}=await page(ScienceOverviewView,'reader');
+  await w.findAll('button').find(b=>b.text()==='开始阅读')!.trigger('click');
+  await flushPromises();
+  expect(w.get('.folio-heading h1').text()).toBe('中医文化');
+  expect(w.find('.folio-directory').exists()).toBe(false);
+  expect(w.find('select[aria-label="阅读模式"]').exists()).toBe(false);
+  expect(w.get('dialog.folio-info').attributes('open')).toBeUndefined();
+  await w.get('button[aria-label="放大文字"]').trigger('click');
+  expect(w.get('.folio-prose').attributes('style')).toContain('19px');
+  await w.get('input[aria-label="字号"]').setValue('35');
+  expect(w.get('.folio-prose').attributes('style')).toContain('32px');
+  expect(w.get('button[aria-label="放大文字"]').attributes('disabled')).toBeDefined();
+});

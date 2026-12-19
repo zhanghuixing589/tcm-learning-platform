@@ -85,7 +85,7 @@ class CommunityRiskMigrationTest {
         sql("INSERT INTO community_rule_hits(evaluation_id,rule_key,rule_snapshot,evidence_snapshot,action,excepted) VALUES(943,'fixture',JSON_OBJECT(),JSON_ARRAY(),'HOLD',0)");
         assertThatThrownBy(()->sql("INSERT INTO community_rule_hits(evaluation_id,rule_key,rule_snapshot,evidence_snapshot,action,excepted) VALUES(943,'fixture',JSON_OBJECT(),JSON_ARRAY(),'HOLD',0)")).isInstanceOf(SQLException.class);
         assertThat(number("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name<>'flyway_schema_history'")).isEqualTo(139);
-        assertThat(number("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1")).isEqualTo(36);
+        assertThat(number("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1")).isEqualTo(37);
     }
     @Test void emptySchemaStartsWithEmptyRulesAndSeparatedConfigurationPermission() throws Exception {
         migrate(null);

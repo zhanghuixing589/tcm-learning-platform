@@ -17,6 +17,15 @@ const props = defineProps<{
   previousTags?: KnowledgeTag[];
 }>();
 const form = defineModel<KnowledgeInput>({ required: true });
+// Only user edits to the name suggest a title. Loading a stored draft must not change it.
+const canonicalName = computed({
+  get: () => form.value.canonicalName,
+  set: (name: string) => {
+    if (!form.value.title.trim() || form.value.title === form.value.canonicalName)
+      form.value.title = name;
+    form.value.canonicalName = name;
+  },
+});
 const aliases = computed({
   get: () => form.value.aliases.join("\n"),
   set: (value: string) => (form.value.aliases = value.split(/[\n、,，]/)),
@@ -81,7 +90,7 @@ const allowedCategories = computed(() =>
         </select></label
       ><label class="stage-field"
         >规范名称<input
-          v-model="form.canonicalName"
+          v-model="canonicalName"
           required
           maxlength="160"
           :disabled="!editable" /></label

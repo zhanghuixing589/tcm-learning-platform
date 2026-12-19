@@ -10,6 +10,7 @@ import CommunityPostCard from "./CommunityPostCard.vue";
 
 const props = defineProps<{ section?: Section; compact?: boolean; topicId?: string; circleId?: string }>();
 const emit = defineEmits<{ loaded: [result: Page<Post> | null] }>();
+const searchLabel = computed(() => props.circleId ? '搜索圈内帖子' : props.topicId ? '搜索话题内帖子' : props.section ? '搜索版内帖子' : '搜索社区帖子');
 const form = reactive({ q: "", sort: "NEWEST" as PostSort, includeChildren: true });
 type FeedTab = "recommended" | "following" | "latest" | "hot";
 const tabs: { value: FeedTab; label: string }[] = [
@@ -84,8 +85,8 @@ defineExpose({reload:()=>load(requestedPage.value)});
     <p v-else-if="activeTab === 'recommended'" class="community-feed-note">先看看社区的新分享，个性化推荐后续完善。</p>
     <form v-if="!unavailable" class="community-filter" :class="{ 'is-latest': activeTab === 'latest' }" @submit.prevent="search">
       <div class="community-form-grid">
-        <label class="community-field"><span class="community-control-label">搜索社区内容</span>
-          <input v-model="form.q" type="search" placeholder="搜索标题或正文" />
+        <label class="community-field"><span class="community-control-label">{{ searchLabel }}</span>
+          <input v-model="form.q" type="search" :placeholder="searchLabel" />
         </label>
         <label v-if="activeTab !== 'latest'" class="community-field"><span class="community-control-label">排序</span>
           <select v-model="form.sort">

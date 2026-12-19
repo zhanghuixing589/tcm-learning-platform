@@ -223,6 +223,7 @@ public class ReviewService {
         c.audit(actor, "REVIEW_" + input.decision(), "REVIEW", id);
         String path = t.get("proposal_id") != null ? "/contribute/proposals/" + t.get("proposal_id")
                 : resource == null ? "/contribute/sources/" + t.get("document_id")
+                : approved && !isArticle ? "/knowledge/" + resource
                 : (isArticle ? "/account/articles/" : "/contribute/knowledge/") + resource;
         c.db.update("""
                 INSERT INTO user_notifications(user_id,event_key,kind,title,body,resource_id,relative_path)

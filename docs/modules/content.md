@@ -1,5 +1,8 @@
 # 公共内容、版本与审核
 
+## 全站搜索（2026-12-18）
+SearchService 以同一只读事务聚合六类轻量结果，计数与列表复用相同条件。依赖 PublishedResourceAccess、PublishedKnowledge、ScienceVisibility、knowledge_revision_names、knowledge_revision_aliases、revision_tags、content_tags 及 sys_users。搜索不触发浏览、收藏或问答。详见 ../../contracts/search.md。
+
 ## Q1第三批接入（2026-12-14，本批验收完成）
 
 ReviewService在正式知识批准和来源批准用途/覆盖落库后调用IndexEvents，KnowledgeProposals在正式版本切换同事务调用；未改变既有回避、专业授权、领取与审批规则。来源批准只触发当前引用的重核，不将新来源自动绑定旧evidence。 证据见[第三批记录](../workflow/tasks/2026-12-14-q1-batch-three.md)。
