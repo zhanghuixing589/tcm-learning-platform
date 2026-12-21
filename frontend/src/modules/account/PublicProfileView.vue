@@ -8,9 +8,11 @@ import { formatDate, latestRequest, parseLibraryQuery, type ContentItem, type Pr
 import ProfileHero from "./ProfileHero.vue";
 import AccountIcon from "./AccountIcon.vue";
 import FollowButton from "./FollowButton.vue";
+import { useMessaging } from "../messaging/availability";
 import RelationshipList from "./RelationshipList.vue";
 import "./account.css";
 import "./public-profile.css";
+const directMessages = useMessaging();
 const route = useRoute(), router = useRouter(), session = useSessionStore();
 const summary = ref<ProfileSummary | null>(null), items = ref<ContentItem[]>([]), total = ref(0);
 const profileLoading = ref(true), listLoading = ref(true), error = ref(""), listError = ref(""), refreshKey = ref(0), search = ref("");
@@ -96,7 +98,8 @@ onBeforeUnmount(() => { profileRequests.invalidate(); listRequests.invalidate();
           </div>
           <div v-else-if="followUser" class="public-contact-actions">
             <FollowButton :key="`${session.user?.id}:${followUser.id}`" :user="followUser" @changed="changed(true)" />
-            <div class="public-message-control">
+            <RouterLink v-if="directMessages" class="public-message-button" :to="{path:'/messages/chats',query:{peer:userId}}"><AccountIcon name="message" :size="16" />私信</RouterLink>
+            <div v-else class="public-message-control">
               <button type="button" class="public-message-button" disabled title="私信功能暂未开放" aria-describedby="public-message-note"><AccountIcon name="message" :size="16" />私信</button>
               <span id="public-message-note">暂未开放</span>
             </div>

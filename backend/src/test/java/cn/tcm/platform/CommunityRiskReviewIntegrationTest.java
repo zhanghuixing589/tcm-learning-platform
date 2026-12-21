@@ -18,6 +18,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties={"tcm.jobs.enabled=false","tcm.governance.reminders-enabled=false"}) @AutoConfigureMockMvc @Transactional
 class CommunityRiskReviewIntegrationTest {
+ @Test void heldCommentCannotPublishAcrossNewBlock() throws Exception {
+  long owner=account("LEARNER"), author=account("LEARNER"), reviewer=account("COMMUNITY_MODERATOR");
+  String postId=createPost(owner,"Safe parent").path("id").asText();
+  policy("HOLD","ORDINARY");
+  var comment=command(author,"posts/"+postId+"/comments",Map.of("body","fixture review phrase"),201);
+  String evaluation=comment.path("riskEvaluationId").asText();
+  var old=call(reviewer,get("/api/v1/community/governance/risks/"+evaluation),200);
+  db.update("INSERT INTO user_blocks(blocker_id,blocked_id) VALUES(?,?)",owner,author);
+  assertThat(call(reviewer,get("/api/v1/community/governance/risks/"+evaluation),200).path("canRelease").asBoolean()).isFalse();
+  command(reviewer,"community/governance/risks/"+evaluation+"/decisions",decision(old,"RELEASE"),409);
+  assertThat(db.queryForObject("SELECT published_revision_id FROM community_comments WHERE id=?",Long.class,comment.path("id").asText())).isNull();
+ }
  @Autowired MockMvc mvc;@Autowired JdbcTemplate db;@Autowired ContentSupport sql;@Autowired ObjectMapper json;
  long account(String role){long id=sql.insert("INSERT INTO sys_users(username,password_hash,nickname) VALUES(?,'unused','G3 review fixture')","g3_review_"+UUID.randomUUID());db.update("INSERT INTO sys_user_roles(user_id,role_id) SELECT ?,id FROM sys_roles WHERE code=?",id,role);return id;}
  JsonNode call(long actor,MockHttpServletRequestBuilder request,int expected)throws Exception{return json.readTree(mvc.perform(request.with(user(Long.toString(actor)))).andExpect(status().is(expected)).andReturn().getResponse().getContentAsByteArray()).path("data");}

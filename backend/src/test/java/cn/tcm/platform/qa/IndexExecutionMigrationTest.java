@@ -76,9 +76,11 @@ class IndexExecutionMigrationTest {
         sql("INSERT INTO async_job_attempts(id,job_id,attempt_no,run_token,started_at,status) VALUES(91010,91009,1,'1d782711-c684-4e6b-a267-c842a3d26a13',UTC_TIMESTAMP(3),'RUNNING')");
         sql("INSERT INTO rag_index_artifacts(id,generation_id,job_id,attempt_id,revision_id,channel,content_hash,expected_count,storage_key) VALUES(1,1,91009,91010,91003,'VECTOR',REPEAT('a',64),1,'q1-old')");
         var columns=oldColumns();var before=fingerprints(columns);String checksums=rows("SELECT version,checksum FROM flyway_schema_history ORDER BY installed_rank");
-        migrate(null);
+        // Verify the original full-table snapshot before V38 adds permission catalog rows.
+        migrate("37");
         assertThat(fingerprints(columns)).isEqualTo(before);
         assertThat(rows("SELECT version,checksum FROM flyway_schema_history WHERE version NOT IN ('35','36','37') ORDER BY installed_rank")).isEqualTo(checksums);
+        migrate(null);
         assertThat(rows("SELECT check_state,check_id,check_lease_until,checked_at FROM rag_index_generations WHERE id=1")).isEqualTo("IDLE|null|null|null|\n");
         assertThatThrownBy(()->sql("UPDATE rag_index_generations SET check_state='RUNNING' WHERE id=1")).isInstanceOf(SQLException.class);
         assertThatThrownBy(()->sql("UPDATE rag_index_generations SET check_state='PASSED' WHERE id=1")).isInstanceOf(SQLException.class);

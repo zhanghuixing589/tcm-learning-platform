@@ -1,5 +1,13 @@
 # 个人中心与既有文章
 
+## D58 / M3
+
+PortalLayout 按账号管理[消息同步](messaging.md)。NotificationBell 保留原计数接口，NotificationsView 在本人通知变化时按原筛选重载。未授权或关闭时不发起私信同步。
+
+## D57 / M2（2026-12-19）
+
+公开主页、隐私设置随 directMessages 开关接入[私信](messaging.md)。PersonalCenterService.follow 在双方账号锁内排除任一方向拉黑；取消关注不受阻。拉黑解除双方关注，单方解黑不恢复关系。公开主页仍按现有可见性规则展示。
+
 ## 全站搜索（2026-12-18）
 公开用户检索仅匹配 ACTIVE 用户昵称，链接到 /users/:userId。本人收藏、历史与关注列表仍走原有独立查询。PersonalCenterIntegrationTest 覆盖昵称、草稿、停用及私密字段隔离。
 

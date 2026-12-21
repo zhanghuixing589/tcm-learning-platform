@@ -1,5 +1,17 @@
 # 公共设施、运行与内部服务
 
+## D58 / M3
+
+沿用 directMessages 能力与原四个通知接口。V42 对旧通知写入补充本人同步和待投递记录，不复制正文。见[消息模块](messaging.md)。
+
+## D57 / M2（2026-12-19）
+
+CapabilitiesController 向 GET /api/v1/capabilities 增加 directMessages。默认关闭，未启用时不注册私信控制器。原 identity 与 qa 字段保持兼容。[接口说明](../../contracts/messaging.md)。
+
+## D56 / M1 通知兼容（2026-12-19）
+
+operations 保留四条本人通知接口、有效账号检查及原业务写入。收件箱读取与标读委托 [messaging](messaging.md)，共享隐藏、过期与本人过滤条件。V38 扩展通知，V39 建立私信核心数据结构，私信入口未开放。
+
 ## 全站搜索（2026-12-18）
 PortalLayout 顶部提交到登录路由 /search，跨模块只读接口见 ../../contracts/search.md。测试策略将 modules/search 加入内容依赖链。
 

@@ -64,3 +64,4 @@
   .portal-header .portal-auth a:last-child { padding: 5px 7px; }
   .portal-header .portal-header-search input { font-size: 14px; }
 }
+.portal-capability .portal-dm-count { display:inline-block; border-radius:12px; padding:1px 6px; margin-left:4px; font-size:12px; line-height:17px; color:white; background:#ad4433; }

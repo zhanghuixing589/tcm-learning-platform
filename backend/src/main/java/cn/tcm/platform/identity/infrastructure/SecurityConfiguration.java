@@ -45,6 +45,10 @@ public class SecurityConfiguration {
                 .authorizeHttpRequests(c->c.requestMatchers("/actuator/health","/actuator/health/liveness","/actuator/health/readiness",
                         "/internal/v1/source-inputs/*","/api/v1/auth/register","/api/v1/auth/login","/api/v1/auth/refresh","/api/v1/auth/logout","/api/v1/capabilities").permitAll()
                         .requestMatchers(req->"POST".equals(req.getMethod())&&cn.tcm.platform.qa.infrastructure.IndexInternalAuthenticationFilter.PATH.matcher(req.getRequestURI()).matches()).permitAll()
+                        .requestMatchers(req->"GET".equals(req.getMethod()) && "/ws/messages".equals(req.getRequestURI())
+                                && environment.getProperty("tcm.messaging.enabled",Boolean.class,false)
+                                && req.getHeader("Origin")!=null && properties.allowedOrigins().contains(req.getHeader("Origin"))
+                                && req.getQueryString()==null).permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(new cn.tcm.platform.qa.infrastructure.IndexInternalAuthenticationFilter(environment.getRequiredProperty("tcm.ai.internal-token"),indexJobs),UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(new OncePerRequestFilter() {
@@ -67,6 +71,8 @@ public class SecurityConfiguration {
                                 if(user==null || !"ACTIVE".equals(user.status) || !(version instanceof Number)
                                         || user.credentialVersion.intValue()!=((Number)version).intValue()
                                         || mapper.activeFamily(id,jwt.getClaimAsString("sid"))==0)throw new IllegalArgumentException();
+                                req.setAttribute("tcm.sessionFamily",jwt.getClaimAsString("sid"));
+                                req.setAttribute("tcm.credentialVersion",version);
                                 var authorities=new ArrayList<SimpleGrantedAuthority>();
                                 mapper.roles(id).forEach(r->authorities.add(new SimpleGrantedAuthority("ROLE_"+r)));
                                 mapper.permissions(id).forEach(p->authorities.add(new SimpleGrantedAuthority(p)));

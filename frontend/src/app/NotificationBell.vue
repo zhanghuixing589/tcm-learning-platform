@@ -9,4 +9,4 @@ async function reload(){const ticket=++epoch;count.value=null;if(!session.user)r
 watch([()=>session.user?.id,()=>route.fullPath],reload,{immediate:true});
 onMounted(()=>window.addEventListener('notifications-changed',reload));onBeforeUnmount(()=>{epoch++;window.removeEventListener('notifications-changed',reload);});
 </script>
-<template><RouterLink :to="session.user?'/account/notifications':'/login?redirect=/account/notifications'" class="portal-capability" :aria-label="count===null?'消息通知':'消息通知，'+count+'条未读'"><AccountIcon name="bell" :size="21"/><span>消息<small v-if="count!==null">{{ count }} 条未读</small></span></RouterLink></template>
+<template><RouterLink :to="session.user?'/account/notifications':'/login?redirect=/account/notifications'" class="portal-capability" :aria-label="count===null?'消息通知':'消息通知，'+count+'条未读'"><AccountIcon name="bell" :size="21"/><span>消息<small v-if="count">{{ count>99?'99+':count }} 条未读</small></span></RouterLink></template>

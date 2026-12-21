@@ -35,6 +35,23 @@ class GovernanceNotificationIntegrationTest {
   assertThat(call(b,get("/api/v1/me/notifications"),200).path("total").asInt()).isZero();
   mvc.perform(get("/api/v1/me/notifications")).andExpect(status().isUnauthorized());
  }
+ @Test void hiddenAndExpiredRowsAreExcludedFromEveryLegacyRoute() throws Exception {
+  long a=actor(), hidden=notification(a,"/account"), expired=notification(a,"/account"), visible=notification(a,"/account");
+  db.update("UPDATE user_notifications SET hidden_at=UTC_TIMESTAMP(3) WHERE id=?",hidden);
+  db.update("UPDATE user_notifications SET expires_at='2000-01-01' WHERE id=?",expired);
+  db.update("UPDATE user_notifications SET requires_ack=1,priority='IMPORTANT' WHERE id=?",visible);
+  String base="/api/v1/me/notifications";
+  assertThat(call(a,get(base+"/unread-count"),200).path("count").asInt()).isOne();
+  assertThat(call(a,get(base).param("status","UNREAD"),200).path("total").asInt()).isOne();
+  for (long id : new long[]{hidden,expired}) {
+   call(a,get(base+"/"+id),404);
+   call(a,put(base+"/"+id+"/read"),404);
+  }
+  call(a,put(base+"/"+visible+"/read"),200);
+  assertThat(call(a,get(base).param("status","READ"),200).path("total").asInt()).isOne();
+  assertThat(sql.count("SELECT COUNT(*) FROM user_notifications WHERE user_id=? AND read_at IS NOT NULL AND requires_ack=1",a)).isOne();
+  assertThat(sql.count("SELECT COUNT(*) FROM user_notifications WHERE user_id=? AND read_at IS NULL",a)).isEqualTo(2);
+ }
  @Test void unsafeLegacyLinksAreNotReturnedAndInvalidFiltersAreRejected()throws Exception{
   long a=actor(),id=notification(a,"//external.invalid/path");
   assertThat(call(a,get("/api/v1/me/notifications/"+id),200).path("relativePath").isNull()).isTrue();

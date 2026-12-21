@@ -77,7 +77,7 @@ class CommunityReportMigrationTest {
         assertThatThrownBy(()->sql("INSERT INTO community_reports(reporter_id,resource_id,case_id,snapshot_status,reason_code) VALUES(901,910,940,'BOUND','OTHER')")).isInstanceOf(SQLException.class);
         sql("INSERT INTO community_reports(id,reporter_id,resource_id,resource_revision_id,case_id,snapshot_status,reason_code) VALUES(931,901,910,920,940,'BOUND','OTHER')");
         assertThatThrownBy(()->sql("INSERT INTO community_report_events(case_id,report_id,actor_id,event_type) VALUES(941,931,901,'REPORT_RECEIVED')")).isInstanceOf(SQLException.class);
-        assertThat(number("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1")).isEqualTo(37);
+        assertThat(number("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1")).isEqualTo(42);
     }
     @Test void emptySchemaHasNewTablesWithoutLegacyRewrites() throws Exception {
         migrate(null);

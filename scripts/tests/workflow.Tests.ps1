@@ -46,6 +46,11 @@ foreach ($path in @('scripts/dev.ps1','scripts/Dev-Ports.ps1','scripts/Import-De
     $plan=Get-ChangedTestPlan @($path)
     Assert ($plan.workflow -and $plan.backend -contains '*' -and $plan.frontend -contains '*' -and $plan.ai.Count -gt 0) 'shared environment retains full regression and port checks'
 }
+$channel = Get-ChangedTestPlan @('frontend/src/modules/messaging/realtime.ts')
+Assert ($channel.backend -contains '*' -and $channel.buildFrontend -and $channel.ai.Count -gt 0) 'message sync verifies session and backend boundaries'
+$messages = Get-ChangedTestPlan @('backend/src/main/java/cn/tcm/platform/messaging/domain/ConversationPair.java')
+Assert ($messages.backend -contains '*' -and $messages.buildFrontend -and $messages.ai.Count -gt 0) 'messaging changes retain cross-layer coverage'
+Assert ((New-TestPlan @('messaging')).backend -contains '*') 'messaging supports direct module selection'
 $plan = New-TestPlan @('community')
 Assert ($plan.missingCoverage.Count -eq 0 -and $plan.backend -contains '*' -and $plan.frontend -contains '*' -and $plan.ai.Count -gt 0) 'implemented community retains full-layer safety coverage'
 $plan = New-TestPlan @('learning')

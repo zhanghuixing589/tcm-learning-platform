@@ -1,5 +1,9 @@
 # 身份与权限
 
+## D58 / M3
+
+SecurityConfiguration 只为开启消息能力且 Origin 受信、无查询参数的 GET /ws/messages 放行握手。认证 REST 取票复用已验证的 sid、凭据版本和账号。消息连接复查 activeFamily 及账号状态，退出或失效时关闭。见[消息模块](messaging.md)。
+
 ## 2026-12-18 第一阶段流程优化
 
 AuthView 和 PortalLayout 使用 authTarget，在登录、注册切换和注册成功后保留经 safeRedirect 校验的站内目标、查询参数与锚点。注册仍需手工登录，不在 URL 传入用户名或密码。

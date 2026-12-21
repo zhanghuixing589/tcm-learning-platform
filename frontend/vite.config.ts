@@ -45,6 +45,7 @@ export default defineConfig({
     port: 5177,
     strictPort: true,
     proxy: {
+      "/ws/messages": {target: process.env.BACKEND_URL || "http://127.0.0.1:8084", ws:true},
       "/api": {
         target: process.env.BACKEND_URL || "http://127.0.0.1:8084",
         changeOrigin: true,

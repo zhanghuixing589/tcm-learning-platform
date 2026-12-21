@@ -5,9 +5,13 @@ import { useSessionStore } from "../shared/stores/session";
 import { authTarget } from '../router/access';
 import AccountMenu from "./AccountMenu.vue";
 import NotificationBell from './NotificationBell.vue';
+import { provideUpdates, badge } from '../modules/messaging/realtime';
+import { provideMessaging } from '../modules/messaging/availability';
 import AccountIcon from "../modules/account/AccountIcon.vue";
 import './portal-navigation.css';
+const directMessages = provideMessaging();
 const session = useSessionStore();
+const unread = provideUpdates(directMessages,()=>session.user?.id);
 const route = useRoute();
 const router = useRouter();
 const headerQuery = ref("");
@@ -89,7 +93,8 @@ watch(() => route.path === '/search' ? String(route.query.q || '') : null, q => 
     <form class="portal-header-search" role="search" aria-label="全站搜索" @submit.prevent="searchFromHeader"><button aria-label="提交全站搜索" type="submit"><AccountIcon name="search" :size="19"/></button><input v-model="headerQuery" aria-label="全站搜索关键词" type="search" maxlength="100" placeholder="搜全站 · 知识、书籍、帖子、用户…" title="搜索全站知识、书籍、文档、文章、帖子和用户" /></form>
     <div class="portal-tools">
       <NotificationBell />
-      <button type="button" class="portal-capability" disabled aria-label="私信，尚未开放" title="私信尚未开放"><AccountIcon name="message" :size="21"/><span>私信<small>待开放</small></span></button>
+      <RouterLink v-if="directMessages" class="portal-capability" to="/messages/chats"><AccountIcon name="message" :size="21"/><span>私信<small v-if="unread?.dmCount" class="portal-dm-count">{{ badge(unread.dmCount) }}</small></span></RouterLink>
+      <button v-else type="button" class="portal-capability" disabled aria-label="私信，尚未开放" title="私信尚未开放"><AccountIcon name="message" :size="21"/><span>私信<small>待开放</small></span></button>
       <AccountMenu v-if="session.user" @opened="closeMenus" />
       <div v-else class="portal-auth"><RouterLink :to="authTarget('/login', route.query.redirect)">登录</RouterLink><RouterLink :to="authTarget('/register', route.query.redirect)">创建账号</RouterLink></div>
     </div>

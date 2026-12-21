@@ -70,7 +70,11 @@ public class PersonalCenterService {
         // Same ordering as concurrent follows; account disabling also locks these account rows.
         // A 关注 B 与 B 关注 A 都按账号 ID 升序加锁，避免相反锁序形成循环等待。
         db.queryForList("SELECT id FROM sys_users WHERE id IN (?,?) ORDER BY id FOR UPDATE",Math.min(viewer,owner),Math.max(viewer,owner));
-        if(add) {activeUser(owner);db.update("INSERT INTO user_follows(follower_id,followed_id) VALUES(?,?) ON DUPLICATE KEY UPDATE id=id",viewer,owner);}
+        if(add) {
+            activeUser(owner);
+            cn.tcm.platform.messaging.infrastructure.BlockRelations.requireInteraction(db,viewer,owner);
+            db.update("INSERT INTO user_follows(follower_id,followed_id) VALUES(?,?) ON DUPLICATE KEY UPDATE id=id",viewer,owner);
+        }
         else db.update("DELETE FROM user_follows WHERE follower_id=? AND followed_id=?",viewer,owner);
         return Map.of("following",add,"followsYou",follows(owner,viewer));
     }

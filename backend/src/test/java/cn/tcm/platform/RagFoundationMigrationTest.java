@@ -74,8 +74,10 @@ class RagFoundationMigrationTest {
         var oldFingerprints=fingerprints(oldColumns);
         String oldAnswer=rows("SELECT * FROM qa_messages");
         String before=rows("SELECT id,code,name FROM sys_roles ORDER BY id");
-        migrate(null);
+        // Verify the original full-table snapshot before V38 adds permission catalog rows.
+        migrate("37");
         assertThat(fingerprints(oldColumns)).as("all V33 tables, original column definitions and original rows").isEqualTo(oldFingerprints);
+        migrate(null);
         assertThat(rows("SELECT id,code,name FROM sys_roles ORDER BY id")).isEqualTo(before);
         assertThat(rows("SELECT * FROM qa_messages")).isEqualTo(oldAnswer);
         assertThat(rows("SELECT reading_edition_id,locator,quote_hash FROM qa_citations WHERE id=91008")).isEqualTo("null|null|null|\n");

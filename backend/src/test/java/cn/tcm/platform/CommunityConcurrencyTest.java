@@ -749,7 +749,10 @@ class CommunityConcurrencyTest {
             db.update("DELETE FROM community_write_receipts WHERE actor_id=?", account);
             db.update("DELETE FROM sys_user_roles WHERE user_id=?", account);
         }
-        for (long account : accounts) db.update("DELETE FROM sys_users WHERE id=?", account);
+        for (long account : accounts) {
+            NotificationSyncFixtures.clear(db,account);
+            db.update("DELETE FROM sys_users WHERE id=?", account);
+        }
         for (long role : roles) {
             db.update("DELETE FROM sys_role_permissions WHERE role_id=?", role);
             db.update("DELETE FROM sys_roles WHERE id=?", role);

@@ -95,6 +95,8 @@ public class CommunityCommentService {
                 () -> sql.require(actor, POST), gate -> {
                     lockWritablePost(target);
                     if (root != null) lockAndValidateReply(resource, root, parent);
+                    cn.tcm.platform.messaging.infrastructure.BlockRelations.requireInteraction(
+                            sql.db, actor, parent == null ? target.ownerId() : parent.authorId());
                     var policy = gate.policy();
                     String source = validator.comment(body, policy);
                     gate.charge();
@@ -132,13 +134,15 @@ public class CommunityCommentService {
         String body = CommunityTextValidator.lf(input.body());
         Location located = comments.locate(id);
         Target target = posts.locate(located.resourceId());
+        long recipient = located.parentId() == null ? target.ownerId() : comments.locate(located.parentId()).authorId();
         String hash = CommunitySourceHash.canonical(map("baseRevisionId", Long.toString(base), "lockVersion", input.lockVersion(), "body", body));
-        return writes.executeLocked(actor, List.of(target.ownerId()), "COMMENT_REVISE:" + id, key, hash, "PUBLIC_EDIT",
+        return writes.executeLocked(actor, List.of(target.ownerId(), recipient), "COMMENT_REVISE:" + id, key, hash, "PUBLIC_EDIT",
                 () -> {
                     requireAuthor(actor, located);
                     sql.require(actor, POST);
                 }, gate -> {
                     lockWritablePost(target);
+                    cn.tcm.platform.messaging.infrastructure.BlockRelations.requireInteraction(sql.db,actor,recipient);
                     LockedComment comment = comments.lock(located);
                     var candidate=sql.row("SELECT c.candidate_revision_id,v.revision_state FROM community_comments c LEFT JOIN community_comment_revisions v ON v.id=c.candidate_revision_id AND v.comment_id=c.id WHERE c.id=?",id);
                     boolean draftCandidate=candidate.get("candidate_revision_id")!=null&&"DRAFT".equals(candidate.get("revision_state"));

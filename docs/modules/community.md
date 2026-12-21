@@ -1,5 +1,9 @@
 # 社区与治理
 
+## D57 / M2（2026-12-19）
+
+CommunityCommentService.create/revise 在账号锁内检查评论作者与直接目标之间的[拉黑关系](messaging.md)，顶层目标为作品作者，回复目标为直接父评论作者。CommunityRiskReadService 和 CommunityRiskLocks 共享放行资格检查，CommunityCommentRepository.notifyFirstPublication 再次检查关系，防止延迟审核绕过限制。公开内容仍按原可见性处理。回归入口 CommunityWorkflowIntegrationTest、CommunityRiskReviewIntegrationTest。
+
 ## 全站搜索（2026-12-18）
 PostFeed 根据社区、分区、话题或圈子标示范围，沿用 POST 查询。全站对 ARTICLE、POST 独立分组，按 PublishedResourceAccess.AVAILABLE 排除治理限制。CommunityDecisionIntegrationTest 校验版本隐藏前后计数。
 

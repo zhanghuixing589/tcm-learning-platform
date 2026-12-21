@@ -23,6 +23,8 @@
 .public-message-control { display: flex; align-items: center; flex-direction: column; gap: 4px; }
 .public-message-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; min-width: 96px; padding: 6px 14px; border: 1px solid #c8d5c7; border-radius: 6px; background: #f8faf5; color: var(--muted); font: inherit; font-size: 14px; cursor: not-allowed; }
 .public-message-control > span { color: var(--muted); font-size: 12px; }
+a.public-message-button { cursor: pointer; color: #214b3e; text-decoration: none; }
+a.public-message-button:hover { background: #e3efe4; }
 .public-profile-actions { display: flex; align-items: center; flex-direction: row; gap: 12px; flex-shrink: 0; }
 .public-profile-page .profile-edit { margin: 0; }
 .public-manage-link { display: inline-flex; gap: 6px; align-items: center; min-height: 44px; color: var(--muted); font-size: 13px; }

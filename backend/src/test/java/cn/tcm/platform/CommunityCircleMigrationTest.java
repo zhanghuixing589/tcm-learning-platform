@@ -82,8 +82,8 @@ class CommunityCircleMigrationTest {
     }
     @Test void emptySchemaContainsSevenCircleTablesAndNoInventedMemberships() throws Exception {
         migrate(null);
-        assertThat(number("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name<>'flyway_schema_history'")).isEqualTo(139);
-        assertThat(number("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1")).isEqualTo(37);
+        assertThat(number("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name<>'flyway_schema_history'")).isEqualTo(151);
+        assertThat(number("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1")).isEqualTo(42);
         assertThat(number("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('community_circles','community_circle_policies','community_circle_policy_head','community_circle_members','community_circle_applications','community_circle_evaluations','community_circle_events')")).isEqualTo(7);
         assertThat(number("SELECT COUNT(*) FROM community_circle_members")).isZero();
     }

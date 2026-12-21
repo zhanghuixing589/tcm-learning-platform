@@ -202,6 +202,7 @@ class KnowledgeWorkflowIntegrationTest {
                 db.update("UPDATE content_resources SET visibility_status='DRAFT',published_revision_id=NULL WHERE id=?",resource);
                 db.update("DELETE FROM content_revisions WHERE resource_id=?",resource);db.update("DELETE FROM knowledge_aliases WHERE knowledge_resource_id=?",resource);db.update("DELETE FROM knowledge_entries WHERE resource_id=?",resource);db.update("DELETE FROM content_resources WHERE id=?",resource);
             }
+            NotificationSyncFixtures.clear(db,user.id());
             db.update("DELETE FROM source_documents WHERE submitted_by=?",user.id());db.update("DELETE FROM sys_audit_logs WHERE actor_id=?",user.id());db.update("DELETE FROM user_notifications WHERE user_id=?",user.id());db.update("DELETE FROM auth_refresh_tokens WHERE user_id=?",user.id());db.update("DELETE FROM sys_user_roles WHERE user_id=?",user.id());ProfessionalReviewFixtures.cleanupUser(db,user.id());ProfessionalReviewFixtures.cleanupUser(db,user.id());db.update("DELETE FROM sys_users WHERE id=?",user.id());
         }
     }

@@ -40,6 +40,7 @@ public class CommunityCommentRepository {
         long recipient = reply ? locate(item.parentId()).authorId()
             : ((Number)sql.row("SELECT owner_id FROM content_resources WHERE id=?",item.resourceId()).get("owner_id")).longValue();
         if (recipient == item.authorId()) return;
+        if (cn.tcm.platform.messaging.infrastructure.BlockRelations.blocked(sql.db, recipient, item.authorId())) return;
         notices.send(recipient, "comment-published:" + comment, reply ? "COMMENT_REPLY" : "POST_COMMENT",
             reply ? "你的评论有新回复" : "你的内容有新评论", "打开讨论查看，内容以当前可见状态为准。",
             "/resources/" + item.resourceId() + "?comment=" + comment, item.resourceId(), clock.instant());

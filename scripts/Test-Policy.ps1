@@ -2,12 +2,12 @@
 Set-StrictMode -Version Latest
 function New-TestPlan {
     param([string[]]$Modules, [string[]]$Layers = @('backend','frontend','ai'))
-    $known = @('all','identity','account','source','science','content','knowledge','operations','common','community','qa','learning','recommendation')
+    $known = @('all','identity','account','source','science','content','knowledge','operations','messaging','common','community','qa','learning','recommendation')
     foreach ($item in $Modules) { if ($item -notin $known) { throw "Unknown module: $item" } }
     foreach ($item in $Layers) { if ($item -notin @('backend','frontend','ai')) { throw "Unknown layer: $item" } }
     # Community has implemented suites; keep its conservative full-layer boundary.
     # G1/G2 have dedicated governance suites; deferred G4-G6 retain their acceptance plans.
-    $global = @($Modules | Where-Object { $_ -in @('all','common','identity','operations','community','qa') }).Count -gt 0
+    $global = @($Modules | Where-Object { $_ -in @('all','common','identity','operations','messaging','community','qa') }).Count -gt 0
     $future = @($Modules | Where-Object { $_ -in @('learning','recommendation') })
     $chain = @($Modules | Where-Object { $_ -in @('account','source','science','content','knowledge') }).Count -gt 0
     # Layer moves stay inside their business module; include extracted domain rules.
@@ -48,11 +48,15 @@ function Get-ChangedTestPlan {
         elseif ($path -match '^backend/src/test/') { $modules += 'all'; $layers += 'backend'; $reasons += "Test source changed; include newly added or moved classes: $path" }
         elseif ($path -match '^backend/src/main/java/cn/tcm/platform/([^/]+)/') {
             $module = $Matches[1]
-            if ($module -in @('identity','common','operations')) { $modules += 'all'; $layers += @('backend','frontend','ai') }
+            if ($module -in @('identity','common','operations','messaging')) { $modules += 'all'; $layers += @('backend','frontend','ai') }
             elseif ($module -in @('account','source','science','content','knowledge','community','qa','learning','recommendation')) {
                 $modules += $module; $layers += @('backend','frontend')
                 if ($module -in @('source','science','content','knowledge','qa')) { $layers += 'ai' }
             } else { $modules += 'all'; $layers += @('backend','frontend','ai') }
+        }
+        elseif ($path -match '^frontend/(src/modules/messaging/|e2e/messaging-|vite\.config\.ts$)') {
+            $modules += 'messaging'; $layers += @('backend','frontend','ai')
+            $reasons += "Message sync, websocket proxy and session isolation: $path"
         }
         elseif ($path -match '^frontend/src/(shared/(api|stores)/|router/)' -or $path -match '^frontend/src/modules/account/(AuthView\.vue|passwordPolicy\.(ts|test\.ts))$') {
             $modules += 'identity'; $layers += @('backend','frontend'); $reasons += "Client authentication/routing boundary: $path"

@@ -25,6 +25,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Transactional
 class CommunityWorkflowIntegrationTest {
+    @Autowired cn.tcm.platform.messaging.application.DirectMessageService messaging;
+
+    @Test void blockingPreventsDirectCommentsAndRepliesAndHidesOnlyInteractionNotices() throws Exception {
+        long owner=account("LEARNER"), other=account("LEARNER");
+        String id=postIn(owner,section(),"互动可见范围","blocked-post").path("id").asText();
+        String path="/posts/"+id+"/comments";
+        String root=call(other,create(path,Map.of("body","学习交流"),"before-block"),201).path("id").asText();
+        messaging.block(owner,other,true);
+        assertThat(sql.count("SELECT COUNT(*) FROM user_notifications WHERE resource_id=? AND user_id=? AND kind='POST_COMMENT' AND hidden_at IS NOT NULL",id,owner)).isOne();
+        call(other,create(path,Map.of("body","再次交流"),"after-block"),403);
+        call(owner,create(path,Map.of("body","回复内容","rootCommentId",root,"replyToCommentId",root),"blocked-reply"),403);
+        call(other,get("/api/v1"+path),200);
+    }
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate db;
     @Autowired ContentSupport sql;

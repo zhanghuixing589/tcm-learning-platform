@@ -1,0 +1,65 @@
+import { api } from '../../shared/api/client'
+import type { Envelope, Page } from '../../shared/api/types'
+
+export type Scope = 'EVERYONE' | 'FOLLOWING' | 'MUTUAL' | 'NOBODY'
+export interface Settings { dmScope: Scope; lockVersion: number }
+export interface Peer { id: string; nickname: string; avatarUrl: string | null }
+export interface Conversation {
+  id: string
+  peer: Peer
+  action: 'OPEN' | 'CHAT' | 'REQUEST' | 'REQUEST_AGAIN' | 'WAIT' | 'INCOMING' | 'UNAVAILABLE'
+  lastMessageAt: string | null
+  preview: string | null
+}
+export interface Message {
+  id: string; conversationId: string; senderId: string; seqNo: string; status: 'ACTIVE'; messageType: 'TEXT'; contentText: string; createdAt: string
+}
+export interface History { conversation: Conversation; items: Message[]; nextBeforeSeq: string | null; hasMore: boolean }
+export interface Incoming {
+  id: string; conversationId: string; peer: Peer; contentText: string | null; createdAt: string
+  status: 'PENDING' | 'ACCEPTED' | 'BLOCKED' | 'REJECTED'; lockVersion: number
+}
+const segment = (id: string) => {
+  if (!/^[1-9]\d*$/.test(id)) throw new Error('目标不存在')
+  return id
+}
+async function get<T>(url: string, params?: object) {
+  return (await api.http.get<Envelope<T>>('/me/' + url, { params })).data.data
+}
+async function post<T>(url: string, data: object, key: string) {
+  return (await api.http.post<Envelope<T>>('/me/' + url, data, { headers: { 'Idempotency-Key': key } })).data.data
+}
+function text(key: string, contentText: string) {
+  return { clientMessageId: key, messageType: 'TEXT', contentText }
+}
+export interface Summary {
+  version:string; dmCount:number; requestCount:number; notificationCount:number
+  byCategory:Record<string,number>; bySubcategory:Record<string,Record<string,number>>
+  conversations:Record<string,{count:number; muted:boolean; firstSeq:string}>
+  manualUnread:string[]
+}
+export interface Change {eventId:string; userSeq:string; type:string; objectId:string; objectType:string; version:string}
+export interface Delta {events:Change[]; nextCursor:string; hasMore:boolean; snapshotVersion:string}
+export const directApi = {
+  summary:()=>get<Summary>('messages/unread-summary'),
+  sync:(cursor:string)=>get<Delta>('messages/sync',{cursor,limit:100}),
+  ticket:async()=> (await api.http.post<Envelope<{ticket:string;expiresAt:string}>>('/me/messages/socket-ticket')).data.data,
+  read:async(id:string,data:{visibleRanges?:{from:string;to:string}[];manualUnread?:boolean;readThroughSeq?:string})=>
+    (await api.http.put<Envelope<{version:string;manualUnread:boolean;readThroughSeq:string}>>('/me/conversations/'+segment(id)+'/read',data)).data.data,
+  recent: (page = 1) => get<Conversation[]>('conversations', { page }),
+  open: (peerId: string) => post<Conversation>('conversations', { peerId: segment(peerId) }, 'open-peer-' + peerId),
+  history: (id: string, beforeSeq?: string) => get<History>('conversations/' + segment(id) + '/messages', { beforeSeq }),
+  send: (id: string, body: string, key: string) =>
+    post<Message>('conversations/' + segment(id) + '/messages', text(key, body), key),
+  requests: (processed = false, page = 1) =>
+    get<Page<Incoming>>('message-requests', { status: processed ? 'PROCESSED' : 'PENDING', page }),
+  decide: (item: Incoming, accept: boolean, reply: string, key: string) =>
+    post<{ conversationId: string }>('message-requests/' + segment(item.id) + (accept ? '/accept' : '/reject'),
+      { lockVersion: item.lockVersion, reply: reply ? text(key, reply) : undefined }, key),
+  blocks: () => get<Peer[]>('blocks'),
+  block: (peer: string) => api.http.put('/me/blocks/' + segment(peer)),
+  unblock: (peer: string) => api.http.delete('/me/blocks/' + segment(peer)),
+  settings: () => get<Settings>('message-settings'),
+  save: async (settings: Settings) =>
+    (await api.http.put<Envelope<Settings>>('/me/message-settings', settings)).data.data,
+}

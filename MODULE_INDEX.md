@@ -1,5 +1,21 @@
 # 模块索引
 
+## D58 消息中心 M3（2026-12-19）
+
+messaging/api/MessageSyncController → application/MessageSync、UnreadService；infrastructure/MessageSockets、MessageRelay、MessageOutbox；identity/infrastructure/SecurityConfiguration。V42 message_sync_events、message_outbox_events 和通知触发器，复用 user_message_settings.sync_head 与 dm_participants 阅读区间。前端 PortalLayout、NotificationBell、NotificationsView、messaging/realtime.ts、directApi、DirectInbox、DirectThread、DirectRequests、DirectSettings、vite.config.ts。测试 DirectMessageIntegrationTest、DirectMessageBrowserTest、MessageRelayTest、realtime.test.ts、frontend/e2e/messaging-*.cjs、scripts/test-messaging-redis.py。见[模块](docs/modules/messaging.md)、[契约](contracts/messaging.md)、[验收](docs/workflow/tasks/2026-12-19-messaging-m3.md)。
+
+## D57 消息中心 M2（2026-12-19）
+
+messaging/api/DirectMessageController → application/DirectMessageService、DirectMessageTypes，domain/DirectText，infrastructure/DirectAccounts、DirectConversations、DirectMessages、BlockRelations。V40 请求决策及限流索引、V41 dm_command_receipts 操作回执。跨模块 operations/CapabilitiesController、PersonalCenterService.follow、CommunityCommentService 创建与修订、CommunityCommentRepository.notifyFirstPublication、CommunityRiskLocks.interactionAllowed、CommunityRiskReadService。frontend/src/modules/messaging/DirectView → DirectInbox、DirectThread、DirectRequests、DirectSettings、availability、directApi；PortalLayout、PublicProfileView、AccountPreferences、router/index。测试 DirectMessageIntegrationTest、CommunityWorkflowIntegrationTest、CommunityRiskReviewIntegrationTest、DirectView.test.ts、DirectMessageBrowserTest → frontend/e2e/messaging-m2.cjs。见[模块](docs/modules/messaging.md)、[契约](contracts/messaging.md)、[记录](docs/workflow/tasks/2026-12-19-messaging-m2.md)。
+
+## D56 消息中心（M1 基础）
+
+后端 messaging/{application/NotificationInbox,infrastructure/JdbcNotificationInbox,domain/NotificationPath,domain/ConversationPair}，operations/NotificationService 委托收件箱。V38/V39 新增设置及私信核心共9表、扩展 user_notifications、登记12项权限。MessagingMigrationTest、GovernanceNotificationIntegrationTest；脚本模块 messaging。见[模块入口](docs/modules/messaging.md)和[M1记录](docs/workflow/tasks/2026-12-19-messaging-m1.md)。尚无私信业务入口。
+
+### M0 设计基线
+
+[消息中心设计总览](docs/messaging/00-消息中心设计总览.md) · [阶段计划](docs/messaging/16-分阶段开发计划.md) · [验收矩阵](docs/messaging/17-测试方案与验收标准.md)。现状查 operations 的 NotificationController/Service/Repository、frontend/src/app/{PortalLayout,NotificationBell}.vue、modules/account/{NotificationsView,PublicProfileView}.vue 与 notificationApi.ts。目标 messaging 的[表](docs/messaging/11-数据库设计与数据字典.md)、[接口](docs/messaging/13-接口契约与WebSocket事件.md)仅为设计，测试选择和运行契约未变。
+
 ## 全站搜索（D55，2026-12-18）
 前端 app/PortalLayout.vue、modules/search/{SearchView.vue,search.ts}、router/index.ts。后端 content/api/SearchController、content/application/SearchService，GET /api/v1/search。只读依赖知识版本与标签、来源、科普目录、社区治理、公开用户。参见 docs/modules/content.md 和 contracts/search.md。回归入口 PersonalCenterIntegrationTest、CommunityDecisionIntegrationTest、PortalLayout.test.ts、SearchView.test.ts。
 

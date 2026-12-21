@@ -170,9 +170,13 @@ class IdentityIntegrationTest {
         assertThat(db.queryForObject("SELECT COUNT(*) FROM auth_refresh_tokens WHERE user_id=? AND revoked_at IS NULL",Integer.class,u.id())).isZero();
     }
     @Test void sessionDeadlineIsThirtyDaysAndNeverMovesDuringRotation() throws Exception {
+        // V3 persists DATETIME(3). Bound the login interval at database precision.
+        var millis=java.time.temporal.ChronoUnit.MILLIS;
+        var earliest=java.time.Instant.now().plusSeconds(30L*86400).truncatedTo(millis);
         Login u=register();
+        var latest=java.time.Instant.now().plusSeconds(30L*86400).plusNanos(999_999).truncatedTo(millis);
         var deadline=db.queryForObject("SELECT absolute_expires_at FROM auth_refresh_tokens WHERE user_id=?",java.sql.Timestamp.class,u.id());
-        assertThat(deadline.toInstant()).isBetween(java.time.Instant.now().plusSeconds(30L*86400-10),java.time.Instant.now().plusSeconds(30L*86400));
+        assertThat(deadline.toInstant()).isBetween(earliest,latest);
         Cookie cookie=u.refresh();
         for(int i=0;i<2;i++) {
             MvcResult r=refresh(cookie);
@@ -261,8 +265,8 @@ class IdentityIntegrationTest {
         assertThat(refresh(u.refresh()).getResponse().getStatus()).isEqualTo(401);
     }
     @Test void flywayCreatedCompleteSchemaAndPaginationRejectsOversizedRequests() throws Exception {
-        assertThat(db.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name <> 'flyway_schema_history'",Integer.class)).isEqualTo(139);
-        assertThat(db.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1",Integer.class)).isEqualTo(37);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name <> 'flyway_schema_history'",Integer.class)).isEqualTo(151);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1",Integer.class)).isEqualTo(42);
         Login a=admin();
         mvc.perform(get("/api/v1/admin/users?pageSize=101").header("Authorization","Bearer "+a.access())).andExpect(status().isBadRequest());
     }

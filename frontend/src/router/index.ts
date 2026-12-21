@@ -31,6 +31,10 @@ export const router = createRouter({
         { path: 'account/community/cases', component: () => import('../modules/community/MyCasesView.vue'), meta: { requiresAuth:true,title:'我的社区案件' } },
         { path: 'account/community/cases/:caseId', component: () => import('../modules/community/MyCasesView.vue'), meta: { requiresAuth:true,title:'案件结果与申请' } },
         { path: 'account/notifications', component: () => import('../modules/account/NotificationsView.vue'), meta: { requiresAuth:true,title:'消息通知' } },
+        { path: 'messages', redirect: '/messages/chats' },
+        { path: 'messages/chats/:conversationId?', component: () => import('../modules/messaging/DirectView.vue'), meta: { requiresAuth:true,title:'私信' } },
+        { path: 'messages/requests', component: () => import('../modules/messaging/DirectView.vue'), meta: { requiresAuth:true,title:'消息请求' } },
+        { path: 'messages/settings', alias: '/messages/settings/blocks', component: () => import('../modules/messaging/DirectView.vue'), meta: { requiresAuth:true,title:'私信设置' } },
         {
           path: "",
           component: () => import("../modules/account/HomeView.vue"),
