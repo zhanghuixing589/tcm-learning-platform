@@ -103,6 +103,153 @@ class DirectMessageIntegrationTest {
         assertThatThrownBy(()->sync.pull(b,0,10)).isInstanceOfSatisfying(ApiException.class,e->assertThat(e.status).isEqualTo(410));
     }
 
+    @Autowired cn.tcm.platform.messaging.application.ChatActions chat;
+    @Autowired cn.tcm.platform.messaging.application.ChatImages images;
+    @Autowired cn.tcm.platform.messaging.application.ChatExpiry expiry;
+
+    @Test void visibilityRecallAndPersonalBoundaries() {
+        long a=account(),b=account(),x=account(),c=open(a,b),d=open(a,x);
+        follow(b,a);
+        follow(x,a);
+        Message first=send(a,c,"first-001","first");
+        long id=Long.parseLong(first.id());
+        assertThatThrownBy(()->chat.search(x,c,"",null,null,"",null)).isInstanceOf(ApiException.class);
+        assertThatThrownBy(()->chat.recall(b,id,0L)).isInstanceOf(ApiException.class);
+        Send reply=new Send("reply-001","TEXT","answer",null,first.id());
+        assertThatThrownBy(()->service.send(a,d,"reply-001",reply)).isInstanceOf(ApiException.class);
+        assertThat(service.send(b,c,"reply-001",reply).quote().text()).isEqualTo("first");
+        assertThat(chat.search(b,c,"irs",null,null,"TEXT",null)).hasSize(1);
+        assertThat(chat.recall(a,id,0L).contentText()).isNull();
+        assertThat(chat.reedit(a,id)).isEqualTo("first");
+        assertThatThrownBy(()->chat.reedit(b,id)).isInstanceOf(ApiException.class);
+        var items=service.history(b,c,null,10).items();
+        assertThat(items.get(0).reeditUntil()).isNull();
+        assertThat(items.get(1).quote().status()).isEqualTo("RECALLED");
+        assertThat(unread.summary(b)).containsEntry("dmCount",0L);
+        assertThat(chat.search(b,c,"first",null,null,"",null)).isEmpty();
+        sql.db.update("UPDATE dm_messages SET purge_after_at=UTC_TIMESTAMP(3)-INTERVAL 1 SECOND WHERE id=?",id);
+        assertThatThrownBy(()->chat.reedit(a,id)).isInstanceOf(ApiException.class);
+        expiry.purge();
+        assertThat(sql.count("SELECT COUNT(*) FROM dm_messages WHERE id=? AND content_text IS NOT NULL",id)).isZero();
+        var last=send(a,c,"first-002","last");
+        chat.clear(b,c,"2",false);
+        assertThat(service.history(b,c,null,10).items()).containsExactly(last);
+        assertThat(service.history(a,c,null,10).items()).hasSize(3);
+        sql.db.update("UPDATE dm_messages SET created_at=UTC_TIMESTAMP(3)-INTERVAL 121 SECOND WHERE id=?",last.id());
+        assertThatThrownBy(()->chat.recall(a,Long.parseLong(last.id()),0L)).isInstanceOf(ApiException.class);
+        chat.clear(b,c,"3",true);
+        assertThat(service.recent(b,1,10)).isEmpty();
+        send(a,c,"first-003","new");
+        assertThat(service.recent(b,1,10)).hasSize(1);
+    }
+
+    @Test void privateImagesAndIndependentForwardReceipts() throws Exception {
+        long a=account(),b=account(),x=account(),c=open(a,b),d=open(a,x);
+        follow(b,a);
+        follow(x,a);
+        send(a,d,"dest-001","target");
+        var bytes=new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(4,4,1),"png",bytes);
+        assertThatThrownBy(()->images.upload(a,png(new byte[8]))).isInstanceOf(ApiException.class);
+        assertThatThrownBy(()->images.upload(a,png(new byte[10485761]))).isInstanceOf(ApiException.class)
+                .extracting("status").isEqualTo(413);
+        var expired=images.upload(a,png(bytes.toByteArray())).get("attachmentId");
+        sql.db.update("UPDATE dm_attachments SET expires_at=UTC_TIMESTAMP(3)-INTERVAL 1 SECOND WHERE id=?",expired);
+        expiry.purge();
+        assertThat(sql.count("SELECT COUNT(*) FROM dm_attachments WHERE id=?",expired)).isZero();
+        String attachment=images.upload(a,png(java.util.Arrays.copyOf(bytes.toByteArray(),10485760))).get("attachmentId").toString();
+        var cmd=new Send("image-001","IMAGE",null,attachment,null);
+        assertThatThrownBy(()->service.send(b,c,"image-001",cmd)).isInstanceOf(ApiException.class);
+        var image=service.send(a,c,"image-001",cmd);
+        long file=Long.parseLong(attachment);
+        assertThat(images.load(b,file).bytes()).hasSize(10485760);
+        assertThatThrownBy(()->images.load(x,file)).isInstanceOf(ApiException.class);
+        var batch=new Forward(java.util.List.of(image.id()),java.util.List.of(""+d),"note");
+        assertThat(chat.forward(a,"batch-001",batch)).allMatch(Outcome::success).hasSize(2);
+        assertThat(chat.forward(a,"batch-001",batch)).allMatch(Outcome::success);
+        var history=service.history(x,d,null,10).items();
+        assertThat(history).hasSize(3);
+        long copy=Long.parseLong(history.get(1).attachmentId());
+        assertThat(copy).isNotEqualTo(file);
+        chat.remove(b,Long.parseLong(image.id()));
+        assertThatThrownBy(()->images.load(b,file)).isInstanceOf(ApiException.class);
+        chat.recall(a,Long.parseLong(image.id()),0L);
+        assertThatThrownBy(()->images.load(a,file)).isInstanceOf(ApiException.class);
+        assertThat(images.load(x,copy).mime()).isEqualTo("image/png");
+    }
+
+    private org.springframework.mock.web.MockMultipartFile png(byte[] data) {
+        return new org.springframework.mock.web.MockMultipartFile("file","a.png","image/png",data);
+    }
+
+    @Test void pinAndForwardLimits() {
+        long a=account();
+        var targets=new java.util.ArrayList<String>();
+        var ids=new java.util.ArrayList<String>();
+        for(int n=0;n<6;n++) {
+            long peer=account(),thread=open(a,peer);
+            follow(peer,a);
+            targets.add(""+thread);
+            ids.add(send(a,thread,"target-0"+n,"hello"+n).id());
+            if(n<5) chat.pin(a,thread,true);
+            else assertThatThrownBy(()->chat.pin(a,thread,true)).isInstanceOf(ApiException.class);
+        }
+        assertThat(service.recent(a,1,10)).filteredOn(Conversation::pinned).hasSize(5);
+        assertThatThrownBy(()->chat.forward(a,"batch-002",new Forward(ids,targets,null))).isInstanceOf(ApiException.class);
+        var many=java.util.stream.IntStream.rangeClosed(1,21).mapToObj(String::valueOf).toList();
+        assertThatThrownBy(()->chat.forward(a,"batch-003",new Forward(many,targets.subList(0,5),null))).isInstanceOf(ApiException.class);
+    }
+
+    @Test @Transactional(propagation=org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    void forwardReplayAndConcurrentParticipantChanges() throws Exception {
+        String schema=sql.db.queryForObject("SELECT DATABASE()",String.class);
+        org.junit.jupiter.api.Assumptions.assumeTrue(schema!=null && schema.matches("qa_q0_[a-f0-9]{32}") && schema.equals(System.getenv("TCM_QA_TEST_SCHEMA")));
+        long a=account(),b=account(),c=open(a,b);
+        follow(a,b);
+        var ids=new java.util.ArrayList<String>();
+        for(int n=0;n<20;n++)ids.add(send(b,c,"source-0"+n,"entry "+n).id());
+        var targets=new java.util.ArrayList<String>();
+        var peers=new java.util.ArrayList<Long>();
+        for(int n=0;n<6;n++){
+            long peer=account(),thread=open(a,peer);
+            peers.add(peer);
+            follow(a,peer);
+            send(peer,thread,"target-01","start");
+            targets.add(""+thread);
+        }
+        var batch=new Forward(ids,targets.subList(0,1),null);
+        assertThat(chat.forward(a,"batch-020",batch)).hasSize(20).allMatch(Outcome::success);
+        var forwarded=service.history(peers.get(0),Long.parseLong(targets.get(0)),null,30).items();
+        assertThat(forwarded).hasSize(21);
+        for(int n=0;n<20;n++){
+            assertThat(forwarded.get(n+1).contentText()).isEqualTo("entry "+n);
+            assertThat(forwarded.get(n+1).senderId()).isEqualTo(""+a);
+        }
+        var five=new Forward(ids.subList(0,1),targets.subList(1,6),null);
+        var outcomes=chat.forward(a,"batch-005",five);
+        assertThat(outcomes).hasSize(5).anyMatch(Outcome::success).anyMatch(r->!r.success());
+        assertThat(chat.forward(a,"batch-005",five)).isEqualTo(outcomes);
+        assertThatThrownBy(()->chat.forward(a,"batch-005",batch)).isInstanceOf(ApiException.class);
+        var pool=Executors.newFixedThreadPool(6);
+        var start=new CountDownLatch(1);
+        try {
+            var tasks=targets.stream().map(thread->pool.submit(()->{
+                start.await();
+                try {return chat.pin(a,Long.parseLong(thread),true);}
+                catch(ApiException e){assertThat(e.status).isEqualTo(409);return false;}
+            })).toList();
+            start.countDown();
+            int pinned=0;
+            for(var task:tasks)if(task.get(30,TimeUnit.SECONDS))pinned++;
+            assertThat(pinned).isEqualTo(5);
+            var clear=pool.submit(()->chat.clear(a,c,"20",false));
+            var send=pool.submit(()->send(b,c,"last-001","after"));
+            clear.get(30,TimeUnit.SECONDS);
+            var last=send.get(30,TimeUnit.SECONDS);
+            assertThat(service.history(a,c,null,30).items()).containsExactly(last);
+        } finally {pool.shutdownNow();}
+    }
+
     private long account() {
         return sql.insert("INSERT INTO sys_users(username,password_hash,nickname) VALUES(?,'unused','M2')","dm_"+UUID.randomUUID());
     }

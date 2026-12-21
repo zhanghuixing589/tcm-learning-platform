@@ -10,9 +10,12 @@ export interface Conversation {
   action: 'OPEN' | 'CHAT' | 'REQUEST' | 'REQUEST_AGAIN' | 'WAIT' | 'INCOMING' | 'UNAVAILABLE'
   lastMessageAt: string | null
   preview: string | null
+  pinned?:boolean; active?:boolean
 }
 export interface Message {
-  id: string; conversationId: string; senderId: string; seqNo: string; status: 'ACTIVE'; messageType: 'TEXT'; contentText: string; createdAt: string
+  id: string; conversationId: string; senderId: string; seqNo: string; status: 'ACTIVE'|'RECALLED'; messageType: 'TEXT'|'IMAGE'; contentText: string|null; createdAt: string
+  attachmentId?:string|null; lockVersion?:number; reeditUntil?:string|null
+  quote?:{id:string|null;status:string;text:string|null}|null
 }
 export interface History { conversation: Conversation; items: Message[]; nextBeforeSeq: string | null; hasMore: boolean }
 export interface Incoming {
@@ -40,7 +43,24 @@ export interface Summary {
 }
 export interface Change {eventId:string; userSeq:string; type:string; objectId:string; objectType:string; version:string}
 export interface Delta {events:Change[]; nextCursor:string; hasMore:boolean; snapshotVersion:string}
+export interface Manifest {messageIds:string[];conversationIds:string[];note:string}
+export interface Outcome {conversationId:string;sourceId:string|null;success:boolean;error:string|null}
 export const directApi = {
+  pin:(id:string,enabled:boolean)=>api.http.put('/me/conversations/'+segment(id)+'/pin',{enabled}),
+  clear:(id:string,throughSeq:string)=>api.http.post('/me/conversations/'+segment(id)+'/clear',{throughSeq}),
+  hide:(id:string,throughSeq:string)=>api.http.delete('/me/conversations/'+segment(id),{params:{throughSeq}}),
+  remove:(id:string)=>api.http.delete('/me/messages/'+segment(id)),
+  recall:(m:Message)=>api.http.post('/me/messages/'+segment(m.id)+'/recall',{lockVersion:m.lockVersion}),
+  reedit:(id:string)=>get<string>('messages/'+segment(id)+'/reedit'),
+  search:(conversationId:string,filters:object)=>get<Message[]>('messages/search',{conversationId,...filters}),
+  around:(id:string,aroundId:string)=>get<History>('conversations/'+segment(id)+'/messages',{aroundId}),
+  forward:(body:Manifest,key:string)=>post<Outcome[]>('messages/forward',body,key),
+  image:async(id:string)=>(await api.http.get<Blob>('/me/messages/attachments/'+segment(id),{responseType:'blob'})).data,
+  upload:async(file:File)=>{
+    const form=new FormData()
+    form.append('file',file)
+    return (await api.http.post<Envelope<{attachmentId:string}>>('/me/messages/attachments',form)).data.data.attachmentId
+  },
   summary:()=>get<Summary>('messages/unread-summary'),
   sync:(cursor:string)=>get<Delta>('messages/sync',{cursor,limit:100}),
   ticket:async()=> (await api.http.post<Envelope<{ticket:string;expiresAt:string}>>('/me/messages/socket-ticket')).data.data,
@@ -49,8 +69,10 @@ export const directApi = {
   recent: (page = 1) => get<Conversation[]>('conversations', { page }),
   open: (peerId: string) => post<Conversation>('conversations', { peerId: segment(peerId) }, 'open-peer-' + peerId),
   history: (id: string, beforeSeq?: string) => get<History>('conversations/' + segment(id) + '/messages', { beforeSeq }),
-  send: (id: string, body: string, key: string) =>
-    post<Message>('conversations/' + segment(id) + '/messages', text(key, body), key),
+  send: (id: string, body: string, key: string,replyToMessageId?:string,attachmentId?:string) =>
+    post<Message>('conversations/' + segment(id) + '/messages', {
+      ...(attachmentId ? {clientMessageId:key,messageType:'IMAGE',attachmentId} : text(key,body)),replyToMessageId
+    }, key),
   requests: (processed = false, page = 1) =>
     get<Page<Incoming>>('message-requests', { status: processed ? 'PROCESSED' : 'PENDING', page }),
   decide: (item: Incoming, accept: boolean, reply: string, key: string) =>

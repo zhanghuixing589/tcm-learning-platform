@@ -1,5 +1,27 @@
 # D58 · 私信与实时同步接口
 
+## M4 聊天体验 · D59
+
+沿用下文身份、ID、时间、响应和操作键格式，以下省略 /api/v1/me。正文、检索词、图片与令牌均不得写日志。无权访问私有对象统一 404，参数错误 400，权限限制 403，版本、期限、配额之外的状态冲突或同键异载荷 409，频控 429。
+
+|方法及路径|请求与结果|
+|---|---|
+|GET /conversations 与历史中的 conversation|新增 pinned、active。置顶优先，同组按最新活动和 ID 倒序。无私人摘要|
+|PUT /conversations/{id}/pin|enabled 布尔值，返回当前值。本人最多 5 个|
+|POST /conversations/{id}/clear|throughSeq 为确认的上界，返回请求序号。本人清空水位单调推进|
+|DELETE /conversations/{id}|查询参数 throughSeq，仅隐藏本人列表行，再收到消息时重现|
+|GET /conversations/{id}/messages|可选 aroundId 与 beforeSeq 互斥。定位页以指定的可见消息为末条，向前翻页沿用 nextBeforeSeq|
+|POST /conversations/{id}/messages|Send 增加可选 replyToMessageId。IMAGE 用 attachmentId 替代正文。请求限纯文字。Message 新增 attachmentId、quote（id、status、text）、lockVersion、reeditUntil。RECALLED 不含正文、附件及引用，仅本人文字含重编期限。引用状态 ACTIVE、RECALLED 或 UNAVAILABLE|
+|GET /messages/search|必填 conversationId。可传 q、from、to（上海日期，含首尾）、type（TEXT 或 IMAGE）、cursor（上页末条 seqNo）。返回至多30条可见有效 Message，倒序|
+|DELETE /messages/{id}|本人隐藏单条，成功 true|
+|POST /messages/{id}/recall|lockVersion。本人在发送后不足120秒时撤回，返回占位 Message。双方 DM_RECALLED 触发重查|
+|GET /messages/{id}/reedit|撤回后不足300秒返回本人可见文字，其他情况 404。重发用新键|
+|POST /messages/attachments|multipart 字段 file，JPG、PNG、WebP，10 MiB 内，超限 413，解码上限2500万像素。返回 attachmentId、expiresAt。24小时内本人单次绑定|
+|GET /messages/attachments/{id}|当前可见且已绑定时返回图片字节，no-store、nosniff|
+|POST /messages/forward|Idempotency-Key，messageIds（同会话有序1～20条）、conversationIds（1～5个）、note 可选。逐目标逐条返回 conversationId、sourceId（附言为空）、success、error。前项失败暂停该目标后续项。以相同键和清单重试，仅执行未成功项。原有每分钟30条及同内容3条限制仍适用|
+
+个人操作仅同步本人 CONVERSATION_CHANGED。新消息和转发沿用 DM_NEW，提示不携带正文或来源。
+
 ## M3 实时与未读
 
 以下 REST 均需 Bearer，路径前缀 /api/v1/me，仅取当前账号。仅在 tcm.messaging.enabled 开启时可用。序号、游标、版本、ID 均为十进制字符串，时间为 UTC。订阅不允许指定用户 ID。
@@ -50,4 +72,4 @@ Send 为 clientMessageId、messageType=TEXT、contentText。Message 为 id、con
 - 拉黑原子解除双方关注、终止待处理请求、隐藏可验证来源的既有评论与回复通知。阻止私信、关注以及直接评论或回复。修订和审核放行时重新检查互动权限，限制期间不可放行。双方任一方向仍有拉黑时限制继续有效。历史保留，公开内容继续沿原可见性判断。
 - 400 输入无效；401 登录失效；403 当前不可发送或不可互动；404 非本人的会话或请求；409 旧版本、幂等冲突、需先处理请求；429 限流。禁止通过错误消息泄露拉黑方向或拒绝原因。
 
-推送与未读按上文 M3 实施。M4 的撤回、清空、置顶、附件及分享不由本期接口提供。M9 的处罚和证据授权尚未接入，不据此对公众全面开放。
+推送与未读按上文 M3 实施。撤回、清空、置顶和附件见 M4，站内卡片留待 M5。M9 的处罚和证据授权尚未接入，不据此对公众全面开放。

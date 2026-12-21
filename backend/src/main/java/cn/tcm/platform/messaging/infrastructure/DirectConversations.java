@@ -39,10 +39,10 @@ public class DirectConversations {
     }
 
     public record ThreadState(long id, long seq, Peer peer, boolean active, boolean pendingFromMe,
-                              boolean incoming, String lastActivity) {}
+                              boolean incoming, String lastActivity, boolean pinned) {}
 
     private static final String THREAD = """
-            SELECT c.id,c.last_seq,c.status,p.last_activity_at,u.id peer_id,u.status account_status,u.nickname,u.avatar_path,
+            SELECT c.id,c.last_seq,c.status,p.pinned_at,p.last_activity_at,u.id peer_id,u.status account_status,u.nickname,u.avatar_path,
                 r.sender_id request_sender
             FROM dm_participants p JOIN dm_conversations c ON c.id=p.conversation_id
             JOIN sys_users u ON u.id=IF(p.user_low_id=p.user_id,p.user_high_id,p.user_low_id)
@@ -54,7 +54,7 @@ public class DirectConversations {
         var sender = row.get("request_sender");
         return new ThreadState(number(row.get("id")),number(row.get("last_seq")),DirectAccounts.peer(row),
                 "ACTIVE".equals(row.get("status")), sender!=null && number(sender)==actor,
-                sender!=null && number(sender)!=actor, utc(row.get("last_activity_at")));
+                sender!=null && number(sender)!=actor, utc(row.get("last_activity_at")),row.get("pinned_at")!=null);
     }
 
     public ThreadState state(long actor, long id) {
@@ -65,10 +65,10 @@ public class DirectConversations {
         int offset = PageResult.offset(page,size);
         return sql.db.queryForList(THREAD+"""
                  AND p.last_activity_at IS NOT NULL AND c.last_seq>p.hidden_before_seq
-                 ORDER BY p.pinned_at DESC,p.last_activity_at DESC,c.id DESC LIMIT ? OFFSET ?
+                 ORDER BY (p.pinned_at IS NOT NULL) DESC,p.last_activity_at DESC,c.id DESC LIMIT ? OFFSET ?
                 """,actor,size,offset).stream().map(row -> {
             var s = state(actor,row);
-            return new Conversation(sid(s.id()), s.peer(), "OPEN", s.lastActivity(), "文字消息");
+            return new Conversation(sid(s.id()), s.peer(), "OPEN", s.lastActivity(), null,s.pinned(),s.active());
         }).toList();
     }
 

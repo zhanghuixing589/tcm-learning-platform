@@ -6,6 +6,11 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.*;
 
 import java.security.Principal;
+import java.time.LocalDate;
+import cn.tcm.platform.messaging.application.ChatActions;
+import cn.tcm.platform.messaging.application.ChatImages;
+import org.springframework.http.*;
+import org.springframework.web.multipart.MultipartFile;
 import static cn.tcm.platform.content.ContentSupport.id;
 import static cn.tcm.platform.messaging.application.DirectMessageTypes.*;
 
@@ -15,7 +20,72 @@ import static cn.tcm.platform.messaging.application.DirectMessageTypes.*;
 public class DirectMessageController {
     private final DirectMessageService service;
 
-    public DirectMessageController(DirectMessageService service) { this.service = service; }
+    private final ChatActions actions;
+    private final ChatImages images;
+
+    public DirectMessageController(DirectMessageService service,ChatActions actions,ChatImages images) {
+        this.service=service;
+        this.actions=actions;
+        this.images=images;
+    }
+
+    public record Pin(Boolean enabled) {}
+    public record Boundary(String throughSeq) {}
+    public record Recall(Long lockVersion) {}
+
+    @PutMapping("/conversations/{thread}/pin")
+    public ApiResponse<?> pin(Principal p,@PathVariable long thread,@RequestBody Pin body) {
+        return ApiResponse.ok(actions.pin(id(p.getName()),thread,body.enabled()));
+    }
+
+    @PostMapping("/conversations/{thread}/clear")
+    public ApiResponse<?> clear(Principal p,@PathVariable long thread,@RequestBody Boundary body) {
+        return ApiResponse.ok(actions.clear(id(p.getName()),thread,body.throughSeq(),false));
+    }
+
+    @DeleteMapping("/conversations/{thread}")
+    public ApiResponse<?> hide(Principal p,@PathVariable long thread,@RequestParam String throughSeq) {
+        return ApiResponse.ok(actions.clear(id(p.getName()),thread,throughSeq,true));
+    }
+
+    @DeleteMapping("/messages/{message}")
+    public ApiResponse<?> remove(Principal p,@PathVariable long message) {
+        return ApiResponse.ok(actions.remove(id(p.getName()),message));
+    }
+
+    @PostMapping("/messages/{message}/recall")
+    public ApiResponse<?> recall(Principal p,@PathVariable long message,@RequestBody Recall body) {
+        return ApiResponse.ok(actions.recall(id(p.getName()),message,body.lockVersion()));
+    }
+
+    @GetMapping("/messages/{message}/reedit")
+    public ApiResponse<?> reedit(Principal p,@PathVariable long message) {
+        return ApiResponse.ok(actions.reedit(id(p.getName()),message));
+    }
+
+    @PostMapping("/messages/forward")
+    public ApiResponse<?> forward(Principal p,@RequestHeader("Idempotency-Key") String key,@RequestBody Forward body) {
+        return ApiResponse.ok(actions.forward(id(p.getName()),key,body));
+    }
+
+    @GetMapping("/messages/search")
+    public ApiResponse<?> search(Principal p,@RequestParam long conversationId,@RequestParam(defaultValue="") String q,
+            @RequestParam(required=false) LocalDate from,@RequestParam(required=false) LocalDate to,
+            @RequestParam(defaultValue="") String type,@RequestParam(required=false) Long cursor) {
+        return ApiResponse.ok(actions.search(id(p.getName()),conversationId,q,from,to,type,cursor));
+    }
+
+    @PostMapping("/messages/attachments")
+    public ApiResponse<?> upload(Principal p,@RequestParam MultipartFile file) throws java.security.NoSuchAlgorithmException {
+        return ApiResponse.ok(images.upload(id(p.getName()),file));
+    }
+
+    @GetMapping("/messages/attachments/{attachment}")
+    public ResponseEntity<byte[]> image(Principal p,@PathVariable long attachment) {
+        var image=images.load(id(p.getName()),attachment);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).header("X-Content-Type-Options","nosniff")
+                .contentType(MediaType.parseMediaType(image.mime())).body(image.bytes());
+    }
 
     public record Open(String peerId) {}
     public record ScopeChange(Scope dmScope, Long lockVersion) {}
@@ -33,7 +103,12 @@ public class DirectMessageController {
 
     @GetMapping("/conversations/{conversationId}/messages")
     public ApiResponse<?> messages(Principal principal, @PathVariable long conversationId,
-                                  @RequestParam(required=false) Long beforeSeq, @RequestParam(defaultValue="30") int limit) {
+                                  @RequestParam(required=false) Long beforeSeq, @RequestParam(defaultValue="30") int limit,
+                                  @RequestParam(required=false) Long aroundId) {
+        if (aroundId!=null) {
+            if (beforeSeq!=null) throw cn.tcm.platform.common.ApiException.invalid("定位与翻页不能同时使用");
+            return ApiResponse.ok(actions.around(id(principal.getName()),conversationId,aroundId,limit));
+        }
         return ApiResponse.ok(service.history(id(principal.getName()),conversationId,beforeSeq,limit));
     }
 

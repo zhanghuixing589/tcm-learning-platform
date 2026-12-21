@@ -18,23 +18,76 @@ public class DirectMessages {
 
     public DirectMessages(ContentSupport sql) { this.sql = sql; }
 
-    private static Message message(Map<String,Object> row) {
-        return new Message(sid(row.get("id")), sid(row.get("conversation_id")), sid(row.get("seq_no")),
-                sid(row.get("sender_id")), "TEXT", "ACTIVE", (String)row.get("content_text"), utc(row.get("created_at")));
-    }
-
-    private static final String VISIBLE = """
+    private static final String SELECT = """
+            SELECT m.*,a.id attachment_id,p.user_id viewer,q.id quoted,q.status quote_status,
+              q.message_type quote_type,q.content_text quote_text
             FROM dm_messages m JOIN dm_participants p ON p.conversation_id=m.conversation_id AND p.user_id=?
+            LEFT JOIN dm_attachments a ON a.message_id=m.id AND a.status='BOUND'
             LEFT JOIN dm_message_hides h ON h.message_id=m.id AND h.user_id=p.user_id
             LEFT JOIN dm_requests r ON r.first_message_id=m.id
-            WHERE m.conversation_id=? AND m.status='ACTIVE' AND m.message_type='TEXT'
+            LEFT JOIN dm_messages q ON q.id=m.reply_to_message_id AND q.conversation_id=m.conversation_id
+              AND q.seq_no>p.cleared_before_seq
+              AND NOT EXISTS(SELECT 1 FROM dm_message_hides x WHERE x.message_id=q.id AND x.user_id=p.user_id)
+              AND NOT EXISTS(SELECT 1 FROM dm_requests x WHERE x.first_message_id=q.id AND x.status<>'ACCEPTED')
+            WHERE m.conversation_id=? AND m.message_type IN ('TEXT','IMAGE')
               AND m.seq_no>p.cleared_before_seq AND h.id IS NULL
               AND (r.id IS NULL OR r.status='ACCEPTED' OR m.sender_id=p.user_id)
             """;
 
+    private static Message message(Map<String,Object> row) {
+        boolean active="ACTIVE".equals(row.get("status"));
+        Quote quote=null;
+        if (active && row.get("reply_to_message_id")!=null) {
+            var state=(String) row.get("quote_status");
+            quote=state==null ? new Quote(null,"UNAVAILABLE",null)
+                    : new Quote(sid(row.get("quoted")),state,!"ACTIVE".equals(state) ? null :
+                    "IMAGE".equals(row.get("quote_type")) ? "[图片]" : (String)row.get("quote_text"));
+        }
+        return new Message(sid(row.get("id")),sid(row.get("conversation_id")),sid(row.get("seq_no")),
+                sid(row.get("sender_id")),(String)row.get("message_type"),(String)row.get("status"),
+                active ? (String)row.get("content_text") : null,utc(row.get("created_at")),
+                active && row.get("attachment_id")!=null ? sid(row.get("attachment_id")) : null,quote,
+                number(row.get("lock_version")),!active && row.get("viewer").equals(row.get("sender_id"))
+                        ? utc(row.get("purge_after_at")) : null);
+    }
+
+    public Message visible(long actor,long conversation,long message) {
+        return message(sql.row(SELECT+" AND m.id=?",actor,conversation,message));
+    }
+
+    public Message source(long actor,long conversation,long message) {
+        return message(sql.row(SELECT+" AND m.id=? AND m.status='ACTIVE' AND (r.id IS NULL OR r.status='ACCEPTED')",
+                actor,conversation,message));
+    }
+
+    public long thread(long actor,long message) {
+        return number(sql.row("""
+                SELECT m.conversation_id FROM dm_messages m JOIN dm_participants p ON p.conversation_id=m.conversation_id
+                WHERE p.user_id=? AND m.id=?
+                """,actor,message).get("conversation_id"));
+    }
+
+    public List<Message> search(long actor,long conversation,String q,LocalDate from,LocalDate to,String type,Long cursor) {
+        if (q.length()>2000 || !Set.of("","TEXT","IMAGE").contains(type) || (cursor!=null && cursor<1)
+                || (from!=null && to!=null && from.isAfter(to))) throw ApiException.invalid("查找条件无效");
+        var args=new ArrayList<Object>(List.of(actor,conversation));
+        String where=" AND m.status='ACTIVE'";
+        if (!q.isBlank()) { where+=" AND LOCATE(?,m.content_text)>0"; args.add(q); }
+        if (!type.isEmpty()) { where+=" AND m.message_type=?"; args.add(type); }
+        if (from!=null) { where+=" AND m.created_at>=?"; args.add(midnight(from)); }
+        if (to!=null) { where+=" AND m.created_at<?"; args.add(midnight(to.plusDays(1))); }
+        if (cursor!=null) { where+=" AND m.seq_no<?"; args.add(cursor); }
+        return sql.db.queryForList(SELECT+where+" ORDER BY m.seq_no DESC LIMIT 30",args.toArray())
+                .stream().map(DirectMessages::message).toList();
+    }
+
+    private LocalDateTime midnight(LocalDate day) {
+        return LocalDateTime.ofInstant(day.atStartOfDay(SHANGHAI).toInstant(),ZoneOffset.UTC);
+    }
+
     public History history(long actor, Conversation conversation, Long before, int limit) {
         if (limit<1 || limit>100 || (before!=null && before<1)) throw ApiException.invalid("无效的消息分页");
-        var records = sql.db.queryForList("SELECT m.* " + VISIBLE
+        var records = sql.db.queryForList(SELECT
                 + " AND (? IS NULL OR m.seq_no<?) ORDER BY m.seq_no DESC LIMIT ?",
                 actor, id(conversation.id()), before, before, limit+1);
         boolean more = records.size()>limit;
@@ -51,14 +104,14 @@ public class DirectMessages {
         var row = rows.get(0);
         if (number(row.get("conversation_id"))!=conversation || !Arrays.equals(hash,(byte[])row.get("payload_hash")))
             throw ApiException.conflict("消息标识已用于其他内容");
-        return message(sql.row("SELECT m.* " + VISIBLE + " AND m.id=?", actor, conversation, row.get("id")));
+        return message(sql.row(SELECT + " AND m.id=?", actor, conversation, row.get("id")));
     }
 
     /** All sends by one user are serialized on that user's account, including across conversations. */
     public void checkQuota(long sender, byte[] hash, boolean request, LocalDateTime now) {
         var window = sql.db.queryForList("""
-            SELECT created_at,payload_hash FROM dm_messages
-            WHERE sender_id=? AND created_at>? AND message_type='TEXT' ORDER BY created_at
+            SELECT created_at,COALESCE(quota_hash,payload_hash) payload_hash FROM dm_messages
+            WHERE sender_id=? AND created_at>? ORDER BY created_at
             """, sender, now.minusMinutes(1));
         var same = window.stream().filter(r -> Arrays.equals((byte[])r.get("payload_hash"),hash)).toList();
         if (window.size()>=30) throw waitFor(now, window.get(window.size()-30));
@@ -78,13 +131,13 @@ public class DirectMessages {
         return new CommunityRateLimitException(Duration.between(now.toInstant(ZoneOffset.UTC), until).toSeconds()+1);
     }
 
-    public Message append(long actor, long peer, long conversation, long lastSeq, String key, byte[] hash,
-                          String text, LocalDateTime now, boolean request) {
+    public long append(long actor, long peer, long conversation, long lastSeq, String key, byte[] hash,
+                          String text, LocalDateTime now, boolean request, Long quote, boolean forwarded, byte[] quotaHash) {
         long seq = lastSeq+1;
         long messageId = sql.insert("""
-              INSERT INTO dm_messages(conversation_id,seq_no,sender_id,client_message_id,payload_hash,message_type,content_text,created_at)
-              VALUES(?,?,?,?,?,'TEXT',?,?)
-              """, conversation, seq, actor, key, hash, text, now);
+              INSERT INTO dm_messages(conversation_id,seq_no,sender_id,client_message_id,payload_hash,message_type,content_text,created_at,reply_to_message_id,forwarded,quota_hash)
+              VALUES(?,?,?,?,?,?,?,?,?,?,?)
+              """, conversation, seq, actor, key, hash, text==null?"IMAGE":"TEXT",text,now,quote,forwarded,quotaHash);
         if (request) {
             sql.db.update("""
                     INSERT INTO dm_requests(conversation_id,sender_id,recipient_id,first_message_id,created_at)
@@ -99,6 +152,6 @@ public class DirectMessages {
         sql.db.update("""
                 UPDATE dm_participants SET last_activity_at=? WHERE conversation_id=? AND (user_id=? OR ?=0)
                 """, now, conversation, actor, request ? 1 : 0);
-        return new Message(sid(messageId),sid(conversation),sid(seq),sid(actor),"TEXT","ACTIVE",text,utc(now));
+        return messageId;
     }
 }

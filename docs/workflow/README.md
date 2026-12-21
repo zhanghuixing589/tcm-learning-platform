@@ -64,6 +64,10 @@
 
 ## 测试策略与命令
 
+**完整回归和文件上传专项**　先预览计划，再检查项目 MySQL 与 MinIO。运行 `./scripts/test-qa-isolated.ps1 -Changed` 前用 `python scripts/dev_mysql.py start` 确认实例在线，隔离脚本会先读取主库指纹。涉及来源、科普上传或 SourceObjectStoreTest 时，确认 Docker Desktop 运行，并用 `python scripts/dev_minio.py start` 核验项目私有桶。保留原有卷和凭据。若上传返回 503 且存储测试报连接被拒绝，先核对本机 19000 端口及项目容器。单独跑前端或无文件依赖的测试无需启动 MinIO。
+
+在同一工作区串行运行 Maven 任务，避免重编译时 Flyway 漏扫 Java 迁移。后端失败会阻止后续层执行。修复后使用隔离脚本的 `-TestPattern` 复测受影响类，并用 `./scripts/test-module.ps1 -Module all -Layer frontend,ai` 补跑未执行层。核对各次报告与清理回执，合并结果时按用例去重。
+
 在项目根目录 PowerShell 运行；参数支持 `-JavaHome`、`-Maven`、`-Python`，默认沿用既有本机开发路径。脚本不安装依赖，不修改 dev.ps1 的进程/数据库约定。
 
 ```powershell

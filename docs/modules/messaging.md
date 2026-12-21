@@ -1,4 +1,10 @@
-# 消息中心 · D58 / M3
+# 消息中心 · D59 / M4
+
+## M4 聊天体验
+
+[契约](../../contracts/messaging.md) · [验收记录](../workflow/tasks/2026-12-21-messaging-m4.md) · [V43](../../backend/src/main/resources/db/migration/V43__direct_chat.sql)。共43次迁移、151张业务表。扩展现有附件为事务内 MEDIUMBLOB，绑定与消息同事务，转发复制独立行。WebP 使用 TwelveMonkeys ImageIO 3.12.0。临时对象和过期撤回文字由 ChatExpiry 每10秒分批扫描，先读取候选主键，再按状态与截止时间检查写入。撤回图片立即失去读取权限，已绑定图片物理回收留待证据与保留条件确定。
+
+DirectMessages 共享当前成员视图，按本人清空水位、单条隐藏、请求状态过滤引用、查找、重放和附件。ChatActions 在账号锁下执行个人操作，转发按目标和来源顺序分事务执行。dm_command_receipts 记录清单摘要及既有 SEND 回执，dm_messages.quota_hash 用于跨引用、转发和不同附件 ID 计额。前端本地草稿只存文字，按账号与会话隔离，图片仅在当前窗口临时预览。公共机器上的本地存储未加密。
 
 ## M3 实时与未读
 

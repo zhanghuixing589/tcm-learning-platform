@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { draftFor, draftVersion } from './drafts'
 import { useRoute, useRouter } from 'vue-router'
 import { errorMessage } from '../../shared/api/client'
 import { search, type Hit } from '../search/search'
@@ -109,7 +110,7 @@ onBeforeUnmount(()=>{ ++ticket; resetSearch() })
       <template v-else>
         <RouterLink v-for="item in recent" :key="item.id" :to="'/messages/chats/'+item.id" class="dm-person" :class="{current:item.id===id}">
           <UserAvatar class="dm-avatar" :nickname="item.peer.nickname" :url="item.peer.avatarUrl"/>
-          <span><strong>{{ item.peer.nickname }}</strong><small>{{ item.preview }}</small></span>
+          <span><strong>{{ item.peer.nickname }}</strong><small :data-version="draftVersion">{{ item.pinned?'置顶 · ':'' }}{{ draftFor(actor,item.id)?'[草稿]':item.preview }}</small></span>
           <b v-if="summary?.conversations[item.id] || summary?.manualUnread.includes(item.id)" class="dm-count"
              :class="{dot:!summary.conversations[item.id] || summary.conversations[item.id].muted}" aria-label="未读">{{ summary.conversations[item.id] && !summary.conversations[item.id].muted ? badge(summary.conversations[item.id].count) : '' }}</b>
           <time v-if="item.lastMessageAt">{{ date.format(new Date(item.lastMessageAt)) }}</time>
@@ -118,7 +119,7 @@ onBeforeUnmount(()=>{ ++ticket; resetSearch() })
         <button v-if="more" :disabled="busy" @click="load(true)">更多会话</button>
       </template>
     </aside>
-    <DirectThread v-if="panel==='chats' && id" :key="id" :id="id" :actor="actor" @changed="load()"/>
+    <DirectThread v-if="panel==='chats' && id" :key="actor+':'+id" :id="id" :actor="actor" @changed="load()"/>
     <div v-else-if="panel==='chats'" class="dm-placeholder"><AccountIcon name="message" :size="46"/><h2>选择一段会话</h2><p>在这里交流学习心得，注意保护个人信息。</p></div>
     <DirectRequests v-else-if="panel==='requests'" @changed="load()"/>
     <DirectSettings v-else @changed="load()"/>

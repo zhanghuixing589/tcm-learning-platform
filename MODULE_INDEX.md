@@ -1,5 +1,9 @@
 # 模块索引
 
+## D59 消息中心 M4（2026-12-21）
+
+[模块说明](docs/modules/messaging.md) · [接口](contracts/messaging.md) · [实施与验收](docs/workflow/tasks/2026-12-21-messaging-m4.md)。J/messaging/api/DirectMessageController、application/{DirectMessageTypes,DirectMessageService,ChatActions,ChatImages,ChatExpiry}、infrastructure/{DirectConversations,DirectMessages}。V43 扩展 dm_attachments、dm_messages、dm_command_receipts。F/modules/messaging/{DirectThread,DirectInbox,ChatImage,ChatForward,ChatText}.vue、directApi.ts、drafts.ts、messages.css。测试沿用 DirectMessageIntegrationTest、DirectMessageBrowserTest、MessagingMigrationTest、DirectView.test.ts 和 e2e/messaging-m2.cjs。
+
 ## D58 消息中心 M3（2026-12-19）
 
 messaging/api/MessageSyncController → application/MessageSync、UnreadService；infrastructure/MessageSockets、MessageRelay、MessageOutbox；identity/infrastructure/SecurityConfiguration。V42 message_sync_events、message_outbox_events 和通知触发器，复用 user_message_settings.sync_head 与 dm_participants 阅读区间。前端 PortalLayout、NotificationBell、NotificationsView、messaging/realtime.ts、directApi、DirectInbox、DirectThread、DirectRequests、DirectSettings、vite.config.ts。测试 DirectMessageIntegrationTest、DirectMessageBrowserTest、MessageRelayTest、realtime.test.ts、frontend/e2e/messaging-*.cjs、scripts/test-messaging-redis.py。见[模块](docs/modules/messaging.md)、[契约](contracts/messaging.md)、[验收](docs/workflow/tasks/2026-12-19-messaging-m3.md)。

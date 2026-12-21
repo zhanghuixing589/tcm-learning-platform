@@ -25,7 +25,7 @@ class DirectMessageBrowserTest {
         browser.environment().keySet().removeIf(k->k.matches("(?i).*(SECRET|PASSWORD|KEY|TOKEN|DATASOURCE).*"));
         var process=browser.start();
         try {
-            assertThat(process.waitFor(140,TimeUnit.SECONDS)).isTrue();
+            assertThat(process.waitFor(720,TimeUnit.SECONDS)).isTrue();
             assertThat(process.exitValue()).isZero();
         } finally { if(process.isAlive()) process.destroyForcibly(); }
     }

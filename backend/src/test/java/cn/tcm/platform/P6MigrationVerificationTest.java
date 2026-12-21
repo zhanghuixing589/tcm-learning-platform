@@ -88,7 +88,7 @@ class P6MigrationVerificationTest {
         restoreReviewedRoleMapping();restoreReviewedRoleMapping();
         assertThat(db.queryForObject("SELECT GROUP_CONCAT(r.code ORDER BY r.code) FROM sys_user_roles ur JOIN sys_roles r ON r.id=ur.role_id WHERE ur.user_id=900002",String.class)).isEqualTo("LEARNER,REVIEWER");
         assertThat(c.count("SELECT COUNT(*) FROM sys_audit_logs WHERE action='P6_SYNTHETIC_ROLE_RESTORE'")).isEqualTo(1);
-        assertThat(c.count("SELECT COUNT(*) FROM science_resources")).isEqualTo(1);assertThat(c.count("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1")).isEqualTo(42);
+        assertThat(c.count("SELECT COUNT(*) FROM science_resources")).isEqualTo(1);assertThat(c.count("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1")).isEqualTo(43);
         for(var entry:protectedRows.entrySet())assertThat(fingerprint(entry.getKey(),"")).as(entry.getKey()+" historical content").isEqualTo(entry.getValue());
         assertThat(fingerprint("review_tasks","WHERE id=800001")).isEqualTo(historicalTask);
     }

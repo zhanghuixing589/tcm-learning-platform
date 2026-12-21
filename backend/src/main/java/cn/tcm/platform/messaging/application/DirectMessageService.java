@@ -28,9 +28,11 @@ public class DirectMessageService {
     private final ContentSupport sql;
     private final Clock clock;
     private final MessageSync sync;
+    private final ChatImages images;
 
     public DirectMessageService(DirectAccounts accounts, DirectConversations threads, DirectMessages messages,
-                                ContentSupport sql, Clock clock, MessageSync sync) {
+                                ContentSupport sql, Clock clock, MessageSync sync,ChatImages images) {
+        this.images=images;
         this.sync=sync;
         this.accounts=accounts;
         this.threads=threads;
@@ -69,7 +71,7 @@ public class DirectMessageService {
     }
 
     private Conversation view(long actor, ThreadState s) {
-        return new Conversation(sid(s.id()),s.peer(),action(actor,s,now()),s.lastActivity(),null);
+        return new Conversation(sid(s.id()),s.peer(),action(actor,s,now()),s.lastActivity(),null,s.pinned(),s.active());
     }
 
     public List<Conversation> recent(long actor, int page, int size) {
@@ -109,7 +111,7 @@ public class DirectMessageService {
     }
 
     private String text(Send input, String key) {
-        if (input==null || !"TEXT".equals(input.messageType())) throw ApiException.invalid("仅支持文字消息");
+        if (input==null || input.attachmentId()!=null || input.replyToMessageId()!=null || !"TEXT".equals(input.messageType())) throw ApiException.invalid("仅支持文字消息");
         DirectText.checkKey(key);
         DirectText.clientId(input.clientMessageId());
         return DirectText.normalize(input.contentText());
@@ -117,16 +119,31 @@ public class DirectMessageService {
 
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public Message send(long actor,long conversation,String key,Send input) {
-        String content = text(input,key);
+        return deliver(actor,conversation,key,input,false);
+    }
+
+    private Message deliver(long actor,long conversation,String key,Send input,boolean forward) {
+        DirectText.checkKey(key);
+        DirectText.clientId(input.clientMessageId());
+        Long quote=input.replyToMessageId()==null ? null : id(input.replyToMessageId());
+        Long image=null;
+        String content=null;
+        if ("TEXT".equals(input.messageType()) && input.attachmentId()==null)
+            content=DirectText.normalize(input.contentText());
+        else if ("IMAGE".equals(input.messageType()) && input.contentText()==null)
+            image=id(input.attachmentId());
+        else throw ApiException.invalid("消息格式无效");
         long peer = threads.peerId(actor,conversation);
         accounts.lock(actor,peer);
         var state = threads.state(actor,conversation);
         var at = now();
         String action = action(actor,state,at);
         if ("UNAVAILABLE".equals(action)) throw unavailable();
-        var hash = DirectText.hash(content);
+        String payload=image==null && quote==null && !forward ? content
+                : "\0"+forward+":"+quote+":"+image+":"+content;
+        var hash = DirectText.hash(payload);
         String clientId=input.clientMessageId();
-        byte[] digest=DirectText.hash(conversation+"\n"+clientId+"\n"+content);
+        byte[] digest=DirectText.hash(conversation+"\n"+clientId+"\n"+payload);
         var existing=sql.db.queryForList("SELECT request_hash FROM dm_command_receipts WHERE actor_id=? AND operation='SEND' AND request_key=?",
                 byte[].class,actor,key);
         if (!existing.isEmpty() && !Arrays.equals(existing.get(0),digest)) throw ApiException.conflict("该操作标识已用于其他内容");
@@ -136,14 +153,43 @@ public class DirectMessageService {
             if ("INCOMING".equals(action)) throw ApiException.conflict("请先处理对方的消息请求");
             if ("WAIT".equals(action)) throw unavailable();
             boolean request = !"CHAT".equals(action);
+            if (forward && !state.active()) throw unavailable();
+            if (request && (image!=null || quote!=null)) throw ApiException.invalid("请求仅支持纯文字");
             if (request) DirectText.validateRequest(content);
-            messages.checkQuota(actor,hash,request,at);
-            result=messages.append(actor,peer,conversation,state.seq(),clientId,hash,content,at,request);
+            if (quote!=null) messages.source(actor,conversation,quote);
+            byte[] quota=image==null ? DirectText.hash(content) : (byte[])sql.row(
+                    "SELECT checksum FROM dm_attachments WHERE id=? AND "+(forward?"status='BOUND'":"status='TEMP' AND owner_id=?"),
+                    forward ? new Object[]{image} : new Object[]{image,actor}).get("checksum");
+            messages.checkQuota(actor,quota,request,at);
+            long saved=messages.append(actor,peer,conversation,state.seq(),clientId,hash,content,at,request,quote,forward,quota);
+            if (image!=null) images.bind(actor,image,conversation,saved,at,forward);
+            result=messages.visible(actor,conversation,saved);
             sync.emit(actor,"DM_NEW",conversation);
             sync.emit(peer,request?"DM_REQUEST_NEW":"DM_NEW",conversation);
         }
         receipt(actor,"SEND",key,digest,conversation,id(result.id()));
         return result;
+    }
+
+    @Transactional(isolation=Isolation.READ_COMMITTED)
+    public long batch(long actor,String key,Forward command) {
+        DirectText.checkKey(key);
+        long source=messages.thread(actor,id(command.messageIds().get(0)));
+        accounts.active(actor,true);
+        receipt(actor,"FORWARD",key,DirectText.hash(command.messageIds()+"|"+command.conversationIds()+"|"+(command.note()==null?"-":"+"+command.note())),source,null);
+        return source;
+    }
+
+    @Transactional(isolation=Isolation.READ_COMMITTED)
+    public void forwardOne(long actor,long source,long target,String client,Long original,String note) {
+        // The actor lock serializes source recall/hide/clear with the new send.
+        accounts.lock(actor,threads.peerId(actor,target));
+        if (sql.count("SELECT COUNT(*) FROM dm_command_receipts WHERE actor_id=? AND operation='SEND' AND request_key=?",
+                actor,client)>0) return;
+        if (!threads.state(actor,source).active() || !accounts.reachable(actor,threads.peerId(actor,source))) throw unavailable();
+        Message m=original==null ? null : messages.source(actor,source,original);
+        deliver(actor,target,client,m==null ? new Send(client,"TEXT",note)
+                : new Send(client,m.messageType(),m.contentText(),m.attachmentId(),null),true);
     }
 
     public PageResult<Incoming> requests(long actor,String status,int page,int size) {
