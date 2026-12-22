@@ -141,6 +141,8 @@ public class IdentityService {
             mapper.status(id,input.status());
             mapper.revokeUser(id);
             indexEvents.ownerChanged(id,"owner-status:"+id+":"+(user.credentialVersion+1));
+            mapper.notice(id,"status:"+id+":"+(user.credentialVersion+1),"ACCOUNT_STATUS","账号状态变更",
+                    "DISABLED".equals(input.status())?"账号已停用。":"账号已恢复使用。","/account?section=security");
             audit(actor,"USER_STATUS_CHANGED","USER",id);
         }
         return me(id);
@@ -151,9 +153,12 @@ public class IdentityService {
         lockManagementTarget(actor,id,"system:role:manage");
         if(input.roles().contains("REVIEWER")&&!mapper.roles(id).contains("REVIEWER"))
             throw ApiException.invalid("旧审核者角色仅供已有账号兼容，请按实际职责选择新角色");
+        var before = mapper.roles(id);
         mapper.clearRoles(id);mapper.grant(id,"LEARNER",actor);
         for(String code:input.roles())mapper.grant(id,code,actor);
-//    角色申请
+        if(!before.equals(mapper.roles(id)))
+            mapper.notice(id,"roles:"+UUID.randomUUID(),"ROLE_CHANGED","账号角色已调整",
+                    "请查看当前身份与权限。","/account?section=qualification");
         audit(actor,"USER_ROLES_CHANGED","USER",id);
         return me(id);
     }
@@ -200,6 +205,9 @@ public class IdentityService {
         if(!"PENDING".equals(a.status))throw ApiException.conflict("申请已处理，请刷新列表");
         a.status=input.decision();a.reviewerId=actor;a.reviewNote=input.note().trim();mapper.decision(a);
         if("APPROVED".equals(a.status))mapper.grant(a.userId,"CONTRIBUTOR",actor);
+        mapper.notice(a.userId,"application:"+id,"ROLE_RESULT",
+                "APPROVED".equals(a.status)?"贡献资格申请通过":"贡献资格申请未通过",
+                "请查看申请记录和审核意见。","/account?section=qualification");
         audit(actor,"ROLE_APPLICATION_"+a.status,"ROLE_APPLICATION",id);
         return applicationView(mapper.application(id));
     }

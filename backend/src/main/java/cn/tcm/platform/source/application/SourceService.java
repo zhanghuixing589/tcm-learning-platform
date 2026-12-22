@@ -1,5 +1,6 @@
 package cn.tcm.platform.source.application;
 
+import static cn.tcm.platform.operations.infrastructure.NotificationRepository.receipt;
 import cn.tcm.platform.source.domain.SourceHash;
 
 import cn.tcm.platform.common.*;
@@ -106,7 +107,8 @@ public class SourceService {
         if(SourceRights.flag(d.get("reader_required"))&&d.get("active_reading_edition_id")==null)throw ApiException.conflict("资料尚无可安全阅读的处理结果");
         access.db.update("UPDATE source_documents SET reviewed_parse_run_id=(SELECT p.id FROM document_parse_runs p WHERE p.document_id=? AND p.status='SUCCEEDED' ORDER BY p.parse_version DESC LIMIT 1),reviewed_reading_edition_id=active_reading_edition_id WHERE id=?",id,id);
         try{access.db.update("UPDATE source_documents SET reviewed_rights=? WHERE id=?",json.writeValueAsString(SourceRights.view(d)),id);}catch(com.fasterxml.jackson.core.JsonProcessingException e){throw new IllegalStateException(e);}
-        access.db.update("UPDATE source_documents SET review_state='IN_REVIEW' WHERE id=?",id);access.db.update("INSERT INTO review_tasks(document_id,submitted_by) VALUES(?,?)",id,user);access.professional.initialize("SOURCE",id,Objects.toString(d.get("title"),"")+"\n"+Objects.toString(d.get("bibliographic_note"),"")+"\n"+access.db.queryForList("SELECT body FROM document_segments WHERE document_id=? AND parse_run_id=(SELECT reviewed_parse_run_id FROM source_documents WHERE id=document_segments.document_id) ORDER BY id",String.class,id));access.audit(user,"SOURCE_SUBMIT","SOURCE",id);return detail(user,id);
+        access.db.update("UPDATE source_documents SET review_state='IN_REVIEW' WHERE id=?",id);access.db.update("INSERT INTO review_tasks(document_id,submitted_by) VALUES(?,?)",id,user);receipt(access.db,user,"SOURCE_SUBMITTED",id,"来源资料已提交","可查看准入审核进度。","/contribute/sources/"+id);
+        access.professional.initialize("SOURCE",id,Objects.toString(d.get("title"),"")+"\n"+Objects.toString(d.get("bibliographic_note"),"")+"\n"+access.db.queryForList("SELECT body FROM document_segments WHERE document_id=? AND parse_run_id=(SELECT reviewed_parse_run_id FROM source_documents WHERE id=document_segments.document_id) ORDER BY id",String.class,id));access.audit(user,"SOURCE_SUBMIT","SOURCE",id);return detail(user,id);
     }
     @Transactional public Map<String,Object> withdraw(long user,long id){
         var d=access.document(user,id,true);access.owner(user,d);var tasks=access.db.queryForList("SELECT * FROM review_tasks WHERE document_id=? FOR UPDATE",id);
@@ -122,10 +124,17 @@ public class SourceService {
         access.audit(user,"SOURCE_REVISE","SOURCE",next);return detail(user,next);
     }
     @Transactional public Map<String,Object> suspend(long user,long id,String reason){access.professional.lockActor(user);access.professional.requireTarget(user,"SOURCE",id);if(reason==null||reason.isBlank()||reason.length()>1000)throw ApiException.invalid("请填写1000字以内停用原因");var d=access.document(user,id,true);if(!"APPROVED".equals(d.get("review_state")))throw ApiException.conflict("只有已审核来源可停用");
-        var affected=access.db.queryForList("SELECT DISTINCT r.id,v.id AS revision_id,v.title FROM content_resources r JOIN content_revisions v ON v.id=r.published_revision_id JOIN revision_evidence e ON e.revision_id=v.id WHERE e.document_id=? AND r.visibility_status IN ('PUBLISHED','SUSPENDED') ORDER BY r.id FOR UPDATE",id);
+        var affected=access.db.queryForList("SELECT DISTINCT r.id,r.owner_id,v.id AS revision_id,v.title FROM content_resources r JOIN content_revisions v ON v.id=r.published_revision_id JOIN revision_evidence e ON e.revision_id=v.id WHERE e.document_id=? AND r.visibility_status IN ('PUBLISHED','SUSPENDED') ORDER BY r.id FOR UPDATE",id);
         access.db.update("UPDATE source_documents SET availability='SUSPENDED',lock_version=lock_version+1 WHERE id=? AND availability<>'SUSPENDED'",id);
         String resourceReason="来源停用："+reason.strip();if(resourceReason.length()>1000)resourceReason=resourceReason.substring(0,1000);
-        if(!"SUSPENDED".equals(d.get("availability")))for(var r:affected){long resource=((Number)r.get("id")).longValue();access.db.update("UPDATE content_resources SET visibility_status='SUSPENDED',suspended_reason=?,lock_version=lock_version+1 WHERE id=?",resourceReason,resource);}
+        if(!"SUSPENDED".equals(d.get("availability")))for(var r:affected){long resource=((Number)r.get("id")).longValue();access.db.update("UPDATE content_resources SET visibility_status='SUSPENDED',suspended_reason=?,lock_version=lock_version+1 WHERE id=?",resourceReason,resource);
+            if(r.get("owner_id")!=null)access.db.update("""
+                INSERT INTO user_notifications(user_id,event_key,kind,title,body,resource_id,relative_path)
+                VALUES(?,?,'SOURCE_IMPACT','知识依据已失效','关联来源已停用，请核查稿件依据。',?,?)
+                ON DUPLICATE KEY UPDATE id=id
+                """,r.get("owner_id"),"source-impact:"+id+":"+d.get("lock_version")+":"+resource,
+                resource,"/contribute/knowledge/"+resource);
+        }
         if(!"SUSPENDED".equals(d.get("availability")))indexEvents.documentChanged(id,"source-suspend:"+id+":"+d.get("lock_version"));
         access.audit(user,"SOURCE_SUSPEND","SOURCE",id);
         access.db.update("INSERT INTO user_notifications(user_id,event_key,kind,title,body,relative_path) VALUES(?,?,'SOURCE_SUSPENDED','来源资料已停用',?,?) ON DUPLICATE KEY UPDATE event_key=event_key",d.get("submitted_by"),"source-suspend:"+id,reason.strip(),"/contribute/sources/"+id);

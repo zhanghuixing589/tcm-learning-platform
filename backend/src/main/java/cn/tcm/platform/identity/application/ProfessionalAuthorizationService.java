@@ -74,6 +74,12 @@ public class ProfessionalAuthorizationService {
             if(grant==null)grant=c.insert("INSERT INTO professional_authorizations(user_id,domain_id,operation,starts_at,expires_at,status,evidence,verified_by,reason) VALUES(?,?,?,?,?,?,?,?,?)",user,domain,input.operation(),LocalDateTime.ofInstant(input.startsAt(),ZoneOffset.UTC),LocalDateTime.ofInstant(input.expiresAt(),ZoneOffset.UTC),input.status(),evidence,actor,Objects.toString(reason,""));
             else{var old=c.row("SELECT * FROM professional_authorizations WHERE id=? FOR UPDATE",grant);if(number(old.get("user_id"))!=user||number(old.get("domain_id"))!=domain||!old.get("operation").equals(input.operation()))throw ApiException.invalid("授权对象与操作不可修改，请新建对应授权");if(input.expectedVersion()==null||number(old.get("lock_version"))!=input.expectedVersion())throw ApiException.conflict("专业授权已更新，请刷新");c.db.update("UPDATE professional_authorizations SET starts_at=?,expires_at=?,status=?,evidence=?,verified_by=?,reason=?,lock_version=lock_version+1 WHERE id=?",LocalDateTime.ofInstant(input.startsAt(),ZoneOffset.UTC),LocalDateTime.ofInstant(input.expiresAt(),ZoneOffset.UTC),input.status(),evidence,actor,Objects.toString(reason,""),grant);}
         }catch(DuplicateKeyException e){throw ApiException.conflict("该主题及操作已有授权，请更新现有授权");}
+        c.db.update("""
+            INSERT INTO user_notifications(user_id,event_key,kind,title,body,relative_path)
+            SELECT user_id,CONCAT('professional:',id,':',lock_version),'ROLE_CHANGED','专业授权已更新',
+                   '请核对当前授权范围及有效期。','/account?section=qualification'
+            FROM professional_authorizations WHERE id=?
+            """,grant);
         c.audit(actor,"PROFESSIONAL_AUTHORIZATION_SAVE","PROFESSIONAL_AUTHORIZATION",grant);return grantView(c.row("SELECT * FROM professional_authorizations WHERE id=?",grant));
     }
     private String op(Map<String,Object> task){return task.get("science_revision_id")!=null?"SCIENCE_REVIEW":task.get("document_id")!=null?"SOURCE_ADMISSION":"KNOWLEDGE_REVIEW";}

@@ -1,5 +1,6 @@
 package cn.tcm.platform.community.infrastructure;
 
+import cn.tcm.platform.messaging.application.Mentions;
 import cn.tcm.platform.common.ApiException;
 import cn.tcm.platform.common.PageResult;
 import cn.tcm.platform.community.application.CommunitySourceHash;
@@ -39,11 +40,15 @@ public class CommunityCommentRepository {
         boolean reply = item.parentId() != null;
         long recipient = reply ? locate(item.parentId()).authorId()
             : ((Number)sql.row("SELECT owner_id FROM content_resources WHERE id=?",item.resourceId()).get("owner_id")).longValue();
-        if (recipient == item.authorId()) return;
-        if (cn.tcm.platform.messaging.infrastructure.BlockRelations.blocked(sql.db, recipient, item.authorId())) return;
-        notices.send(recipient, "comment-published:" + comment, reply ? "COMMENT_REPLY" : "POST_COMMENT",
+        if (!cn.tcm.platform.messaging.infrastructure.InteractionEvents.allowed(sql,item.authorId(),recipient,item.resourceId())) return;
+        if (!cn.tcm.platform.messaging.infrastructure.InteractionEvents.enabled(sql,recipient,"COMMENTS")) return;
+        var sent=notices.send(recipient, "comment-published:" + comment, reply ? "COMMENT_REPLY" : "POST_COMMENT",
             reply ? "你的评论有新回复" : "你的内容有新评论", "打开讨论查看，内容以当前可见状态为准。",
             "/resources/" + item.resourceId() + "?comment=" + comment, item.resourceId(), clock.instant());
+        sql.db.update("""
+            UPDATE user_notifications SET category='INTERACTION',subcategory='COMMENTS',
+              interaction_actor_id=?,interaction_comment_id=? WHERE id=?
+            """,item.authorId(),comment,sent.get("id"));
     }
 
     public long pageOf(long resource, long comment) {
@@ -63,6 +68,11 @@ public class CommunityCommentRepository {
                 SELECT c.id,c.resource_id,c.user_id,c.parent_comment_id,c.root_comment_id,c.lock_version,
                     c.created_at,u.nickname,u.avatar_path,%1$s.id revision_id,%1$s.body,%1$s.format_policy_id,
                     CASE WHEN %1$s.version_no>1 THEN %1$s.created_at END edited_at,
+                    (SELECT COUNT(*) FROM community_comment_likes k JOIN sys_users a ON a.id=k.user_id
+                      AND a.status='ACTIVE' WHERE k.comment_id=c.id) like_count,
+                    EXISTS(SELECT 1 FROM community_comment_likes k WHERE k.comment_id=c.id AND k.user_id=?) liked,
+                    NOT EXISTS(SELECT 1 FROM user_blocks b WHERE b.active_slot=1 AND
+                      ((b.blocker_id=? AND b.blocked_id=c.user_id) OR (b.blocker_id=c.user_id AND b.blocked_id=?))) unblocked,
                     CASE WHEN c.root_comment_id IS NULL THEN
                         (SELECT COUNT(*) FROM community_comments replies WHERE replies.resource_id=c.resource_id AND replies.root_comment_id=c.id AND replies.public_floor=1)
                         ELSE 0 END reply_count,
@@ -113,13 +123,13 @@ public class CommunityCommentRepository {
         long total = sql.count("SELECT COUNT(*) FROM community_comments c" + where, filter);
         String query = SELECT + JOIN + where + " ORDER BY c.created_at,c.id LIMIT ? OFFSET ?";
         List<CommentView> items = rootId == null
-                ? sql.db.query(query, (rs, n) -> view(rs, viewer), resource, size, offset)
-                : sql.db.query(query, (rs, n) -> view(rs, viewer), resource, rootId, size, offset);
+                ? sql.db.query(query, (rs, n) -> view(rs, viewer), viewer.id(), viewer.id(), viewer.id(), resource, size, offset)
+                : sql.db.query(query, (rs, n) -> view(rs, viewer), viewer.id(), viewer.id(), viewer.id(), resource, rootId, size, offset);
         return new PageResult<>(page, size, total, items);
     }
 
     public CommentView view(Viewer viewer, long id) {
-        var rows = sql.db.query(SELECT + JOIN + " WHERE c.id=?", (rs, n) -> view(rs, viewer), id);
+        var rows = sql.db.query(SELECT + JOIN + " WHERE c.id=?", (rs, n) -> view(rs, viewer), viewer.id(), viewer.id(), viewer.id(), id);
         if (rows.isEmpty()) throw ApiException.missing();
         return rows.get(0);
     }
@@ -130,7 +140,7 @@ public class CommunityCommentRepository {
                  JOIN community_comment_revisions w ON w.comment_id=c.id AND w.id=? AND w.created_by=c.user_id
                      AND w.revision_state='APPROVED' AND w.release_method IN ('DIRECT','MANUAL_REVIEW')
                  WHERE c.id=? AND c.user_id=?
-                """, (rs, n) -> view(rs, viewer), revision, comment, viewer.id());
+                """, (rs, n) -> view(rs, viewer), viewer.id(), viewer.id(), viewer.id(), revision, comment, viewer.id());
         if (rows.isEmpty()) throw ApiException.missing();
         return rows.get(0);
     }
@@ -147,7 +157,9 @@ public class CommunityCommentRepository {
                 visible ? person(rs.getString("user_id"), rs.getString("nickname"), rs.getString("avatar_path")) : null,
                 visible ? rs.getString("body") : null, state, "PLAIN_TEXT",
                 visible ? rs.getString("format_policy_id") : null, time(rs, "created_at"),
-                visible ? time(rs, "edited_at") : null, rs.getLong("reply_count"), rs.getInt("lock_version"), capabilities, visible ? "PUBLISHED" : "UNAVAILABLE", null);
+                visible ? time(rs, "edited_at") : null, rs.getLong("reply_count"), rs.getInt("lock_version"), capabilities, visible ? "PUBLISHED" : "UNAVAILABLE", null,
+                visible ? java.util.Map.of("count",rs.getLong("like_count"),"liked",rs.getBoolean("liked"),
+                  "canLike",!own && rs.getBoolean("unblocked")) : null);
     }
 
     public long create(long resource, long actor, Long root, Long parent) {
@@ -171,6 +183,7 @@ public class CommunityCommentRepository {
         sql.db.update("UPDATE community_comments SET published_revision_id=?,candidate_revision_id=NULL,public_floor=1,lock_version=lock_version+? WHERE id=?",
                 revision, edited ? 1 : 0, comment);
         if (!edited) notifyFirstPublication(comment);
+        Mentions.publish(sql,locate(comment).resourceId(),comment,revision);
     }
 
     public void delete(long comment) {

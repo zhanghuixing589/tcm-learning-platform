@@ -130,6 +130,7 @@
 .dm-shell .dm-photo { padding:0; border:none; overflow:hidden; }
 .dm-photo img,.dm-preview { display:block; max-width:min(38vw,220px); max-height:180px; }
 .dm-preview { max-height:90px; }
+.dm-thread .dm-card { display:block;max-width:min(58vw,300px);width:100%;padding:10px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:10px; }
 .dm-dialog { width:min(92vw,420px); border:1px solid var(--line); border-radius:16px; background:var(--paper); color:var(--ink); max-height:82dvh; padding:16px; }
 .dm-dialog::backdrop { background:#132f265e; }
 .dm-dialog fieldset { padding:10px 0; border:0; }

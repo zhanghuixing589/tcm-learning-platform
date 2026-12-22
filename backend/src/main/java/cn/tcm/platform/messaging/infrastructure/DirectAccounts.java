@@ -101,7 +101,8 @@ public class DirectAccounts {
             UPDATE dm_conversations SET status='CLOSED',lock_version=lock_version+1
             WHERE user_low_id=? AND user_high_id=? AND status='REQUESTING'
             """, pair.lowId(), pair.highId());
-        // Only existing comment/reply events have a verifiable actor in the legacy inbox.
+        InteractionEvents.block(sql,actor,other);
+        // Also cover old writers without structured actor fields.
         sql.db.update("""
             UPDATE community_comments c JOIN user_notifications n ON n.event_key=CONCAT('comment-published:',c.id)
             SET n.hidden_at=? WHERE n.hidden_at IS NULL AND n.kind IN ('POST_COMMENT','COMMENT_REPLY')

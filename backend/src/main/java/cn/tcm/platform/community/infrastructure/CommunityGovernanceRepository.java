@@ -1,5 +1,6 @@
 package cn.tcm.platform.community.infrastructure;
 
+import static cn.tcm.platform.operations.infrastructure.NotificationRepository.receipt;
 import cn.tcm.platform.common.ApiException;
 import cn.tcm.platform.common.PageResult;
 import cn.tcm.platform.content.ContentSupport;
@@ -23,6 +24,7 @@ public class CommunityGovernanceRepository {
   long report=sql.insert("INSERT INTO community_reports(reporter_id,"+targetColumn(comment)+","+versionColumn(comment)+",case_id,snapshot_status,reason_code,description) VALUES(?,?,?,?,'BOUND',?,?)",actor,target,revision,caseId,reason,description);
   sql.db.update("INSERT INTO community_report_events(case_id,report_id,actor_id,event_type) VALUES(?,?,?,'REPORT_RECEIVED')",caseId,report,actor);
   sql.audit(actor,"COMMUNITY_REPORT_RECEIVED","COMMUNITY_REPORT",report);
+  receipt(sql.db,actor,"REPORT_SUBMITTED",report,"举报已提交","可查看本人举报记录和处理进度。","/account/reports/"+report);
   return report;
  }
  private static Map<String,Object> reportView(Map<String,Object> r,boolean governance) {

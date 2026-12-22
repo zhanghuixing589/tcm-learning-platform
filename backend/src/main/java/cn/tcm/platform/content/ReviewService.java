@@ -228,7 +228,10 @@ public class ReviewService {
         c.db.update("""
                 INSERT INTO user_notifications(user_id,event_key,kind,title,body,resource_id,relative_path)
                 VALUES(?,?,'REVIEW_RESULT',?,?,?,?) ON DUPLICATE KEY UPDATE id=id
-                """, t.get("submitted_by"), "review:" + id, "内容审核结果", note, resource, path);
+                """, t.get("submitted_by"), "review:" + id, !approved ? "审核退回，请查看意见"
+                        : t.get("proposal_id")!=null ? "知识修订通过并已发布"
+                        : resource==null ? "来源准入审核通过"
+                        : isArticle ? "社区文章审核通过并已发布" : "知识稿件审核通过并已发布", note, resource, path);
         return detail(actor, id);
     }
 

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import MentionMenu from '../messaging/MentionMenu.vue'
+import {useMentions} from '../messaging/mentions'
+
 import { isAxiosError } from "axios";
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from "vue";
 import type { Page } from "../../shared/api/types";
@@ -172,7 +175,7 @@ async function save() {
   riskLink.value='';
   try {
     if (editing && selected?.revisionId) {
-      const input: CommentEdit = { body: body.value, baseRevisionId: selected.revisionId, lockVersion: selected.lockVersion };
+      const input: CommentEdit = { ...mentionPayload(), body: body.value, baseRevisionId: selected.revisionId, lockVersion: selected.lockVersion };
       const value = await communityApi.editComment(selected.id, input, keys.for(operation, input));
       if (current !== epoch || selected !== target.value) return;
       if(!isPublishedSubmission(value)){keys.forget(operation);resetComposer();notice.value=submissionMessage(value);riskLink.value=submissionPath(value)||'';return;}
@@ -182,8 +185,8 @@ async function save() {
       else void load(roots, roots.data?.page || 1);
     } else {
       const input: CommentCreate = rootId && selected
-        ? { body: body.value, rootCommentId: rootId, replyToCommentId: selected.id }
-        : { body: body.value };
+        ? { ...mentionPayload(), body: body.value, rootCommentId: rootId, replyToCommentId: selected.id }
+        : { ...mentionPayload(), body: body.value };
       const result=await communityApi.createComment(props.resourceId, input, keys.for(operation, input));
       if (current !== epoch || selected !== target.value) return;
       if(!isPublishedSubmission(result)){keys.forget(operation);resetComposer();notice.value=submissionMessage(result);riskLink.value=submissionPath(result)||'';return;}
@@ -276,6 +279,7 @@ watch(() => [props.resourceId,props.focusComment], () => {
   else void load(roots, 1);
 }, { immediate: true });
 onBeforeUnmount(() => { epoch++; });
+const {marks,payload:mentionPayload,loading:marksLoading,error:marksError}=useMentions('COMMENT',()=>body.value,()=>mode.value==='edit'?target.value?.revisionId:null)
 </script>
 
 <template>
@@ -330,10 +334,12 @@ onBeforeUnmount(() => { epoch++; });
       </div>
       <label class="community-field">
         {{ conflict?.state === 'unavailable' ? '未发送草稿' : mode === 'edit' ? '编辑评论' : mode === 'reply' ? '回复 ' + (target?.author?.nickname || '评论') : '写评论' }}
-        <textarea ref="composer" v-model="body" rows="3" required :readonly="busy || !canComment || conflict?.state === 'unavailable'"
+        <textarea id="thread-body" ref="composer" v-model="body" rows="3" required :readonly="busy || !canComment || conflict?.state === 'unavailable'"
           :placeholder="mode === 'reply' ? '回应这条评论，让交流更具体…' : mode === 'edit' ? '修改你的评论内容…' : '分享你的看法，也可以补充可核对的出处…'"
           aria-describedby="comment-count" :aria-invalid="overLimit"></textarea>
       </label>
+      <MentionMenu input-id="thread-body" :max="5" v-model:marks="marks"/>
+        <small v-if="marksLoading">正在恢复提及…</small><p v-if="marksError" role="alert">{{marksError}}</p>
       <p id="comment-count" :class="overLimit ? 'community-over-limit' : 'muted'">
         纯文本 · {{ size }}<template v-if="limit"> / {{ limit }}</template> 字符
       </p>

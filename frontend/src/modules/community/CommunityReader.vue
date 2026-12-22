@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SharePicker from '../messaging/SharePicker.vue';
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { api } from "../../shared/api/client";
 import { useSessionStore } from "../../shared/stores/session";
@@ -137,7 +138,7 @@ onBeforeUnmount(() => { epoch++; policyRequests.invalidate(); commentCounts.inva
       <div class="community-actions reader-engagement" aria-label="内容互动">
         <button type="button" data-testid="report-content" @click="reporting = true">举报内容</button>
         <button type="button" :aria-pressed="item.liked" :disabled="pending.includes('like')" @click="toggle('like')"><CommunityGlyph kind="like" />{{ item.liked ? '已点赞' : '点赞' }} {{ item.likeCount }}</button>
-        <button type="button" :aria-pressed="item.bookmarked" :disabled="pending.includes('bookmark')" @click="toggle('bookmark')"><CommunityGlyph kind="bookmark" />{{ item.bookmarked ? '已收藏' : '收藏' }} {{ item.bookmarkCount }}</button>
+        <button type="button" :aria-pressed="item.bookmarked" :disabled="pending.includes('bookmark')" @click="toggle('bookmark')"><CommunityGlyph kind="bookmark" />{{ item.bookmarked ? '已收藏' : '收藏' }} {{ item.bookmarkCount }}</button><SharePicker v-if="item.resourceType==='POST'" :target="{targetType:'POST',targetId:item.id,targetVersionId:item.revisionId}" />
         <a :href="'#community-comments-' + item.id" class="community-button"><CommunityGlyph kind="comment" />{{ item.resourceType === 'POST' ? '参与讨论' : '交流想法' }} ↘</a>
         <button v-if="item.capabilities.canPin" type="button" :disabled="pending.includes('pin')" @click="toggle('pin')">{{ item.pinned ? '取消置顶' : '在本区置顶' }}</button>
         <RouterLink v-if="item.capabilities.canEdit" class="community-button" :to="'/account/posts/' + item.id">编辑讨论</RouterLink>

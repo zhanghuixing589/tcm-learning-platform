@@ -1,5 +1,13 @@
 # 个人中心与既有文章
 
+## D61 / M7
+
+通知页支持系统和业务子分类，重要标识、申诉截止时间及公告确认。工作任务按当前权限显示，服务端重新鉴权。入口仍兼容 /account/notifications。 见[消息契约](../../contracts/messaging.md)。
+
+## D60 / M6
+
+PersonalCenterService 的关注、赞、收藏与撤销接入 InteractionEvents，按用户 ID 顺序锁定相关账号后锁资源。NotificationsView 同时服务旧个人通知页与消息分类页。关注、收藏隐私、跨账号访问和阅读边界由 PersonalCenterIntegrationTest、CommunityWorkflowIntegrationTest、Notifications.test.ts 覆盖。
+
 ## D58 / M3
 
 PortalLayout 按账号管理[消息同步](messaging.md)。NotificationBell 保留原计数接口，NotificationsView 在本人通知变化时按原筛选重载。未授权或关闭时不发起私信同步。

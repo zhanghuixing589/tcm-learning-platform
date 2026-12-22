@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import MentionMenu from '../messaging/MentionMenu.vue'
+import {useMentions} from '../messaging/mentions'
+
 import { computed, onBeforeUnmount, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useSessionStore } from "../../shared/stores/session";
@@ -115,7 +118,7 @@ async function save() {
   message.value = "";
   try {
     if (!post) {
-      const input = { title: form.title, body: form.body, sectionId: form.sectionId, ...(form.circleId?{circleId:form.circleId}:{}), sourceFormat: "MARKDOWN" as const, topicIds: form.topics.map(topic => topic.id) };
+      const input = { ...mentionPayload(), title: form.title, body: form.body, sectionId: form.sectionId, ...(form.circleId?{circleId:form.circleId}:{}), sourceFormat: "MARKDOWN" as const, topicIds: form.topics.map(topic => topic.id) };
       const created = await communityApi.createPost(input, keys.for("create", input));
       if (current !== context) return;
       keys.forget("create");
@@ -124,7 +127,7 @@ async function save() {
       if(!isPublishedSubmission(created)){message.value=submissionMessage(created);const path=submissionPath(created);if(path)await router.push(path);return;}
       await router.push("/community/posts/" + created.id);
     } else {
-      const input = { ...revisionLock(post), title: form.title, body: form.body, changeNote: form.changeNote || null, topicIds: form.topics.map(topic => topic.id) };
+      const input = { ...mentionPayload(), ...revisionLock(post), title: form.title, body: form.body, changeNote: form.changeNote || null, topicIds: form.topics.map(topic => topic.id) };
       const result = await communityApi.editPost(post.id, input, keys.for("edit", input));
       if (current !== context) return;
       if(!isPublishedSubmission(result)){keys.forget('edit');clearDraft();message.value=submissionMessage(result);const path=submissionPath(result);if(path){saved.value={...form};await router.push(path);}return;}
@@ -148,6 +151,7 @@ async function save() {
 }
 watch([id,()=>session.user?.id,()=>session.user?.permissions.join('|')], load, { immediate: true });
 onBeforeUnmount(() => { context++; requests.invalidate(); });
+const {marks,payload:mentionPayload,loading:marksLoading,error:marksError}=useMentions('POST',()=>form.body,()=>item.value?.latestRevision.revisionId)
 </script>
 
 <template>
@@ -187,6 +191,8 @@ onBeforeUnmount(() => { context++; requests.invalidate(); });
         </label>
         <p class="muted">标题 {{ characterCount(form.title) }}<template v-if="policy"> / {{ policy.config.maxTitleChars }}</template> 字符</p>
         <MarkdownEditor id="discussion-body" v-model="form.body" kind="POST" :source-format="item?.latestRevision.sourceFormat || 'MARKDOWN'" :policy="policy" :context="id" :readonly="!canEdit || busy" describedby="discussion-count" :invalid="overLimit" />
+        <MentionMenu input-id="discussion-body" :max="10" v-model:marks="marks"/>
+        <small v-if="marksLoading">正在恢复提及…</small><p v-if="marksError" role="alert">{{marksError}}</p>
         <p id="discussion-count" :class="overLimit ? 'community-over-limit' : 'muted'">
           {{ count }}<template v-if="policy"> / {{ policy.config.maxPostChars }}</template> 字符
         </p>

@@ -56,6 +56,7 @@ Assert ($plan.missingCoverage.Count -eq 0 -and $plan.backend -contains '*' -and 
 $plan = New-TestPlan @('learning')
 Assert ($plan.missingCoverage.Count -eq 1 -and $plan.backend -contains '*') 'planned module cannot masquerade as covered'
 $plan = New-TestPlan @('account')
+Assert ($plan.backend -contains 'DirectMessageIntegrationTest' -and $plan.backend -contains 'MessagingMigrationTest' -and $plan.frontend -contains 'src/modules/messaging' -and $plan.frontend -contains 'src/app/PortalLayout.test.ts') 'shared interaction producers retain messaging and notification consumers'
 Assert ($plan.backend -contains 'CommunityWorkflowIntegrationTest' -and $plan.backend -contains 'CommunityArticleIntegrationTest' -and $plan.backend -contains 'CommunityConcurrencyTest' -and $plan.backend -contains 'CommunityWriteGuardIntegrationTest') 'personal resource capabilities retain indirect community permission consumers'
 $plan = Get-ChangedTestPlan @('backend/src/main/java/cn/tcm/platform/science/application/ScienceReader.java')
 Assert ($plan.modules -contains 'science' -and $plan.backend -contains 'SourceReadingIntegrationTest' -and $plan.backend -contains 'ScienceResourceIntegrationTest' -and $plan.backend -contains 'ScienceMigrationTest') 'science shares source products and migration regression'

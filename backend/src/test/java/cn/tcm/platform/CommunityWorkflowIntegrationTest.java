@@ -38,6 +38,109 @@ class CommunityWorkflowIntegrationTest {
         call(owner,create(path,Map.of("body","回复内容","rootCommentId",root,"replyToCommentId",root),"blocked-reply"),403);
         call(other,get("/api/v1"+path),200);
     }
+    @Autowired cn.tcm.platform.account.application.PersonalCenterService personal;
+    private static final String NOTICES="/api/v1/me/notifications";
+
+    @Test void dailyAggregatesKeepConcurrentAdditionsAndBookmarksPrivate() throws Exception {
+        long owner=account("LEARNER");
+        long resource=postIn(owner,section(),"互动通知验收","daily-card").path("id").asLong();
+        long[] users=new long[105];
+        for(int i=0;i<users.length;i++){
+            users[i]=account("LEARNER");
+            if(i<100)personal.interaction(users[i],resource,false,true);
+            if(i<20)personal.interaction(users[i],resource,true,true);
+            if(i<5)call(users[i],create("/posts/"+resource+"/comments",Map.of("body","讨论 "+i),"comment-"+i),201);
+        }
+        personal.interaction(users[0],resource,false,true);
+        var page=call(owner,get(NOTICES).param("category","INTERACTION"),200);
+        assertThat(page.path("total").asLong()).isEqualTo(7);
+        String card=null;
+        for(var item:page.path("items")){
+            if("BOOKMARK".equals(item.path("kind").asText())){
+                assertThat(item.path("activeCount").asLong()).isEqualTo(20);
+                assertThat(item.toString()).doesNotContain("actor","nickname","avatar","userId");
+                assertThat(call(owner,get(NOTICES+"/"+item.path("id").asText()),200).toString()).doesNotContain("actor","nickname","avatar");
+            }
+            if("POST_LIKE".equals(item.path("kind").asText())){
+                card=item.path("id").asText();
+                assertThat(item.path("newCount").asLong()).isEqualTo(100);
+            }
+        }
+        assertThat(card).isNotNull();
+        for(int i=100;i<105;i++)personal.interaction(users[i],resource,false,true);
+        var batch=Map.of("snapshot",page.path("snapshot").asText(),"category","INTERACTION");
+        call(owner,body(post(NOTICES+"/read-all"),batch),200);
+        var unread=call(owner,get(NOTICES).param("status","UNREAD"),200);
+        assertThat(unread.path("total").asLong()).isOne();
+        assertThat(unread.path("items").get(0).path("newCount").asLong()).isEqualTo(5);
+        var seen=Map.of("seenVersion","100","seenCount",100);
+        assertThat(call(owner,body(put(NOTICES+"/"+card+"/read"),seen),200).path("newCount").asLong()).isEqualTo(5);
+        call(users[1],body(put(NOTICES+"/"+card+"/read"),seen),404);
+        call(owner,body(put(NOTICES+"/"+card+"/read"),Map.of("seenVersion","105","seenCount",105)),200);
+        personal.interaction(users[0],resource,false,false);
+        personal.interaction(users[0],resource,false,true);
+        assertThat(call(owner,get(NOTICES+"/unread-count"),200).path("count").asLong()).isZero();
+        long other=sql.insert("INSERT INTO user_notifications(user_id,event_key,kind,title,body) VALUES(?,'test-system','SYSTEM','system','system')",owner);
+        call(owner,body(post(NOTICES+"/batch-hide"),Map.of("ids",java.util.List.of(card,""+other))),400);
+        call(owner,get(NOTICES+"/"+card),200);
+        call(owner,body(post(NOTICES+"/batch-hide"),Map.of("ids",java.util.List.of(card))),200);
+        call(owner,get(NOTICES+"/"+card),404);
+    }
+
+    @Test void followerDayCountPrecedesPagination() throws Exception {
+        long owner=account("LEARNER");
+        for(int i=0;i<6;i++)personal.follow(account("LEARNER"),owner,true);
+        var result=call(owner,get(NOTICES).param("subcategory","FOLLOWS").param("pageSize","5").param("page","2"),200);
+        assertThat(result.path("items").size()).isOne();
+        assertThat(result.path("items").get(0).path("dayFollowCount").asInt()).isEqualTo(6);
+    }
+
+    @Test void mentionPriorityLikesAndFollowWindow() throws Exception {
+        long owner=account("LEARNER"),actor=account("LEARNER"),parent=account("LEARNER"),extra=account("LEARNER");
+        String resource=postIn(owner,section(),"互动测试","mention-post").path("id").asText();
+        String path="/posts/"+resource+"/comments";
+        String root=call(parent,create(path,Map.of("body","根评论"),"mention-root"),201).path("id").asText();
+        var marks=java.util.List.of(Map.of("userId",""+parent,"start",0,"end",4),Map.of("userId",""+extra,"start",5,"end",9));
+        var payload=Map.of("body","@学习者 @学习者 讨论","rootCommentId",root,"replyToCommentId",root,"mentions",marks);
+        var reply=call(actor,create(path,payload,"mention-reply"),201);
+        call(actor,create(path,payload,"mention-reply"),201);
+        assertThat(sql.count("SELECT COUNT(*) FROM user_notifications WHERE user_id=?",parent)).isOne();
+        assertThat(sql.count("SELECT COUNT(*) FROM user_notifications WHERE user_id=? AND kind='COMMENT_REPLY'",parent)).isOne();
+        assertThat(sql.count("SELECT COUNT(*) FROM user_notifications WHERE user_id=? AND kind='MENTION'",extra)).isOne();
+        assertThat(sql.count("SELECT COUNT(*) FROM user_notifications WHERE user_id=?",owner)).isOne();
+        var next=java.util.List.of(marks.get(1),Map.of("userId",""+owner,"start",10,"end",14));
+        call(actor,create("/comments/"+reply.path("id").asText()+"/revisions",Map.of("body","@学习者 @学习者 @学习者 补充",
+                "baseRevisionId",reply.path("revisionId").asText(),"lockVersion",reply.path("lockVersion").asInt(),"mentions",next),"edit-mention"),201);
+        assertThat(sql.count("SELECT COUNT(*) FROM user_notifications WHERE user_id=? AND kind='MENTION'",owner)).isOne();
+        assertThat(sql.count("SELECT COUNT(*) FROM user_notifications WHERE user_id=? AND kind='MENTION'",extra)).isOne();
+        var likes="/api/v1/comments/"+root+"/like";
+        call(parent,put(likes),400);
+        call(actor,put(likes),200);
+        assertThat(call(actor,put(likes),200).path("count").asLong()).isOne();
+        call(actor,delete(likes),200);
+        assertThat(call(parent,get(NOTICES).param("subcategory","REACTIONS"),200).path("total").asInt()).isZero();
+        call(actor,put(likes),200);
+        assertThat(call(parent,get(NOTICES).param("subcategory","REACTIONS").param("status","UNREAD"),200).path("total").asInt()).isZero();
+        personal.follow(actor,parent,true);
+        personal.follow(actor,parent,false);
+        personal.follow(actor,parent,true);
+        assertThat(call(parent,get(NOTICES).param("subcategory","FOLLOWS"),200).path("total").asInt()).isOne();
+        messaging.block(parent,actor,true);
+        call(actor,put(likes),403);
+        assertThat(call(parent,get(NOTICES),200).path("total").asInt()).isZero();
+        call(actor,create(path,Map.of("body","@学习者","mentions",java.util.List.of(marks.get(0))),"blocked-mention"),403);
+    }
+
+    @Test void mentionLimitsAndScopeAreEnforced() throws Exception {
+        long owner=account("LEARNER"),actor=account("LEARNER");
+        String resource=postIn(owner,section(),"限制测试","limited-post").path("id").asText();
+        var marks=new java.util.ArrayList<Map<String,Object>>();
+        for(int i=0;i<11;i++)marks.add(Map.of("userId",""+account("LEARNER"),"start",i*5,"end",i*5+4));
+        call(actor,create("/posts",Map.of("title","人数测试","sectionId",section(),"body","@学习者 ".repeat(11)+"测试","mentions",marks),"many-post"),400);
+        call(actor,create("/posts/"+resource+"/comments",Map.of("body","@学习者 ".repeat(6)+"测试","mentions",marks.subList(0,6)),"many-comment"),400);
+        call(owner,body(put(NOTICES+"/preferences"),Map.of("mentionScope","NOBODY","disabled",java.util.List.of())),200);
+        call(actor,create("/posts/"+resource+"/comments",Map.of("body","@学习者 测试","mentions",java.util.List.of(Map.of("userId",""+owner,"start",0,"end",4))),"no-mention"),403);
+    }
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate db;
     @Autowired ContentSupport sql;

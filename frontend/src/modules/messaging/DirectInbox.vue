@@ -89,7 +89,7 @@ onBeforeUnmount(()=>{ ++ticket; resetSearch() })
       <h1>消息中心</h1>
       <RouterLink to="/messages/chats" :class="{current:panel==='chats'}"><AccountIcon name="message"/>私信</RouterLink>
       <RouterLink to="/messages/requests" :class="{current:panel==='requests'}">消息请求 <b v-if="pending">{{ badge(summary?.requestCount ?? pending) }}</b></RouterLink>
-      <RouterLink to="/account/notifications"><AccountIcon name="bell"/>通知</RouterLink>
+      <RouterLink to="/messages/notifications"><AccountIcon name="bell"/>通知</RouterLink>
       <RouterLink to="/messages/settings" :class="{current:panel==='settings'}"><AccountIcon name="settings"/>设置</RouterLink>
     </nav>
     <aside v-if="panel==='chats'" class="dm-recent">

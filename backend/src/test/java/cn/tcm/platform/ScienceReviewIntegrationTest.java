@@ -28,6 +28,10 @@ class ScienceReviewIntegrationTest extends ScienceWorkflowFixtures {
         var r=submit(owner,ready(owner,"中医历史与文化人物文献介绍"));String task=task(r,"OPERATIONS");claim(operator,task);
         risk(operator,r,"LOW",200);decide(operator,task,"APPROVED",200);
         var v=call(as(owner,get("/api/v1/science/resources/"+r.path("id").asText())),200);
+        var inbox=call(as(owner,get("/api/v1/me/notifications").param("category","BUSINESS").param("subcategory","SCIENCE")),200);
+        assertThat(inbox.path("items").get(0).path("title").asText()).isEqualTo("科普运营审核通过");
+        assertThat(inbox.path("items").get(1).path("kind").asText()).isEqualTo("SCIENCE_SUBMITTED");
+        assertThat(inbox.toString()).doesNotContain("SCIENCE_PUBLISHED");
         assertThat(v.path("reviewState").asText()).isEqualTo("APPROVED");assertThat(v.path("professionalState").asText()).isEqualTo("NOT_REQUIRED");assertThat(v.path("publicationState").asText()).isEqualTo("DRAFT");
         assertThat(db.queryForObject("SELECT COUNT(*) FROM source_documents",Long.class)).isEqualTo(sources);
     }

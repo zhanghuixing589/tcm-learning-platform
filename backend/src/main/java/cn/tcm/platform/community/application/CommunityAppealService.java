@@ -31,6 +31,8 @@ public class CommunityAppealService {
    if(late){request=repository.createIntake(id,id(input.decisionId()),actor,reason,evidence,CommunitySourceHash.canonical(map("reason",reason,"evidence",evidence)),clock.now(),clock.reminder(clock.now()),clock.calendarSnapshot());repository.bump(id);}
    else {int round=((Number)c.get("appeal_rounds")).intValue()+1;request=repository.createAppeal(id,id(input.decisionId()),round,actor,reason,evidence,clock.now(),clock.reminder(clock.now()),clock.calendarSnapshot());repository.appealPending(id,round);}
    repository.event(id,actor,late?"LATE_INTAKE_REQUESTED":"APPEAL_SUBMITTED",null,id(input.decisionId()),late?null:request,late?request:null,null,map("priorCorrectionId",sid(c.get("reopened_correction_id"))),clock.now());
+   writer.resultNotice(actor,id,t.resource(),(late?"gov:late-receipt:":"gov:appeal-receipt:")+request,
+           late?"逾期受理申请已提交":"申诉已提交","可在处置记录查看进度。");
    repository.audit(actor,late?"GOVERNANCE_LATE_REQUEST":"GOVERNANCE_APPEAL","COMMUNITY_CASE",id);
    return new CommunityWriteGuard.Result(late?"GOV_INTAKE":"GOV_APPEAL",request,201);
   },r->repository.receipt(actor,r.kind(),r.id()));

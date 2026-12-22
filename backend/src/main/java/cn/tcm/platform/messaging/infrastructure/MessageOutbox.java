@@ -4,6 +4,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.*;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.*;
@@ -17,7 +18,12 @@ public class MessageOutbox {
     private final JdbcTemplate db;
     private final MessageRelay relay;
     public MessageOutbox(TransactionTemplate tx,JdbcTemplate db,MessageRelay relay) {
-        this.tx=tx; this.db=db; this.relay=relay;
+        // SKIP LOCKED skips records, but under REPEATABLE READ two workers can
+        // still hold conflicting gaps in ix_push_lease while moving rows to RUNNING.
+        this.tx=new TransactionTemplate(Objects.requireNonNull(tx.getTransactionManager()),tx);
+        this.tx.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+        this.db=db;
+        this.relay=relay;
     }
 
     public Lease claim(Long owner) {

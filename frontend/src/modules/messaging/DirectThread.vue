@@ -19,6 +19,9 @@ const length = computed(()=>Array.from(draft.value.trim()).length)
 const date = new Intl.DateTimeFormat('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})
 import {useRouter} from 'vue-router'
 import ChatForward from './ChatForward.vue'
+import SharePicker from './SharePicker.vue'
+import SharePreview from './SharePreview.vue'
+import {shareLabels} from './directApi'
 import ChatImage from './ChatImage.vue'
 import ChatText from './ChatText.vue'
 import {saveDraft,draftFor} from './drafts'
@@ -63,6 +66,41 @@ function select(id:string,single=false){
   else if(selected.value.includes(id))selected.value=selected.value.filter(v=>v!==id)
   else if(selected.value.length<20)selected.value.push(id)
 }
+function openShare(m:Message){
+  void perform(async()=>{
+    const current=generation
+    try {
+      const card=await directApi.card(props.id,m.id)
+      if(!live || current!==generation)return
+      m.share=card
+      if(!card.targetId || !card.targetType)return
+      const routes={HERB:'/knowledge/',FORMULA:'/knowledge/',CONCEPT:'/knowledge/',SCIENCE:'/science/resources/',
+        CIRCLE:'/community/circles/',POST:'/community/posts/',USER:'/users/'}
+      const path=routes[card.targetType]+card.targetId
+      await router.push(card.targetType==='SCIENCE' ? {path,query:{revisionId:card.targetVersionId}} : path)
+    } catch(e){
+      m.share=null
+      throw e
+    }
+  })
+}
+function refreshShares(){
+  if(hits.value?.some(m=>m.messageType==='SHARE'))hits.value=undefined
+  if(!history.value?.items.some(m=>m.messageType==='SHARE'))return
+  if(document.hidden){
+    for(const m of history.value.items)if(m.messageType==='SHARE')m.share=null
+    return
+  }
+  void perform(()=>read(false,true))
+}
+onMounted(()=>{
+  window.addEventListener('focus',refreshShares)
+  document.addEventListener('visibilitychange',refreshShares)
+})
+onBeforeUnmount(()=>{
+  window.removeEventListener('focus',refreshShares)
+  document.removeEventListener('visibilitychange',refreshShares)
+})
 function change(operation:()=>Promise<unknown>){
   more.value=false
   menu.value=''
@@ -263,12 +301,12 @@ function keydown(e: KeyboardEvent) {
     <section v-if="searching" class="dm-find">
       <form class="dm-tools" @submit.prevent="perform(()=>find())" @input="hits=undefined">
         <input type="search" placeholder="查找本会话" aria-label="查找本会话" v-model="filters.q">
-        <select v-model="filters.type" aria-label="消息类型"><option value="">全部</option><option value="TEXT">文字</option><option value="IMAGE">图片</option></select>
+        <select v-model="filters.type" aria-label="消息类型"><option value="">全部</option><option value="TEXT">文字</option><option value="IMAGE">图片</option><option value="SHARE">站内分享</option><option v-for="(label,key) in shareLabels" :key="key" :value="key">{{label}}</option></select>
         <input type="date" v-model="filters.from" aria-label="起始日期"><input type="date" v-model="filters.to" aria-label="结束日期">
         <button :disabled="busy">查找</button><button type="button" @click="searching=false">关闭</button>
       </form>
       <p v-if="hits && !hits.length" class="dm-note">未找到消息</p>
-      <button class="dm-hit" v-for="hit in hits" :key="hit.id" @click="locate(hit.id)">{{date.format(new Date(hit.createdAt))}} · {{hit.contentText??'[图片]'}}</button>
+      <button class="dm-hit" v-for="hit in hits" :key="hit.id" @click="locate(hit.id)">{{date.format(new Date(hit.createdAt))}} · {{hit.messageType==='SHARE' ? hit.share?.title??'该内容已失效' : hit.contentText??'[图片]'}}</button>
       <button v-if="hits?.length && hits.length%30===0" @click="perform(()=>find(true))">更多结果</button>
     </section>
     <div ref="list" class="dm-stream" aria-label="聊天记录">
@@ -285,6 +323,11 @@ function keydown(e: KeyboardEvent) {
           <div @contextmenu.prevent="menu=m.id" @touchstart.passive="hold(m.id)" @touchend="cancelHold" @touchmove="cancelHold" @touchcancel="cancelHold">
             <button v-if="m.quote" class="dm-quote" :disabled="!m.quote.id" @click="locate(m.quote.id)">{{m.quote.status==='RECALLED'?'原消息已撤回':m.quote.text??'原消息不可用'}}</button>
             <ChatImage v-if="m.attachmentId" :id="m.attachmentId"/>
+            <template v-else-if="m.messageType==='SHARE'">
+              <button v-if="m.share?.targetId" class="dm-card" :disabled="busy" @click="openShare(m)"><SharePreview :card="m.share"/></button>
+              <span v-else>该内容已失效</span>
+              <div v-if="m.share?.note"><ChatText :text="m.share.note"/></div>
+            </template>
             <ChatText v-else :text="m.contentText??''"/>
           </div>
           <button v-if="!selected.length" class="dm-dots" aria-label="消息操作" :aria-expanded="menu===m.id" @click="menu=menu===m.id?'':m.id">•••</button>
@@ -314,11 +357,12 @@ function keydown(e: KeyboardEvent) {
           <template v-if="!request">
             <input ref="picker" type="file" hidden accept="image/png,image/jpeg,image/webp" @change="pick(picker?.files?.[0])">
             <button type="button" :disabled="busy" @click="picker?.click()">图片</button>
+            <SharePicker v-if="thread.active" :conversation="id" @sent="change(async()=>{})"/>
             <button type="button" @click="searching=!searching">查找记录</button>
           </template>
           <template v-if="emoji"><button v-for="e in ['😊','👍','🌿','🙏','📚','❤️']" type="button" :key="e" :disabled="busy" @click="draft+=e;composer?.focus()">{{e}}</button></template>
         </nav>
-        <button v-if="quoted" type="button" class="dm-quote" :disabled="busy" @click="quote=''">取消引用 ×　{{quoted.contentText??'[图片]'}}</button>
+        <button v-if="quoted" type="button" class="dm-quote" :disabled="busy" @click="quote=''">取消引用 ×　{{quoted.messageType==='SHARE'?'[站内分享]':quoted.contentText??'[图片]'}}</button>
         <div v-if="preview"><img class="dm-preview" :src="preview" alt="图片预览"><button type="button" :disabled="busy" @click="discard">移除图片</button></div>
         <textarea v-show="!preview" @paste="paste" ref="composer" v-model="draft" :disabled="busy" rows="3" aria-label="输入消息" placeholder="输入消息，Shift + Enter 换行" @keydown="keydown"/>
         <div><small v-if="!preview">{{ length }} / {{ limit }}</small>

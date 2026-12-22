@@ -60,7 +60,14 @@ class CommunityDecisionIntegrationTest {
   assertThat(db.queryForObject("SELECT visibility_status FROM content_resources WHERE id=?",String.class,p.path("id").asText())).isEqualTo("PUBLISHED");
   assertThat(db.queryForObject("SELECT CAST(published_revision_id AS CHAR) FROM content_resources WHERE id=?",String.class,p.path("id").asText())).isEqualTo(p.path("revisionId").asText());
   assertThat(call(author,get("/api/v1/me/notifications"),200).path("total").asInt()).isEqualTo(1);
-  assertThat(call(reporter,get("/api/v1/me/notifications"),200).path("total").asInt()).isEqualTo(1);
+  var bound=db.queryForMap("SELECT author_notification_id,appeal_deadline FROM community_governance_decisions WHERE id=?",d.path("id").asText());
+  var opened=call(author,org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/me/notifications/"+bound.get("author_notification_id")+"/read"),200);
+  assertThat(java.time.Instant.parse(opened.path("appealDeadline").asText())).isEqualTo(java.time.Instant.parse(d.path("appealDeadline").asText()));
+  assertThat(db.queryForMap("SELECT author_notification_id,appeal_deadline FROM community_governance_decisions WHERE id=?",d.path("id").asText())).isEqualTo(bound);
+  var received=call(reporter,get("/api/v1/me/notifications"),200);
+  assertThat(received.path("total").asInt()).isEqualTo(2);
+  assertThat(received.path("items").get(0).path("kind").asText()).isEqualTo("COMMUNITY_REPORT_RESULT");
+  assertThat(received.path("items").get(1).path("kind").asText()).isEqualTo("REPORT_SUBMITTED");
   var own=call(reporter,get("/api/v1/me/community/cases/"+caseId),200);assertThat(own.toString()).doesNotContain("Internal evidence","Public body");assertThat(own.path("canAppeal").asBoolean()).isFalse();
   var authorCase=call(author,get("/api/v1/me/community/cases/"+caseId),200);assertThat(authorCase.path("observedRevisionId").asText()).isEqualTo(p.path("revisionId").asText());assertThat(authorCase.path("target").path("body").asText()).isEqualTo("Public body");
  }
@@ -144,6 +151,13 @@ class CommunityDecisionIntegrationTest {
   assertThat(db.queryForObject("SELECT COUNT(*) FROM user_notifications WHERE user_id=?",Integer.class,reviewer)).isZero();
   db.update("UPDATE community_appeals SET review_due_at=UTC_TIMESTAMP(3)-INTERVAL 1 DAY,calendar_snapshot='2026-12-01,2026-12-02,2026-12-03' WHERE id=?",aid);
   reminders.remind("community_appeals",Long.parseLong(aid),Long.parseLong(f.id()));reminders.remind("community_appeals",Long.parseLong(aid),Long.parseLong(f.id()));
+  var task=call(reviewer,get("/api/v1/me/notifications").param("subcategory","TASKS"),200).path("items").get(0);
+  assertThat(task.path("relativePath").asText()).isEqualTo("/community/governance/cases/"+f.id());
+  db.update("DELETE FROM sys_user_roles WHERE user_id=?",reviewer);
+  var hidden=call(reviewer,get("/api/v1/me/notifications/"+task.path("id").asText()),200);
+  assertThat(hidden.path("targetState").asText()).isEqualTo("UNAVAILABLE");
+  assertThat(hidden.path("relativePath").isNull()).isTrue();
+  assertThat(hidden.path("resourceId").isNull()).isTrue();
   assertThat(db.queryForObject("SELECT COUNT(*) FROM user_notifications WHERE user_id=?",Integer.class,reviewer)).isEqualTo(1);assertThat(db.queryForObject("SELECT status FROM community_appeals WHERE id=?",String.class,aid)).isEqualTo("PENDING");call(f.reporter(),get("/api/v1/posts/"+f.post().path("id").asText()),404);
  }
  @Test void missingEligibleReviewerKeepsPendingAndRecordsOneSignal()throws Exception{

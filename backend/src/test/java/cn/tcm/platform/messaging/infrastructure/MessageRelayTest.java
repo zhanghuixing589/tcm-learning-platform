@@ -41,7 +41,9 @@ class MessageRelayTest {
                 assertThatThrownBy(()->relay.store(grant)).isInstanceOfSatisfying(
                         cn.tcm.platform.common.ApiException.class, e->assertThat(e.status).isEqualTo(503));
                 var job=new MessageOutbox.Lease(1,"lease",new MessageRelay.Hint(1,"11","1","DM_NEW"));
-                var worker=spy(new MessageOutbox(null,null,relay));
+                var tx=new org.springframework.transaction.support.TransactionTemplate(
+                        mock(org.springframework.transaction.PlatformTransactionManager.class));
+                var worker=spy(new MessageOutbox(tx,null,relay));
                 doReturn(job,(MessageOutbox.Lease)null).when(worker).claim(null);
                 doReturn(true).when(worker).finish(eq(job),anyBoolean());
                 worker.deliver();

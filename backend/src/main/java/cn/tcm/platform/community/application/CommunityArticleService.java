@@ -1,5 +1,7 @@
 package cn.tcm.platform.community.application;
 
+import static cn.tcm.platform.operations.infrastructure.NotificationRepository.receipt;
+import cn.tcm.platform.messaging.application.Mentions;
 import cn.tcm.platform.account.api.PersonalCenterDtos.ArticleInput;
 import cn.tcm.platform.common.ApiException;
 import cn.tcm.platform.community.api.CommunityDtos.SectionRef;
@@ -115,22 +117,22 @@ public class CommunityArticleService {
         if (input.baseRevisionId() != null || input.lockVersion() != null)
             throw ApiException.invalid("新建草稿不接受版本锁");
         return create(actor, key, input.title(), input.body(), input.sourceFormat(), sectionId(input.sectionId()),
-                input.references() == null ? List.of() : input.references(), false, input.topicIds());
+                input.references() == null ? List.of() : input.references(), false, input.topicIds(),input.mentions());
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Map<String, Object> draftIdentity(long actor, String key, DraftIdentity input) {
-        return create(actor, key, input.title(), "", input.sourceFormat(), null, List.of(), true, null);
+        return create(actor, key, input.title(), "", input.sourceFormat(), null, List.of(), true, null,null);
     }
 
     private Map<String, Object> create(long actor, String key, String rawTitle, String rawBody, String rawFormat,
-                                       Long sectionId, List<CommunityReference> refs, boolean identityOnly, List<String> topicIds) {
+                                       Long sectionId, List<CommunityReference> refs, boolean identityOnly, List<String> topicIds,List<Mentions.Mark> mentions) {
         String body = CommunityTextValidator.lf(rawBody);
         String format = checkedFormat(rawFormat, "PLAIN_TEXT");
         String hash = CommunitySourceHash.canonicalTopics(map("title", rawTitle == null ? null : rawTitle.strip(),
                 "body", body, "sourceFormat", format, "sectionId", sectionId, "references", ordered(refs)), topicIds);
         return writes.executeLocked(actor, List.of(), identityOnly ? "ARTICLE_DRAFT_IDENTITY" : "ARTICLE_CREATE",
-                key, hash, "DRAFT_SAVE", () -> sql.require(actor, ARTICLE), gate -> {
+                key, Mentions.hash(hash,mentions), "DRAFT_SAVE", () -> sql.require(actor, ARTICLE), gate -> {
                     long section = sectionId == null ? articles.ensureLegacySection() : sectionId;
                     var hierarchy = sections.lockHierarchy(section);
                     if (sectionId != null) hierarchy.requireWritable();
@@ -142,6 +144,7 @@ public class CommunityArticleService {
                     gate.charge();
                     long resource = sql.insert("INSERT INTO content_resources(resource_type,owner_id) VALUES('ARTICLE',?)", actor);
                     long revision = insertRevision(actor, resource, 1, null, title, body);
+                    Mentions.save(sql,actor,"ARTICLE",resource,revision,body,mentions);
                     articles.setSection(resource, section, false);
                     saveSnapshot(resource, revision, section, title, body, format, policy, "NONE", refs);
                     topics.replace(revision, topicIds, null);
@@ -179,6 +182,7 @@ public class CommunityArticleService {
                     && !Objects.equals(target.publicSectionId(), section)) articles.setSection(resource, section, false);
             saveSnapshot(resource, revision, section, title, body, format, policy, "NONE", refs);
             topics.replace(revision, input.topicIds(), revision);
+            Mentions.save(sql,actor,"ARTICLE",resource,revision,body,input.mentions());
             bump(resource);
             return view(actor, articles.own(actor, resource), policy);
         });
@@ -231,7 +235,8 @@ public class CommunityArticleService {
             sql.db.update("UPDATE content_revisions SET body=?,revision_state='IN_REVIEW',submitted_at=UTC_TIMESTAMP(3) WHERE id=?",
                     body, revision);
             sql.db.update("INSERT INTO review_tasks(revision_id,submitted_by) VALUES(?,?)", revision, actor);
-            var risk = risks.check("ARTICLE", saved.title(), body);
+            receipt(sql.db,actor,"ARTICLE_SUBMITTED",revision,"社区文章已提交","可查看文章审核进度。","/account/articles/"+resource);
+        var risk = risks.check("ARTICLE", saved.title(), body);
             risks.record(actor,"ARTICLE",resource,revision,target.resource().get("published_revision_id")==null?null:number(target.resource().get("published_revision_id")),saved.title(),body,risk);
             if (risk.result().disposition().equals("HOLD")) sql.db.update("UPDATE content_resources SET candidate_revision_id=? WHERE id=?",revision,resource);
             sql.audit(actor, "ARTICLE_SUBMITTED", "ARTICLE", resource);
@@ -277,6 +282,11 @@ public class CommunityArticleService {
             references.validate(resource, body, saved.sourceFormat(), saved.references(), policy, false);
             gate.charge();
             long revision = insertRevision(actor, resource, saved.versionNo() + 1, revisionId(target), saved.title(), body);
+            sql.db.update("""
+                INSERT INTO content_mention_revisions(target_type,target_id,revision_id,mentioned_user_id,offsets)
+                SELECT target_type,target_id,?,mentioned_user_id,offsets FROM content_mention_revisions
+                WHERE target_type='ARTICLE' AND revision_id=?
+                """,revision,revisionId(target));
             if (target.publicSectionId() == null) articles.setSection(resource, target.sectionId(), false);
             saveSnapshot(resource, revision, target.sectionId(), saved.title(), body, saved.sourceFormat(), policy, "NONE", saved.references());
             topics.replace(revision, null, Long.parseLong(saved.revisionId()));
@@ -366,6 +376,7 @@ public class CommunityArticleService {
                     UPDATE content_resources SET published_revision_id=?,visibility_status='PUBLISHED',
                         published_at=COALESCE(published_at,UTC_TIMESTAMP(3)),lock_version=lock_version+1 WHERE id=?
                     """, revision, resource);
+            Mentions.publish(sql,resource,null,revision);
         } else {
             bump(resource);
         }

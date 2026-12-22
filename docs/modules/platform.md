@@ -1,5 +1,9 @@
 # 公共设施、运行与内部服务
 
+## D61 / M7
+
+NotificationController 提供接收端紧急列表、公告版本确认。NotificationRepository.receipt 由业务事务调用。通知不依赖私信功能开关。 见[消息契约](../../contracts/messaging.md)。
+
 ## D58 / M3
 
 沿用 directMessages 能力与原四个通知接口。V42 对旧通知写入补充本人同步和待投递记录，不复制正文。见[消息模块](messaging.md)。

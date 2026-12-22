@@ -1,5 +1,6 @@
 package cn.tcm.platform.community.application;
 
+import cn.tcm.platform.messaging.application.Mentions;
 import cn.tcm.platform.common.ApiException;
 import cn.tcm.platform.common.PageResult;
 import cn.tcm.platform.community.infrastructure.CommunityCommentRepository;
@@ -91,7 +92,7 @@ public class CommunityCommentService {
             participants.add(parent.authorId());
         }
         String hash = CommunitySourceHash.canonical(map("body", body, "rootCommentId", sid(rootId), "replyToCommentId", sid(parentId)));
-        return writes.executeLocked(actor, participants, "COMMENT_CREATE:" + resource, key, hash, "COMMENT_CREATE",
+        return writes.executeLocked(actor, participants, "COMMENT_CREATE:" + resource, key, Mentions.hash(hash,input.mentions()), "COMMENT_CREATE",
                 () -> sql.require(actor, POST), gate -> {
                     lockWritablePost(target);
                     if (root != null) lockAndValidateReply(resource, root, parent);
@@ -102,6 +103,7 @@ public class CommunityCommentService {
                     gate.charge();
                     long comment = comments.create(resource, actor, rootId, parentId);
                     long revision = comments.freeze(comment, 1, null, source, policy.id(), actor);
+                    Mentions.save(sql,actor,"COMMENT",comment,revision,source,input.mentions());
                     var risk=risks.comment(actor,comment,revision,null,source,false);
                     if(risk.held())return new CommunityWriteGuard.Result("RISK_COMMENT",risk.evaluation(),201);
                     comments.publish(comment, revision, false);
@@ -136,7 +138,7 @@ public class CommunityCommentService {
         Target target = posts.locate(located.resourceId());
         long recipient = located.parentId() == null ? target.ownerId() : comments.locate(located.parentId()).authorId();
         String hash = CommunitySourceHash.canonical(map("baseRevisionId", Long.toString(base), "lockVersion", input.lockVersion(), "body", body));
-        return writes.executeLocked(actor, List.of(target.ownerId(), recipient), "COMMENT_REVISE:" + id, key, hash, "PUBLIC_EDIT",
+        return writes.executeLocked(actor, List.of(target.ownerId(), recipient), "COMMENT_REVISE:" + id, key, Mentions.hash(hash,input.mentions()), "PUBLIC_EDIT",
                 () -> {
                     requireAuthor(actor, located);
                     sql.require(actor, POST);
@@ -158,6 +160,7 @@ public class CommunityCommentService {
                     int version = comments.nextVersion(id);
                     gate.charge();
                     long revision = comments.freeze(id, version, base, source, policy.id(), actor);
+                    Mentions.save(sql,actor,"COMMENT",id,revision,source,input.mentions());
                     var risk=risks.comment(actor,id,revision,comment.publishedRevisionId(),source,true);
                     if(risk.held())return new CommunityWriteGuard.Result("RISK_COMMENT",risk.evaluation(),201);
                     comments.publish(id, revision, true);

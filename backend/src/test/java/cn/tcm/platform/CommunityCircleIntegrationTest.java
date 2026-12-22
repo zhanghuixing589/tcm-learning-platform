@@ -100,6 +100,8 @@ class CommunityCircleIntegrationTest {
   for(long author:new long[]{owner,owner,a,a,b})fixturePost(author,circle);
   long suspended=fixturePost(a,circle);db.update("UPDATE content_resources SET visibility_status='SUSPENDED' WHERE id=?",suspended);fixturePost(actor("LEARNER",true),circle);
   due(circle);assertThat(evaluation.evaluate(Long.parseLong(circle))).isEqualTo("FORMAL");
+  assertThat(db.queryForList("SELECT user_id FROM user_notifications WHERE kind='CIRCLE_OBSERVATION' AND relative_path=?",Long.class,"/community/circles/"+circle))
+          .containsExactlyInAnyOrder(owner,a,b,c,d);
   var snapshot=json.readTree(db.queryForObject("SELECT snapshot FROM community_circle_evaluations WHERE circle_id=?",String.class,circle));assertThat(snapshot.path("members").size()).isEqualTo(5);assertThat(snapshot.path("establishedMembers").asInt()).isEqualTo(3);assertThat(snapshot.path("authors").size()).isEqualTo(3);assertThat(snapshot.path("posts").size()).isEqualTo(5);
   call(a,delete("/api/v1/community/circles/"+circle+"/membership"),200);assertThat(evaluation.evaluate(Long.parseLong(circle))).isEqualTo("NOT_DUE");var detail=call(owner,get("/api/v1/community/circles/"+circle),200);assertThat(detail.path("lifecycle").asText()).isEqualTo("FORMAL");assertThat(detail.toString()).doesNotContain("registeredAt","pendingCases","revisionId");
  }

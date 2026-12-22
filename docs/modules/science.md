@@ -1,5 +1,9 @@
 # 独立科普资源
 
+## D61 / M7
+
+ScienceReviewService 为运营审核任务写入投稿回执，区分运营及专业审核与正式发布。科普复核申请和结果跳转复核事项。专业分配及争议协调由 BusinessNotices 重查人员、资格和状态。 见[消息契约](../../contracts/messaging.md)。
+
 ## 全站搜索（2026-12-18）
 ScienceCenterView 按当前目录切换搜索提示和 BOOK、DOCUMENT 条件。全站结果按公开书目标题匹配，按指定修订进入资料概览，保留原阅读权限。
 

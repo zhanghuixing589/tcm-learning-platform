@@ -107,7 +107,7 @@ class MessagingMigrationTest {
     @Test void emptyDatabaseEnforcesMembershipSequenceRequestsAndPrivateDefaults() throws Exception {
         migrate(null);
         users();
-        assertThat(number("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1")).isEqualTo(43);
+        assertThat(number("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1")).isEqualTo(45);
         assertThat(ConversationPair.of(902,901)).isEqualTo(ConversationPair.of(901,902));
         assertThatIllegalArgumentException().isThrownBy(() -> ConversationPair.of(901,901));
         sql("INSERT INTO user_message_settings(user_id) VALUES(901)");

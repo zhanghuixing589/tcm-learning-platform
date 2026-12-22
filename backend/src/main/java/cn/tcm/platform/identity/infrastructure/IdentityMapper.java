@@ -7,6 +7,12 @@ import java.util.List;
 
 @Mapper
 public interface IdentityMapper extends BaseMapper<UserAccount> {
+    @Insert("""
+        INSERT INTO user_notifications(user_id,event_key,kind,title,body,relative_path)
+        VALUES(#{user},#{event},#{kind},#{title},#{body},#{path}) ON DUPLICATE KEY UPDATE id=id
+        """)
+    void notice(@Param("user")long user,@Param("event")String event,@Param("kind")String kind,
+                @Param("title")String title,@Param("body")String body,@Param("path")String path);
     @Select("SELECT * FROM sys_users WHERE username=#{username}") UserAccount byUsername(String username);
     @Select("SELECT * FROM sys_users WHERE id=#{id} FOR UPDATE") UserAccount lockUser(long id);
     @Select("SELECT r.code FROM sys_roles r JOIN sys_user_roles ur ON ur.role_id=r.id WHERE ur.user_id=#{id} ORDER BY r.id") List<String> roles(long id);

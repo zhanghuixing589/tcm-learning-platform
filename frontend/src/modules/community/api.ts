@@ -53,6 +53,11 @@ export const communityApi = {
   commentPosition: (id: string, comment: string) =>
     get<{rootId:string;rootPage:number;replyPage:number|null}>(posts + "/" + id + "/comments/" + comment + "/position"),
   comments: (id: string, page: number, rootId?: string) => get<Page<Comment>>(posts + "/" + id + "/comments", { page, rootId }),
+  likeComment:async(id:string,active:boolean)=>{
+    const url='/comments/'+id+'/like'
+    type Result=Envelope<NonNullable<Comment['likes']>>
+    return (await (active?api.http.put<Result>(url):api.http.delete<Result>(url))).data.data
+  },
   createComment: (id: string, input: CommentCreate, command: CommandHeaders) =>
     post<Comment>(posts + "/" + id + "/comments", input, command),
   editComment: (id: string, input: CommentEdit, command: CommandHeaders) =>

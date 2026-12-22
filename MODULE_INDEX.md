@@ -1,5 +1,21 @@
 # 模块索引
 
+## 消息中心 M7（2026-12-22）
+
+- [模块](docs/modules/messaging.md) · [接口](contracts/messaging.md) · [验收](docs/workflow/tasks/2026-12-22-messaging-m7.md)。身份、专业授权、知识、科普、来源、社区 → user_notifications → JdbcNotificationInbox / BusinessNotices → NotificationsView / NoticeCard / UrgentNotice。
+- V45 增加公告版本及撤回字段、notification_acknowledgements。NotificationController 和 InboxCommands 增加紧急列表与本人确认。重点回归 GovernanceNotificationIntegrationTest、CommunityDecisionIntegrationTest、ScienceReviewIntegrationTest、MessagingMigrationTest、Notifications.test.ts、DirectMessageBrowserTest。
+
+## 消息中心 M6（2026-12-22）
+
+- [互动中心](docs/modules/messaging.md) · [接口](contracts/messaging.md) · [验收](docs/workflow/tasks/2026-12-22-messaging-m6.md)。社区发布、审核和个人中心互动 → Mentions / InteractionEvents → JdbcNotificationInbox / InboxCommands → NotificationBell / NotificationsView。
+- V44 新增 notification_events、notification_aggregates、notification_aggregate_items、community_comment_likes、content_mention_revisions、content_mentions、notification_mutes。回归入口为 CommunityWorkflowIntegrationTest、CommunityRiskReviewIntegrationTest、CommunityConcurrencyTest、Notifications.test.ts、mentions.test.ts 和 DirectMessageBrowserTest。
+
+## 消息中心 M5（2026-12-22）
+
+MessageOutbox.claim 领取事务隔离级别调整，复查 MessageRelayTest 和 DirectMessageIntegrationTest。
+
+[站内分享](docs/modules/messaging.md) · [接口](contracts/messaging.md) · [验收](docs/workflow/tasks/2026-12-22-messaging-m5.md)。messaging/infrastructure/ShareCatalog 读取 content、knowledge、source、science、community、identity、account 公开数据和本人记录，DirectMessages 复用 V39 dm_message_shares。前端 messaging/{SharePicker,SharePreview,DirectThread,directApi}，入口 KnowledgeDetailView、ScienceOverviewView、CommunityReader、CircleDetailView、PublicProfileView。沿用 DirectMessageIntegrationTest、DirectView.test.ts、DirectMessageBrowserTest 和 messaging-m2.cjs。messaging 与契约仍选全模块回归。
+
 ## D59 消息中心 M4（2026-12-21）
 
 [模块说明](docs/modules/messaging.md) · [接口](contracts/messaging.md) · [实施与验收](docs/workflow/tasks/2026-12-21-messaging-m4.md)。J/messaging/api/DirectMessageController、application/{DirectMessageTypes,DirectMessageService,ChatActions,ChatImages,ChatExpiry}、infrastructure/{DirectConversations,DirectMessages}。V43 扩展 dm_attachments、dm_messages、dm_command_receipts。F/modules/messaging/{DirectThread,DirectInbox,ChatImage,ChatForward,ChatText}.vue、directApi.ts、drafts.ts、messages.css。测试沿用 DirectMessageIntegrationTest、DirectMessageBrowserTest、MessagingMigrationTest、DirectView.test.ts 和 e2e/messaging-m2.cjs。

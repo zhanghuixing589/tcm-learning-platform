@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import MentionMenu from '../messaging/MentionMenu.vue'
+import {useMentions} from '../messaging/mentions'
+
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { isAxiosError } from "axios";
@@ -202,7 +205,9 @@ async function save() {
   }
   const current = article.value;
   const context = contextVersion;
+  if(marksLoading.value || marksError.value)return;
   const input: ArticleInput = {
+    ...mentionPayload(),
     title: form.title, body: form.body, sourceFormat: form.sourceFormat, topicIds: form.topics.map(topic => topic.id),
     ...(form.sectionId && canSelectSection.value ? { sectionId: form.sectionId } : {}),
     ...(!current || referencesChanged.value ? { references: form.references } : {}),
@@ -312,6 +317,7 @@ async function updateQuota(value: Quota, refreshed: boolean) {
 
 watch(() => route.params.articleId, load, { immediate: true });
 onBeforeUnmount(() => { contextVersion++; requests.invalidate(); });
+const {marks,payload:mentionPayload,loading:marksLoading,error:marksError}=useMentions('ARTICLE',()=>form.body,()=>article.value?.latestRevision.revisionId)
 </script>
 
 <template>
@@ -372,6 +378,8 @@ onBeforeUnmount(() => { contextVersion++; requests.invalidate(); });
         <p class="muted">标题 {{ characterCount(form.title) }}<template v-if="policy"> / {{ policy.config.maxTitleChars }}</template> 字符。文章草稿保存到服务器，离开前请点击“保存草稿”。</p>
         <TopicSelector v-model="form.topics" :disabled="!editable || busy" />
         <MarkdownEditor id="article-body" v-model="form.body" :source-format="form.sourceFormat" :references="form.references" :policy="policy" :context="String(route.params.articleId)" :readonly="!editable || busy" describedby="article-count" :invalid="overLimit" />
+        <MentionMenu input-id="article-body" :max="10" v-model:marks="marks"/>
+        <small v-if="marksLoading">正在恢复提及…</small><p v-if="marksError" role="alert">{{marksError}}</p>
         <p id="article-count" :class="overLimit ? 'community-over-limit' : 'muted'">
           {{ count }}<template v-if="quota"> / {{ quota.bodyCharLimit }}</template> 字符
           <span v-if="overLimit">，已超出当前额度。全文仍保留在编辑器中。</span>

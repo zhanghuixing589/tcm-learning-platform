@@ -1,6 +1,7 @@
 package cn.tcm.platform.account.api;
 
 import cn.tcm.platform.community.application.CommunityReference;
+import cn.tcm.platform.messaging.application.Mentions;
 import java.util.List;
 
 public final class PersonalCenterDtos {
@@ -12,5 +13,5 @@ public final class PersonalCenterDtos {
                               String ownerId,String ownerNickname,String sourceName,String visibilityStatus,String revisionState,String revisionId,
                               long likeCount,long bookmarkCount) {}
     public record ArticleInput(String title, String body, String sourceFormat, String sectionId,
-                               List<CommunityReference> references, String baseRevisionId, Integer lockVersion, List<String> topicIds) {}
+                               List<CommunityReference> references, String baseRevisionId, Integer lockVersion, List<String> topicIds,List<Mentions.Mark> mentions) {}
 }

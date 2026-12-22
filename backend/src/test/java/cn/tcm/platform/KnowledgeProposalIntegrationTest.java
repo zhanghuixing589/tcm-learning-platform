@@ -87,6 +87,9 @@ class KnowledgeProposalIntegrationTest {
         c.db.update("DELETE a FROM async_job_attempts a JOIN async_jobs j ON j.id=a.job_id JOIN content_revisions v ON v.id=j.revision_id WHERE v.resource_id=?",f.resource());c.db.update("DELETE j FROM async_jobs j JOIN content_revisions v ON v.id=j.revision_id WHERE v.resource_id=?",f.resource());
         for(String table:List.of("revision_tags","herb_profiles","formula_profiles","knowledge_revision_aliases","knowledge_revision_names","revision_evidence"))c.db.update("DELETE child FROM "+table+" child JOIN content_revisions v ON v.id=child.revision_id WHERE v.resource_id=?",f.resource());
         c.db.update("DELETE FROM knowledge_aliases WHERE knowledge_resource_id=?",f.resource());c.db.update("DELETE FROM knowledge_entries WHERE resource_id=?",f.resource());for(var v:c.db.queryForList("SELECT id FROM content_revisions WHERE resource_id=? ORDER BY version_no DESC",f.resource()))c.db.update("DELETE FROM content_revisions WHERE id=?",v.get("id"));c.db.update("DELETE FROM content_resources WHERE id=?",f.resource());c.db.update("DELETE FROM source_documents WHERE id=?",f.document());
-        for(long user:List.of(f.owner(),f.contributor(),f.other(),f.reviewer())){c.db.update("DELETE FROM sys_audit_logs WHERE actor_id=?",user);c.db.update("DELETE FROM sys_user_roles WHERE user_id=?",user);ProfessionalReviewFixtures.cleanupUser(c.db,user);c.db.update("DELETE FROM sys_users WHERE id=?",user);}
+        for(long user:List.of(f.owner(),f.contributor(),f.other(),f.reviewer())){c.db.update("DELETE FROM sys_audit_logs WHERE actor_id=?",user);c.db.update("DELETE FROM sys_user_roles WHERE user_id=?",user);ProfessionalReviewFixtures.cleanupUser(c.db,user);
+            c.db.update("DELETE FROM user_notifications WHERE user_id=?",user);
+            NotificationSyncFixtures.clear(c.db,user);
+            c.db.update("DELETE FROM sys_users WHERE id=?",user);}
     }
 }

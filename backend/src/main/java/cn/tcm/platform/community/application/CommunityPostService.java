@@ -1,5 +1,6 @@
 package cn.tcm.platform.community.application;
 
+import cn.tcm.platform.messaging.application.Mentions;
 import cn.tcm.platform.common.ApiException;
 import cn.tcm.platform.common.PageResult;
 import cn.tcm.platform.community.infrastructure.CommunityPostRepository;
@@ -78,7 +79,7 @@ public class CommunityPostService {
         String format = input.sourceFormat() == null ? "MARKDOWN" : input.sourceFormat();
         String hash = CommunitySourceHash.canonicalTopics(map("sectionId", Long.toString(section), "title", input.title(),
                 "body", requestedBody, "sourceFormat", format,"circleId",sid(circle)), input.topicIds());
-        return writes.executeLocked(actor, List.of(), "POST_CREATE", key, hash, "POST_CREATE",
+        return writes.executeLocked(actor, List.of(), "POST_CREATE", key, Mentions.hash(hash,input.mentions()), "POST_CREATE",
                 () -> sql.require(actor, POST), gate -> {
                     if(circle!=null)circles.writable(circle);
                     sections.lockHierarchy(section).requireWritable();
@@ -90,12 +91,14 @@ public class CommunityPostService {
                     sql.db.update("INSERT INTO community_post_profiles(resource_id,section_id,circle_id) VALUES(?,?,?)", resource, section,circle);
                     long revision = freeze(actor, resource, 1, null, section, title, body, format, policy.id(), null);
                     topics.replace(revision, input.topicIds(), null);
+                    Mentions.save(sql,actor,"POST",resource,revision,body,input.mentions());
                     var risk=risks.post(actor,resource,revision,null,title,body,false);
                     if(risk.held())return new CommunityWriteGuard.Result("RISK_POST",risk.evaluation(),201);
                     sql.db.update("""
                             UPDATE content_resources SET visibility_status='PUBLISHED',published_revision_id=?,published_at=UTC_TIMESTAMP(3)
                             WHERE id=?
                             """, revision, resource);
+                    Mentions.publish(sql,resource,null,revision);
                     sql.audit(actor, "POST_PUBLISHED", "POST", resource);
                     return new CommunityWriteGuard.Result("RISK_POST", risk.evaluation(), 201);
                 }, result -> {
@@ -110,7 +113,7 @@ public class CommunityPostService {
         String requestedBody = CommunityTextValidator.lf(input.body());
         String hash = CommunitySourceHash.canonicalTopics(map("baseRevisionId", Long.toString(base), "lockVersion", input.lockVersion(),
                 "title", input.title(), "body", requestedBody, "changeNote", input.changeNote()), input.topicIds());
-        return writes.executeLocked(actor, List.of(), "POST_REVISE:" + resource, key, hash, "PUBLIC_EDIT",
+        return writes.executeLocked(actor, List.of(), "POST_REVISE:" + resource, key, Mentions.hash(hash,input.mentions()), "PUBLIC_EDIT",
                 () -> {
                     posts.own(actor, resource);
                     sql.require(actor, POST);
@@ -139,10 +142,12 @@ public class CommunityPostService {
                     long revision = freeze(actor, resource, intValue(latest.get("version_no")) + 1, base, target.sectionId(),
                             title, body, format, policyId, note);
                     topics.replace(revision, input.topicIds(), base);
+                    Mentions.save(sql,actor,"POST",resource,revision,body,input.mentions());
                     var risk=risks.post(actor,resource,revision,post.publishedRevisionId(),title,body,true);
                     if(risk.held())return new CommunityWriteGuard.Result("RISK_POST",risk.evaluation(),201);
                     sql.db.update("UPDATE content_resources SET published_revision_id=?,visibility_status='PUBLISHED',published_at=COALESCE(published_at,UTC_TIMESTAMP(3)),lock_version=lock_version+1 WHERE id=?", revision, resource);
                     sql.db.update("UPDATE community_post_profiles SET public_edited_at=CASE WHEN ? IS NULL THEN public_edited_at ELSE UTC_TIMESTAMP(3) END WHERE resource_id=?",post.publishedRevisionId(),resource);
+                    Mentions.publish(sql,resource,null,revision);
                     sql.audit(actor, "POST_REVISED", "POST", resource);
                     return new CommunityWriteGuard.Result("RISK_POST", risk.evaluation(), 201);
                 }, result -> result.kind().equals("RISK_POST")?risks.postReceipt(actor,result.id()):posts.writtenRevision(grantee(actor), resource, result.id()));

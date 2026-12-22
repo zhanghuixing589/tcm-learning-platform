@@ -1,5 +1,9 @@
 # 公共内容、版本与审核
 
+## D61 / M7
+
+ReviewService 保留原 review:{taskId} 和 REVIEW_RESULT，按来源准入、知识、修订提案、社区文章区分审核结果。科普发布继续由独立流程通知。 见[消息契约](../../contracts/messaging.md)。
+
 ## 全站搜索（2026-12-18）
 SearchService 以同一只读事务聚合六类轻量结果，计数与列表复用相同条件。依赖 PublishedResourceAccess、PublishedKnowledge、ScienceVisibility、knowledge_revision_names、knowledge_revision_aliases、revision_tags、content_tags 及 sys_users。搜索不触发浏览、收藏或问答。详见 ../../contracts/search.md。
 

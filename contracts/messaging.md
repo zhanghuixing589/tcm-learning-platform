@@ -1,4 +1,47 @@
-# D58 · 私信与实时同步接口
+# 消息中心接口
+
+## D61 · M7 系统与业务通知
+
+沿用 M6 的认证、路径前缀、十进制字符串 ID 及 UTC 时间格式。通知不要求启用私信。
+
+|方法与路径|契约|
+|---|---|
+|GET /me/notifications|SYSTEM 子类为 ANNOUNCEMENTS、SECURITY、IDENTITY、PLATFORM。BUSINESS 子类为 KNOWLEDGE、SCIENCE、SOURCES、COMMUNITY、GOVERNANCE、TASKS。优先级 URGENT、IMPORTANT、NORMAL 依次排序，同级按最近时间和 ID 倒序。|
+|GET /me/notifications/{id}、PUT /me/notifications/{id}/read|列表与详情均重查任务资格，失权或任务结束时返回 UNAVAILABLE，清除正文、链接及资源标识并给出中性提示。处置作者可见原 appealDeadline。标读不改变申诉截止时间。|
+|GET /me/notifications/urgent|取本人有效、未撤回的紧急维护 EMERGENCY_MAINTENANCE 和重大安全风险 MAJOR_SECURITY_RISK，最近 10 条。已读但仍需确认的公告保留，已确认的不返回。|
+|POST /me/notifications/{id}/acknowledge|请求体 `{"announcementVersionId":"901"}`，返回本人当前通知及 acknowledgedAt。首次同时标读，同版本重放返回原确认时间。无效 ID 为 400，未登录 401，非本人、隐藏、过期为 404，版本冲突、撤回、无需确认或非系统通知为 409。|
+
+- 公告可带 requiresAck、announcementVersionId、correctionOfVersionId、acknowledgedAt。更正投递使用新行，旧确认不继承。撤回仅返回 WITHDRAWN 和中性提示。关闭弹窗、单条或批量已读均不写确认。
+- 保留 REVIEW_RESULT 以及旧稿件、正式版本入口。科普 SCIENCE_SUBMITTED、REVIEW_RESULT、SCIENCE_PUBLISHED 分别代表提交、审核决定和正式发布，SCIENCE_REVIEW_RESULT 不代表 SCIENCE_RESTORED。案件跳转到本人记录，专业分配与社区待办按当前权限定位。
+- 以上为接收端契约。M10 才处理运营发布与补投。
+
+## D60 · M6 互动中心
+
+以下路径均以 `/api/v1` 为前缀，需要登录，ID、版本及快照按十进制字符串传递。
+
+|方法与路径|请求与返回|
+|---|---|
+|GET /me/notifications|status 为 ALL、READ 或 UNREAD，page 默认 1，pageSize 默认 20。category 支持 ALL、INTERACTION、SYSTEM、BUSINESS。互动 subcategory 支持 COMMENTS、REACTIONS、FOLLOWS、MENTIONS。分页附 snapshot，关注项 dayFollowCount 为筛选后北京时间当日人数。|
+|GET /me/notifications/{id}、GET /me/notifications/unread-count|本人详情、未读卡数。预览不标读。互动按可见性返回 preview、targetState 和 relativePath。收藏聚合只给出计数，不返回 actor 或 actors。|
+|PUT /me/notifications/{id}/read|提交 seenVersion 对应 eventVersion，聚合另带 seenCount 对应 activeCount。返回最新详情。按版本确认，后续新增保留未读，旧客户端空请求体兼容。|
+|POST /me/notifications/read-all|传列表 snapshot，可选 category 和 subcategory。仅确认快照范围。|
+|POST /me/notifications/batch-hide|ids 为 1 至 100 个本人通知 ID，仅可隐藏普通且无需确认的互动。与批量已读均返回 updatedCount 和 count。|
+|GET、PUT /me/notifications/preferences|mentionScope 取 EVERYONE、FOLLOWING、MUTUAL、NOBODY。disabled 可含 COMMENTS、LIKES、BOOKMARKS、FOLLOWS、MENTIONS。返回另含 muted 资源 ID。|
+|PUT、DELETE /me/notifications/mutes/{resource}|屏蔽或恢复作品提醒，返回当前偏好。|
+|PUT、DELETE /comments/{comment}/like|幂等点赞或取消，返回 count、liked、canLike。评论列表字段为 likes。仅可操作公开可见的他人评论，双向拉黑禁止。|
+|GET /me/mentions?q=、GET /me/mentions/{type}/{revision}|候选最多 20 项，过滤范围、拉黑和本人。后者用于作者恢复版本提及位置。|
+
+帖子、文章、评论的写入可附 `mentions: [{userId,start,end}]`。以 LF 规范化的正文 UTF-16 下标计算，左闭右开，有序且不重叠，必须匹配所选用户的 @昵称。正文最多 10 人，评论 5 人。纯文本不触发。发布前不发通知，直接回复优先于同一接收人的提及。赞、收藏按日及目标聚合，撤销归零隐藏，同日恢复不重复提醒。
+
+## M5 站内分享
+
+以下路径相对 /api/v1/me，继承 M2 登录、开关、错误信封和幂等约定。ID 为正十进制字符串。仅支持 HERB、FORMULA、CONCEPT、SCIENCE、POST、CIRCLE、USER。
+
+- GET /messages/share-targets 使用 source（ALL 默认，BOOKMARK、HISTORY、MINE）、type（缺省全部）、q（名称或标题，最多 100 字符）、page（默认 1，每页 20）。返回 Card 数组。收藏读取本人资源收藏，最近浏览读取本人资源历史及科普阅读进度。我的发布按资源所有者、科普提交者或圈子创建者过滤。没有记录的来源不返回该类型。
+- GET /messages/share-recipients 使用 q（昵称，最多 100 字符）、page（默认 1）。无搜索词按最近活动列出，搜索可找到隐藏的正常会话。返回 items（Conversation 数组）、hasMore。每页扫描 20 个正常会话，再过滤当前不可发送的对象，空页仍可能有下一页。
+- POST /conversations/{id}/messages 沿用 Idempotency-Key 和 clientMessageId。messageType 为 SHARE，share 只提交 targetType、targetId、可选 targetVersionId 和 note。附言沿用普通文字规范，空白视为无附言。可选同会话 replyToMessageId，不混用 contentText 或 attachmentId。仅已正常交谈且当前允许发送的双方可分享。无权发信 403，不可见目标 404，修订不符或幂等冲突 409，格式错误 400，限额 429。相同目标按类型及 ID 计同内容额度。
+- Message.share 与 GET /conversations/{thread}/messages/{message}/share 的 Card 包含 targetType、targetId、targetVersionId、title、summary、cover、updated、note。始终重新解析正式版本。失效时除附言外所有字符串为空值，updated 为 false。撤回不返回卡片或附言。打开前使用 GET 复核消息可见性和目标，按类型进入原详情。科普指定当次公开修订，防止投稿者进入草稿。
+- GET /messages/search 的 type 增加 SHARE 和上述七类。关键词匹配附言或实时公开标题，引用只显示通用分享标识。转发逐项复核，使用最新公开版本。无新增 WebSocket 载荷、通知正文或已读回执。
 
 ## M4 聊天体验 · D59
 
@@ -72,4 +115,4 @@ Send 为 clientMessageId、messageType=TEXT、contentText。Message 为 id、con
 - 拉黑原子解除双方关注、终止待处理请求、隐藏可验证来源的既有评论与回复通知。阻止私信、关注以及直接评论或回复。修订和审核放行时重新检查互动权限，限制期间不可放行。双方任一方向仍有拉黑时限制继续有效。历史保留，公开内容继续沿原可见性判断。
 - 400 输入无效；401 登录失效；403 当前不可发送或不可互动；404 非本人的会话或请求；409 旧版本、幂等冲突、需先处理请求；429 限流。禁止通过错误消息泄露拉黑方向或拒绝原因。
 
-推送与未读按上文 M3 实施。撤回、清空、置顶和附件见 M4，站内卡片留待 M5。M9 的处罚和证据授权尚未接入，不据此对公众全面开放。
+推送与未读按上文 M3 实施。撤回、清空、置顶和附件见 M4，站内卡片见 M5。M9 的处罚和证据授权尚未接入，不据此对公众全面开放。

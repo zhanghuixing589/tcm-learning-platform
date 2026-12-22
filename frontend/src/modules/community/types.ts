@@ -125,6 +125,7 @@ export interface PostQuery {
   pageSize?: number;
 }
 export interface PostCreate {
+  mentions?:import('../messaging/mentions').Mark[];
   circleId?: string;
   topicIds?: string[];
   title: string;
@@ -137,6 +138,7 @@ export interface RevisionLock {
   lockVersion: number;
 }
 export interface PostEdit extends RevisionLock {
+  mentions?:import('../messaging/mentions').Mark[];
   topicIds?: string[];
   title: string;
   body: string;
@@ -192,6 +194,7 @@ export interface RevisionDiff {
 }
 
 export interface Comment {
+  likes?: {count:number;liked:boolean;canLike:boolean};
   id: string;
   resourceId: string;
   rootCommentId: string | null;
@@ -211,11 +214,13 @@ export interface Comment {
   capabilities: { canReply: boolean; canEdit: boolean; canDelete: boolean };
 }
 export interface CommentCreate {
+  mentions?:import('../messaging/mentions').Mark[];
   body: string;
   rootCommentId?: string;
   replyToCommentId?: string;
 }
 export interface CommentEdit extends RevisionLock {
+  mentions?:import('../messaging/mentions').Mark[];
   body: string;
 }
 
@@ -283,6 +288,7 @@ export interface Article {
   };
 }
 export interface ArticleInput {
+  mentions?:import('../messaging/mentions').Mark[];
   topicIds?: string[];
   title: string;
   body: string;

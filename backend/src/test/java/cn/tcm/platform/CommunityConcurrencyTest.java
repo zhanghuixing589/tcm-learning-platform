@@ -716,6 +716,12 @@ class CommunityConcurrencyTest {
             for (long post : db.queryForList("SELECT id FROM content_resources WHERE owner_id=?", Long.class, account)) {
                 db.update("UPDATE content_resources SET visibility_status='DRAFT',published_revision_id=NULL,candidate_revision_id=NULL WHERE id=?", post);
                 db.update("DELETE FROM user_notifications WHERE resource_id=?", post);
+                db.update("""
+                    DELETE i FROM notification_aggregate_items i JOIN notification_aggregates g ON g.id=i.aggregate_id
+                    WHERE g.recipient_id=? AND g.target_type='RESOURCE' AND g.target_id=?
+                    """,account,post);
+                db.update("DELETE FROM notification_aggregates WHERE recipient_id=? AND target_type='RESOURCE' AND target_id=?",account,post);
+                db.update("DELETE FROM notification_events WHERE recipient_id=? AND target_type='RESOURCE' AND target_id=?",account,post);
                 // Only evaluations belonging to this test's own resources; delete children before immutable versions.
                 for(long evaluation:db.queryForList("SELECT id FROM community_risk_evaluations WHERE resource_id=? ORDER BY generation DESC,id DESC",Long.class,post)){
                     db.update("DELETE FROM community_risk_events WHERE evaluation_id=?",evaluation);
@@ -750,6 +756,7 @@ class CommunityConcurrencyTest {
             db.update("DELETE FROM sys_user_roles WHERE user_id=?", account);
         }
         for (long account : accounts) {
+            db.update("DELETE FROM user_notifications WHERE user_id=?", account);
             NotificationSyncFixtures.clear(db,account);
             db.update("DELETE FROM sys_users WHERE id=?", account);
         }

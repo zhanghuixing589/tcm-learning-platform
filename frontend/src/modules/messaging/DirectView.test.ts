@@ -1,11 +1,12 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { DOMWrapper, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { ref } from 'vue'
 import { createPinia } from 'pinia'
 import { useSessionStore } from '../../shared/stores/session'
 import type { User } from '../../shared/api/types'
-import { directApi, type History } from './directApi'
+import { directApi, type History, type ShareType } from './directApi'
+import SharePicker from './SharePicker.vue'
 import DirectView from './DirectView.vue'
 
 const enabled = ref<boolean|null>(true)
@@ -22,7 +23,7 @@ async function mountInbox(path='/messages/chats/10') {
   const pinia=createPinia(), session=useSessionStore(pinia)
   session.user={id:'1'} as User
   const router=createRouter({history:createMemoryHistory(),routes:[
-    '/messages/chats/:conversationId?','/messages/requests','/messages/settings','/account/notifications','/users/:id',
+    '/messages/chats/:conversationId?','/messages/requests','/messages/settings','/account/notifications','/users/:id','/knowledge/:id','/community/posts/:id','/community/circles/:id','/science/resources/:id',
   ].map(path=>({path,component:DirectView}))})
   await router.push(path)
   await router.isReady()
@@ -31,7 +32,7 @@ async function mountInbox(path='/messages/chats/10') {
   const wrapper=mount(DirectView,{global:{plugins:[router,pinia]}})
   wrappers.push(wrapper)
   await flushPromises()
-  return {wrapper,session}
+  return {wrapper,session,router}
 }
 
 it('does not request private data when the capability is off',async()=>{
@@ -120,3 +121,69 @@ it('saves scope by version and restores the previous value on failure',async()=>
   expect(wrapper.get('select').element.value).toBe('EVERYONE')
   expect(wrapper.get('[role="alert"]').text()).toBe('已更新')
 })
+
+it.each([
+  ['HERB','/knowledge/81'],['FORMULA','/knowledge/81'],['CONCEPT','/knowledge/81'],
+  ['SCIENCE','/science/resources/81?revisionId=13'],['USER','/users/81'],
+  ['POST','/community/posts/81'],['CIRCLE','/community/circles/81']
+])('rechecks %s before opening its public detail',async(type,path)=>{
+  const h=history()
+  const card={targetType:type as ShareType,targetId:'81',targetVersionId:'13',title:'公开名称',
+    note:'附言',summary:'最新摘要',cover:null,updated:true}
+  Object.assign(h.items[0],{messageType:'SHARE',contentText:null,share:card})
+  vi.spyOn(directApi,'history').mockResolvedValue(h)
+  const check=vi.spyOn(directApi,'card').mockResolvedValue(card)
+  const {wrapper,router}=await mountInbox()
+  expect(wrapper.text()).toContain('内容已更新')
+  await wrapper.get('.dm-card').trigger('click')
+  await flushPromises()
+  expect(check).toHaveBeenCalledWith('10','31')
+  expect(router.currentRoute.value.fullPath).toBe(path)
+})
+
+it('discards stale card fields when access is lost but retains the note',async()=>{
+  const h=history()
+  const card={targetType:'POST' as const,targetId:'81',targetVersionId:'13',title:'旧名称',
+    note:'单独附言',summary:'旧摘要',cover:null,updated:false}
+  Object.assign(h.items[0],{messageType:'SHARE',contentText:null,share:card})
+  vi.spyOn(directApi,'history').mockResolvedValue(h)
+  vi.spyOn(directApi,'card').mockResolvedValue({...card,targetType:null,targetId:null,targetVersionId:null,title:null,summary:null})
+  const {wrapper,router}=await mountInbox()
+  await wrapper.get('.dm-card').trigger('click')
+  await flushPromises()
+  expect(wrapper.text()).toContain('该内容已失效')
+  expect(wrapper.text()).toContain('单独附言')
+  expect(wrapper.text()).not.toMatch(/旧名称|旧摘要/)
+  expect(wrapper.find('.dm-card').exists()).toBe(false)
+  expect(router.currentRoute.value.path).toBe('/messages/chats/10')
+})
+
+it.each(['HERB','FORMULA','CONCEPT','POST','USER','SCIENCE','CIRCLE'] as ShareType[])(
+  'sends only the %s reference and note from both entry points',async targetType=>{
+    const pinia=createPinia(),session=useSessionStore(pinia)
+    session.user={id:'1'} as User
+    const target={targetType,targetId:'81',targetVersionId:['CIRCLE','USER'].includes(targetType)?null:'12'}
+    const card={...target,title:'公开标题',summary:'摘要',cover:null,updated:false,note:null}
+    vi.spyOn(directApi,'targets').mockResolvedValue([card])
+    vi.spyOn(directApi,'recipients').mockResolvedValue({items:[history().conversation],hasMore:false})
+    const send=vi.spyOn(directApi,'share').mockResolvedValue(history().items[0])
+    for(const props of [{target},{conversation:'10'}]){
+      const w=mount(SharePicker,{props,global:{plugins:[pinia]}})
+      wrappers.push(w)
+      const dialog=document.querySelector<HTMLDialogElement>('dialog[aria-label="站内分享"]')!
+      const modal=new DOMWrapper(dialog)
+      dialog.showModal=()=>{dialog.open=true}
+      dialog.close=()=>{dialog.open=false}
+      await w.get('button').trigger('click')
+      await flushPromises()
+      await modal.get('section button').trigger('click')
+      await modal.get('textarea').setValue('附言')
+      await modal.get('.send').trigger('click')
+      await flushPromises()
+      expect(send).toHaveBeenLastCalledWith('10',{...target,note:'附言'},expect.any(String))
+      expect(w.emitted('sent')).toHaveLength(1)
+      expect(dialog.open).toBe(false)
+      wrappers.pop()?.unmount()
+    }
+    expect(send).toHaveBeenCalledTimes(2)
+  })

@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import cn.tcm.platform.messaging.infrastructure.ShareCatalog;
 import java.time.*;
 import java.util.*;
 
@@ -29,9 +30,11 @@ public class DirectMessageService {
     private final Clock clock;
     private final MessageSync sync;
     private final ChatImages images;
+    private final ShareCatalog catalog;
 
     public DirectMessageService(DirectAccounts accounts, DirectConversations threads, DirectMessages messages,
-                                ContentSupport sql, Clock clock, MessageSync sync,ChatImages images) {
+                                ContentSupport sql, Clock clock, MessageSync sync,ChatImages images,ShareCatalog catalog) {
+        this.catalog=catalog;
         this.images=images;
         this.sync=sync;
         this.accounts=accounts;
@@ -105,13 +108,35 @@ public class DirectMessageService {
                 || !Objects.equals(saved.get("message_id"),message)) throw ApiException.conflict("该操作标识已用于其他内容");
     }
 
+    public List<Card> shares(long actor,String source,String type,String q,int page) {
+        accounts.active(actor,false);
+        return catalog.list(actor,source,type,q,page);
+    }
+
+    public Card card(long actor,long conversation,long message) {
+        accounts.active(actor,false);
+        Card value=messages.source(actor,conversation,message).share();
+        if (value==null) throw ApiException.missing();
+        return value;
+    }
+
+    public record Recipients(List<Conversation> items, boolean hasMore) {}
+
+    public Recipients recipients(long actor,String q,int page) {
+        accounts.active(actor,false);
+        if (q.length()>100) throw ApiException.invalid("昵称过长");
+        var rows=threads.recipients(actor,q.strip(),page);
+        var items=rows.stream().limit(20).map(s->view(actor,s)).filter(c->"CHAT".equals(c.action())).toList();
+        return new Recipients(items,rows.size()>20);
+    }
+
     public History history(long actor, long conversation, Long before, int limit) {
         accounts.active(actor,false);
         return messages.history(actor,view(actor,threads.state(actor,conversation)),before,limit);
     }
 
     private String text(Send input, String key) {
-        if (input==null || input.attachmentId()!=null || input.replyToMessageId()!=null || !"TEXT".equals(input.messageType())) throw ApiException.invalid("仅支持文字消息");
+        if (input==null || input.share()!=null || input.attachmentId()!=null || input.replyToMessageId()!=null || !"TEXT".equals(input.messageType())) throw ApiException.invalid("仅支持文字消息");
         DirectText.checkKey(key);
         DirectText.clientId(input.clientMessageId());
         return DirectText.normalize(input.contentText());
@@ -128,7 +153,15 @@ public class DirectMessageService {
         Long quote=input.replyToMessageId()==null ? null : id(input.replyToMessageId());
         Long image=null;
         String content=null;
-        if ("TEXT".equals(input.messageType()) && input.attachmentId()==null)
+        Share share=input.share();
+        if (share!=null) {
+            if (!"SHARE".equals(input.messageType()) || input.contentText()!=null || input.attachmentId()!=null
+                    || share.targetType()==null || !ShareCatalog.TYPES.contains(share.targetType()))
+                throw ApiException.invalid("分享格式无效");
+            id(share.targetId());
+            if (share.targetVersionId()!=null) id(share.targetVersionId());
+            if (share.note()!=null && !share.note().isBlank()) content=DirectText.normalize(share.note());
+        } else if ("TEXT".equals(input.messageType()) && input.attachmentId()==null)
             content=DirectText.normalize(input.contentText());
         else if ("IMAGE".equals(input.messageType()) && input.contentText()==null)
             image=id(input.attachmentId());
@@ -139,7 +172,8 @@ public class DirectMessageService {
         var at = now();
         String action = action(actor,state,at);
         if ("UNAVAILABLE".equals(action)) throw unavailable();
-        String payload=image==null && quote==null && !forward ? content
+        String payload=share!=null ? "\0SHARE:"+forward+":"+quote+":"+share.targetType()+":"+share.targetId()
+                +":"+share.targetVersionId()+":"+(content==null?"":content) : image==null && quote==null && !forward ? content
                 : "\0"+forward+":"+quote+":"+image+":"+content;
         var hash = DirectText.hash(payload);
         String clientId=input.clientMessageId();
@@ -153,15 +187,21 @@ public class DirectMessageService {
             if ("INCOMING".equals(action)) throw ApiException.conflict("请先处理对方的消息请求");
             if ("WAIT".equals(action)) throw unavailable();
             boolean request = !"CHAT".equals(action);
-            if (forward && !state.active()) throw unavailable();
-            if (request && (image!=null || quote!=null)) throw ApiException.invalid("请求仅支持纯文字");
+            if ((forward || share!=null) && !state.active()) throw unavailable();
+            if (request && (share!=null || image!=null || quote!=null)) throw ApiException.invalid("请求仅支持纯文字");
             if (request) DirectText.validateRequest(content);
             if (quote!=null) messages.source(actor,conversation,quote);
-            byte[] quota=image==null ? DirectText.hash(content) : (byte[])sql.row(
+            Card card=null;
+            if (share!=null) {
+                card=catalog.resolve(share.targetType(),id(share.targetId()),share.targetVersionId(),content);
+                if (card.targetId()==null) throw ApiException.missing();
+                if (card.updated()) throw ApiException.conflict("内容已更新，请重新选择");
+            }
+            byte[] quota=card!=null ? DirectText.hash("SHARE:"+card.targetType()+":"+card.targetId()) : image==null ? DirectText.hash(content) : (byte[])sql.row(
                     "SELECT checksum FROM dm_attachments WHERE id=? AND "+(forward?"status='BOUND'":"status='TEMP' AND owner_id=?"),
                     forward ? new Object[]{image} : new Object[]{image,actor}).get("checksum");
             messages.checkQuota(actor,quota,request,at);
-            long saved=messages.append(actor,peer,conversation,state.seq(),clientId,hash,content,at,request,quote,forward,quota);
+            long saved=messages.append(actor,peer,conversation,state.seq(),clientId,hash,card==null?content:null,at,request,quote,forward,quota,card);
             if (image!=null) images.bind(actor,image,conversation,saved,at,forward);
             result=messages.visible(actor,conversation,saved);
             sync.emit(actor,"DM_NEW",conversation);
@@ -188,8 +228,11 @@ public class DirectMessageService {
                 actor,client)>0) return;
         if (!threads.state(actor,source).active() || !accounts.reachable(actor,threads.peerId(actor,source))) throw unavailable();
         Message m=original==null ? null : messages.source(actor,source,original);
+        Card card=m==null?null:m.share();
+        if (card!=null && card.targetId()==null) throw ApiException.missing();
+        Share share=card==null?null:new Share(card.targetType(),card.targetId(),card.targetVersionId(),card.note());
         deliver(actor,target,client,m==null ? new Send(client,"TEXT",note)
-                : new Send(client,m.messageType(),m.contentText(),m.attachmentId(),null),true);
+                : new Send(client,m.messageType(),m.contentText(),m.attachmentId(),null,share),true);
     }
 
     public PageResult<Incoming> requests(long actor,String status,int page,int size) {

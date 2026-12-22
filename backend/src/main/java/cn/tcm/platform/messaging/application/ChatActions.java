@@ -102,6 +102,7 @@ public class ChatActions {
                 UPDATE dm_messages SET status='RECALLED',recalled_at=?,purge_after_at=?,lock_version=lock_version+1
                 WHERE id=?
                 """,at,m.contentText()==null?null:at.plusMinutes(5),message);
+        if ("SHARE".equals(m.messageType())) sql.db.update("DELETE FROM dm_message_shares WHERE message_id=?",message);
         sync.emit(actor,"DM_RECALLED",thread);
         sync.emit(peer,"DM_RECALLED",thread);
         return messages.visible(actor,thread,message);

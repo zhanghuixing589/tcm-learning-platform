@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import {communityApi} from './api'
+import {communityError} from './editor'
 import UserAvatar from "../account/UserAvatar.vue";
 import { formatDate } from "../account/personalCenter";
 import type { Comment } from "./types";
@@ -8,6 +10,19 @@ const reporting = ref(false), reportMessage = ref('');
 
 const props = defineProps<{ item: Comment; busy: boolean; writable: boolean }>();
 watch(() => [props.item.id, props.item.revisionId, props.item.displayState], () => { reporting.value = false; reportMessage.value = ''; });
+const likes=ref(props.item.likes),liking=ref(false),likeError=ref('')
+watch(()=>[props.item.id,props.item.likes],()=>{likes.value=props.item.likes;likeError.value=''})
+async function toggle(){
+  if(liking.value || !likes.value)return
+  const item=props.item
+  liking.value=true
+  likeError.value=''
+  try{
+    const result=await communityApi.likeComment(item.id,!likes.value.liked)
+    if(props.item===item)likes.value=result
+  }catch(e){if(props.item===item)likeError.value=communityError(e)}
+  finally{liking.value=false}
+}
 defineEmits<{ reply: [item: Comment]; edit: [item: Comment]; remove: [item: Comment] }>();
 </script>
 
@@ -24,6 +39,11 @@ defineEmits<{ reply: [item: Comment]; edit: [item: Comment]; remove: [item: Comm
     </template>
     <p v-else class="muted">{{ item.displayState === 'DELETED' ? '评论已删除' : '评论暂不可查看' }}</p>
     <div class="community-actions community-comment-actions">
+      <template v-if="likes && item.displayState==='VISIBLE'">
+        <button v-if="likes.canLike" type="button" :disabled="liking" :aria-pressed="likes.liked" @click="toggle">{{likes.liked?'已赞':'点赞'}} {{likes.count}}</button>
+        <small v-else>{{likes.count}} 赞</small>
+        <small v-if="likeError" role="alert">{{likeError}}</small>
+      </template>
       <button v-if="item.displayState === 'VISIBLE' && item.revisionId" type="button" :disabled="busy" @click="reporting = true">举报评论</button>
       <template v-if="writable && item.displayState === 'VISIBLE'">
         <button v-if="item.capabilities.canReply" type="button" :disabled="busy" @click="$emit('reply', item)">回复</button>

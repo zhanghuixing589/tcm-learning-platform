@@ -12,8 +12,16 @@ export interface Conversation {
   preview: string | null
   pinned?:boolean; active?:boolean
 }
+export const shareLabels = {HERB:'中药', FORMULA:'方剂', CONCEPT:'概念', SCIENCE:'科普', POST:'讨论', CIRCLE:'专题圈', USER:'名片'}
+export type ShareType = keyof typeof shareLabels
+export interface ShareTarget { targetType:ShareType; targetId:string; targetVersionId?:string|null }
+export interface ShareCard {
+  targetType:ShareType|null; targetId:string|null; targetVersionId:string|null; title:string|null
+  summary:string|null; cover:string|null; updated:boolean; note:string|null
+}
 export interface Message {
-  id: string; conversationId: string; senderId: string; seqNo: string; status: 'ACTIVE'|'RECALLED'; messageType: 'TEXT'|'IMAGE'; contentText: string|null; createdAt: string
+  share?:ShareCard|null
+  id: string; conversationId: string; senderId: string; seqNo: string; status: 'ACTIVE'|'RECALLED'; messageType: 'TEXT'|'IMAGE'|'SHARE'; contentText: string|null; createdAt: string
   attachmentId?:string|null; lockVersion?:number; reeditUntil?:string|null
   quote?:{id:string|null;status:string;text:string|null}|null
 }
@@ -46,6 +54,11 @@ export interface Delta {events:Change[]; nextCursor:string; hasMore:boolean; sna
 export interface Manifest {messageIds:string[];conversationIds:string[];note:string}
 export interface Outcome {conversationId:string;sourceId:string|null;success:boolean;error:string|null}
 export const directApi = {
+  targets:(params:object)=>get<ShareCard[]>('messages/share-targets',params),
+  recipients:(q:string,page:number)=>get<{items:Conversation[];hasMore:boolean}>('messages/share-recipients',{q,page}),
+  card:(id:string,message:string)=>get<ShareCard>('conversations/'+segment(id)+'/messages/'+segment(message)+'/share'),
+  share:(id:string,share:ShareTarget & {note:string},key:string)=>
+    post<Message>('conversations/'+segment(id)+'/messages',{clientMessageId:key,messageType:'SHARE',share},key),
   pin:(id:string,enabled:boolean)=>api.http.put('/me/conversations/'+segment(id)+'/pin',{enabled}),
   clear:(id:string,throughSeq:string)=>api.http.post('/me/conversations/'+segment(id)+'/clear',{throughSeq}),
   hide:(id:string,throughSeq:string)=>api.http.delete('/me/conversations/'+segment(id),{params:{throughSeq}}),

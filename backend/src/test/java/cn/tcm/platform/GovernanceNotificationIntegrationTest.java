@@ -23,6 +23,51 @@ class GovernanceNotificationIntegrationTest {
  long actor(){return sql.insert("INSERT INTO sys_users(username,password_hash,nickname) VALUES(?,'unused','Notification test')","notice_"+UUID.randomUUID());}
  JsonNode call(long actor,MockHttpServletRequestBuilder request,int expected)throws Exception{return json.readTree(mvc.perform(request.with(user(Long.toString(actor)))).andExpect(status().is(expected)).andReturn().getResponse().getContentAsByteArray()).path("data");}
  long notification(long actor,String path){return sql.insert("INSERT INTO user_notifications(user_id,event_key,kind,title,body,relative_path) VALUES(?,?,'TEST','Private result','Recipient only',?)",actor,UUID.randomUUID().toString(),path);}
+ @Test void announcementAcknowledgementIsPrivateVersionedAndIndependentOfRead()throws Exception{
+  long owner=actor(),other=actor();
+  String base="/api/v1/me/notifications";
+  long notice=sql.insert("""
+    INSERT INTO user_notifications(user_id,event_key,kind,title,body,priority,requires_ack,announcement_version_id)
+    VALUES(?,'fixture-v1','EMERGENCY_MAINTENANCE','maintenance','original text','URGENT',1,901)
+    """,owner);
+  String path=base+"/"+notice+"/acknowledge";
+  var page=call(owner,get(base).param("category","SYSTEM").param("subcategory","ANNOUNCEMENTS"),200);
+  assertThat(page.path("total").asInt()).isOne();
+  call(owner,post(base+"/read-all").contentType("application/json").content(json.writeValueAsBytes(java.util.Map.of("snapshot",page.path("snapshot").asText()))),200);
+  assertThat(call(owner,get(base+"/urgent"),200).get(0).path("acknowledgedAt").isNull()).isTrue();
+  for(int version:new int[]{0,902,901}){
+   var request=post(path).contentType("application/json").content(json.writeValueAsBytes(java.util.Map.of("announcementVersionId",""+version)));
+   call(owner,request,version==0?400:version==902?409:200);
+  }
+  var ack=post(path).contentType("application/json").content(json.writeValueAsBytes(java.util.Map.of("announcementVersionId","901")));
+  call(other,ack,404);
+  var first=call(owner,get(base+"/"+notice),200).path("acknowledgedAt");
+  assertThat(first.isTextual()).isTrue();
+  assertThat(call(owner,ack,200).path("acknowledgedAt")).isEqualTo(first);
+  assertThat(call(owner,get(base+"/urgent"),200).size()).isZero();
+  long correction=sql.insert("""
+    INSERT INTO user_notifications(user_id,event_key,kind,title,body,priority,requires_ack,announcement_version_id,correction_of_version_id)
+    VALUES(?,'fixture-v2','ANNOUNCEMENT','corrected','replacement','URGENT',1,902,901)
+    """,owner);
+  var current=call(owner,get(base+"/"+correction),200);
+  assertThat(current.path("acknowledgedAt").isNull()).isTrue();
+  assertThat(current.path("priority").asText()).isEqualTo("IMPORTANT");
+  db.update("UPDATE user_notifications SET withdrawn_at=UTC_TIMESTAMP(3) WHERE id=?",notice);
+  assertThat(call(owner,get(base+"/"+notice),200).toString()).doesNotContain("original text","maintenance");
+  call(owner,ack,409);
+ }
+ @Test void unauthorizedTaskDoesNotExposeDetails() throws Exception {
+  long owner=actor();
+  long notice=sql.insert("""
+    INSERT INTO user_notifications(user_id,event_key,kind,title,body,relative_path)
+    VALUES(?,'science-case-assigned:424242','SCIENCE_REVIEW_ASSIGNED','internal task','private basis','/reviews/424242')
+    """,owner);
+  String base="/api/v1/me/notifications";
+  for(var response:java.util.List.of(call(owner,get(base).param("subcategory","TASKS"),200),
+          call(owner,get(base+"/"+notice),200),call(owner,put(base+"/"+notice+"/read"),200))){
+    assertThat(response.toString()).contains("UNAVAILABLE").doesNotContain("internal task","private basis","424242");
+  }
+ }
  @Test void notificationsArePrivateAndReadIsIdempotentWithoutChangingNoticeTime()throws Exception{
   long a=actor(),b=actor(),id=notification(a,"/account/reports");
   var list=call(a,get("/api/v1/me/notifications"),200);assertThat(list.path("total").asInt()).isEqualTo(1);

@@ -61,6 +61,14 @@ public class DirectConversations {
         return state(actor, sql.row(THREAD+" AND c.id=?",actor,id));
     }
 
+    public List<ThreadState> recipients(long actor,String q,int page) {
+        return sql.db.queryForList(THREAD+"""
+                AND c.status='ACTIVE' AND u.status='ACTIVE' AND LOCATE(?,u.nickname)>0
+                AND (?<>'' OR (p.last_activity_at IS NOT NULL AND c.last_seq>p.hidden_before_seq))
+                ORDER BY p.last_activity_at DESC,c.id DESC LIMIT 21 OFFSET ?
+                """,actor,q,q,PageResult.offset(page,20)).stream().map(row->state(actor,row)).toList();
+    }
+
     public List<Conversation> recent(long actor, int page, int size) {
         int offset = PageResult.offset(page,size);
         return sql.db.queryForList(THREAD+"""

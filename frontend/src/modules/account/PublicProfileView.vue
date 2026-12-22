@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SharePicker from '../messaging/SharePicker.vue';
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { api, errorMessage } from "../../shared/api/client";
@@ -91,7 +92,7 @@ onBeforeUnmount(() => { profileRequests.invalidate(); listRequests.invalidate();
       <div class="public-profile-masthead">
       <div class="public-profile-cover" aria-hidden="true"></div>
       <ProfileHero :summary="publicSummary" :loading="profileLoading" :active="relationship || undefined">
-        <template #action>
+        <template #action><SharePicker :target="{targetType:'USER',targetId:userId}" />
           <div v-if="own" class="public-profile-actions">
             <RouterLink class="profile-edit" to="/account?section=profile"><AccountIcon name="pen" :size="16" />编辑资料</RouterLink>
             <RouterLink class="public-manage-link" to="/account?section=publications">管理我的内容<AccountIcon name="arrow" :size="15" /></RouterLink>

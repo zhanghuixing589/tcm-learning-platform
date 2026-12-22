@@ -1,5 +1,13 @@
 # 社区与治理
 
+## D61 / M7
+
+新增文章提交、举报、申诉、逾期申请、补证回执及圈内置顶变更。专题圈转正、延期、归档通知有效成员，举报暂缓仅通知圈主。治理提醒按当前状态、资格及回避规则重查。作者申诉截止时间来自原决定。 见[消息契约](../../contracts/messaging.md)。
+
+## D60 / M6
+
+帖子、文章和评论的提及随版本保存，直接公开和待审放行均调用 Mentions.publish。评论读取包含点赞状态，写入由 InteractionController 校验可见性、本人及拉黑关系。详见 [消息契约](../../contracts/messaging.md)，对应 CommunityWorkflowIntegrationTest、CommunityRiskReviewIntegrationTest 和 CommunityConcurrencyTest。
+
 ## D57 / M2（2026-12-19）
 
 CommunityCommentService.create/revise 在账号锁内检查评论作者与直接目标之间的[拉黑关系](messaging.md)，顶层目标为作品作者，回复目标为直接父评论作者。CommunityRiskReadService 和 CommunityRiskLocks 共享放行资格检查，CommunityCommentRepository.notifyFirstPublication 再次检查关系，防止延迟审核绕过限制。公开内容仍按原可见性处理。回归入口 CommunityWorkflowIntegrationTest、CommunityRiskReviewIntegrationTest。

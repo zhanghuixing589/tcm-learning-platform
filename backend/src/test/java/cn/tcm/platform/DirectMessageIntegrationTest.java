@@ -250,6 +250,155 @@ class DirectMessageIntegrationTest {
         } finally {pool.shutdownNow();}
     }
 
+    @Test @Transactional(propagation=org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    void dispatchersCanClaimWhileSharesAreSent() throws Exception {
+        String schema=sql.db.queryForObject("SELECT DATABASE()",String.class);
+        org.junit.jupiter.api.Assumptions.assumeTrue(schema!=null && schema.matches("qa_q0_[a-f0-9]{32}")
+                && schema.equals(System.getenv("TCM_QA_TEST_SCHEMA")));
+        long a=account(),b=account(),c=open(a,b);
+        follow(b,a);
+        send(a,c,"dispatch-start","hello");
+        var claimed=ConcurrentHashMap.<Long>newKeySet();
+        var workers=Executors.newFixedThreadPool(3);
+        var start=new CountDownLatch(1);
+        try {
+            Callable<Void> consumer=()->{
+                start.await();
+                for(int n=0;n<40;n++){
+                    var lease=outbox.claim(b);
+                    if(lease==null) continue;
+                    assertThat(claimed.add(lease.id())).isTrue();
+                    assertThat(outbox.finish(lease,true)).isTrue();
+                }
+                return null;
+            };
+            var one=workers.submit(consumer);
+            var two=workers.submit(consumer);
+            var sender=workers.submit(()->{
+                start.await();
+                for(int n=0;n<12;n++)share(a,c,"USER",account());
+                return null;
+            });
+            start.countDown();
+            sender.get(60,TimeUnit.SECONDS);
+            one.get(60,TimeUnit.SECONDS);
+            two.get(60,TimeUnit.SECONDS);
+            assertThat(sql.count("SELECT COUNT(*) FROM message_outbox_events WHERE recipient_id=?",b)).isEqualTo(13);
+            assertThat(chat.search(b,c,"",null,null,"USER",null)).hasSize(12);
+        } finally { workers.shutdownNow(); }
+    }
+
+    private Message share(long actor,long thread,String type,long target) {
+        String key=UUID.randomUUID().toString();
+        return service.send(actor,thread,key,new Send(key,"SHARE",null,null,null,new Share(type,""+target,null,null)));
+    }
+
+    @Test void publicCardsFollowPublicationPointersAndEvidence() {
+        long a=account(),b=account(),c=open(a,b);
+        follow(b,a);
+        send(a,c,"start-001","hello");
+        var db=sql.db;
+        long doc=sql.insert("""
+            INSERT INTO source_documents(title,source_type,source_url,submitted_by,review_state)
+            VALUES('test','BOOK','https://example.org/test',?,'APPROVED')
+            """,a);
+        var knowledge=new java.util.ArrayList<Long>();
+        for(String type:java.util.List.of("CONCEPT","HERB","FORMULA","POST")){
+            boolean post=type.equals("POST");
+            long resource=sql.insert("INSERT INTO content_resources(resource_type,owner_id) VALUES(?,?)",post?"POST":"KNOWLEDGE",a);
+            if(post) db.update("INSERT INTO community_post_profiles(resource_id,section_id) SELECT ?,id FROM community_sections WHERE code='purpose-discussion'",resource);
+            else db.update("INSERT INTO knowledge_entries(resource_id,knowledge_type) VALUES(?,?)",resource,type);
+            Message first=null;
+            for(int i=1;i<=2;i++){
+                String title=type+i;
+                long rev=sql.insert("""
+                    INSERT INTO content_revisions(resource_id,version_no,title,body,created_by,revision_state)
+                    VALUES(?,?,?,'body',?,'APPROVED')
+                    """,resource,i,title,a);
+                if(!post){
+                    db.update("INSERT INTO knowledge_revision_names(revision_id,knowledge_type,canonical_name) VALUES(?,?,?)",rev,type,title);
+                    db.update("INSERT INTO revision_evidence(revision_id,document_id,location_label,quote_text) VALUES(?,?,'test','sample')",rev,doc);
+                }
+                db.update("UPDATE content_resources SET published_revision_id=?,visibility_status='PUBLISHED' WHERE id=?",rev,resource);
+                if(i==1)first=share(a,c,type,resource);
+                var card=service.card(b,c,Long.parseLong(first.id()));
+                assertThat(card.title()).isEqualTo(title);
+                assertThat(card.updated()).isEqualTo(i==2);
+                assertThat(service.shares(a,"MINE",type,title,1)).hasSize(1);
+                assertThat(service.shares(b,"MINE",type,title,1)).isEmpty();
+            }
+            long mid=Long.parseLong(first.id());
+            Message original=first;
+            assertThatThrownBy(()->service.send(a,c,"stale-"+type,new Send("stale-"+type,"SHARE",null,null,null,
+                    new Share(type,""+resource,original.share().targetVersionId(),null)))).isInstanceOf(ApiException.class);
+            if(post){
+                db.update("UPDATE content_resources SET visibility_status='DRAFT',published_revision_id=NULL WHERE id=?",resource);
+                assertThat(service.card(b,c,mid).targetId()).isNull();
+            }else knowledge.add(mid);
+        }
+        db.update("UPDATE source_documents SET availability='SUSPENDED' WHERE id=?",doc);
+        for(long mid:knowledge)assertThat(service.card(b,c,mid).title()).isNull();
+        long circle=sql.insert("""
+            INSERT INTO community_circles(name,normalized_name,description,rules_text,theme,creator_id,owner_id,policy_id,observation_started_at)
+            VALUES('Share circle','share circle','','','Study',?,?,1,UTC_TIMESTAMP(3))
+            """,a,a);
+        assertThat(share(a,c,"CIRCLE",circle).share().title()).isEqualTo("Share circle");
+        long run=sql.insert("INSERT INTO document_parse_runs(document_id,parse_version,parser_name,status) VALUES(?,1,'fixture','SUCCEEDED')",doc);
+        long edition=sql.insert("""
+            INSERT INTO source_reading_editions(document_id,parse_run_id,processing_run_id,reading_version_no,schema_version,
+             parser_name,format,file_sha256,capabilities,reading_modes,stage_results,metadata,outline,warnings)
+            VALUES(?,?,?,1,2,'deterministic-v2','TXT',REPEAT('a',64),'{}','[]','{}','{}','[]','[]')
+            """,doc,run,run);
+        long file=sql.insert("INSERT INTO file_objects(sha256,storage_key,original_name,mime_type,byte_size,uploaded_by) VALUES(REPEAT('a',64),'share','test.txt','text/plain',10,?)",a);
+        long product=sql.insert("""
+            INSERT INTO file_processing_products(file_id,file_sha256,processor_version,status,reading_edition_id)
+            VALUES(?,REPEAT('a',64),?,'SUCCEEDED',?)
+            """,file,cn.tcm.platform.source.infrastructure.ReadingProductAccess.VERSION,edition);
+        long science=sql.insert("INSERT INTO science_resources(submitted_by) VALUES(?)",a);
+        long rev=sql.insert("""
+            INSERT INTO science_revisions(resource_id,version_no,file_id,title,rights,submitted_by,review_state,professional_state,risk_level)
+            VALUES(?,1,?,'Science',JSON_OBJECT('publicReadingAllowed',CAST('true' AS JSON)),?,'APPROVED','APPROVED','LOW')
+            """,science,file,a);
+        db.update("INSERT INTO science_revision_processing(revision_id,file_id,product_id) VALUES(?,?,?)",rev,file,product);
+        db.update("UPDATE science_resources SET current_revision_id=?,published_revision_id=?,publication_state='PUBLISHED' WHERE id=?",rev,rev,science);
+        long mid=Long.parseLong(share(a,c,"SCIENCE",science).id());
+        assertThat(service.card(b,c,mid).title()).isEqualTo("Science");
+        db.update("UPDATE science_resources SET rights_revoked_revision_id=? WHERE id=?",rev,science);
+        assertThat(service.card(b,c,mid).title()).isNull();
+    }
+
+    @Test void shareAccessAndRevocation() {
+        long a=account(),b=account(),x=account(),c=open(a,b),d=open(a,x);
+        String key="share-001";
+        var command=new Send(key,"SHARE",null,null,null,new Share("USER",""+x,null,"你好"));
+        assertThatThrownBy(()->service.send(a,c,key,command)).isInstanceOf(ApiException.class);
+        follow(b,a);
+        follow(x,a);
+        send(a,c,"start-001","hello");
+        send(a,d,"start-002","world");
+        assertThat(service.recipients(a,"M2",1).items()).hasSize(2);
+        for(String source:java.util.List.of("ALL","MINE","HISTORY","BOOKMARK"))
+            service.shares(a,source,"","",1);
+        var message=service.send(a,c,key,command);
+        long mid=Long.parseLong(message.id());
+        assertThat(service.send(a,c,key,command).id()).isEqualTo(message.id());
+        assertThat(service.card(b,c,mid).title()).isEqualTo("M2");
+        assertThatThrownBy(()->service.card(x,c,mid)).isInstanceOf(ApiException.class);
+        assertThat(chat.search(b,c,"M2",null,null,"USER",null)).hasSize(1);
+        var batch=new Forward(java.util.List.of(message.id()),java.util.List.of(""+d),null);
+        assertThat(chat.forward(a,"send-card-1",batch)).allMatch(Outcome::success);
+        sql.db.update("UPDATE sys_users SET status='DISABLED' WHERE id=?",x);
+        var gone=service.card(b,c,mid);
+        assertThat(gone.title()).isNull();
+        assertThat(gone.targetId()).isNull();
+        assertThat(gone.note()).isEqualTo("你好");
+        assertThat(chat.search(b,c,"M2",null,null,"",null)).isEmpty();
+        assertThat(chat.search(b,c,"你好",null,null,"SHARE",null)).hasSize(1);
+        assertThat(chat.forward(a,"send-card-2",batch)).noneMatch(Outcome::success);
+        assertThat(chat.recall(a,mid,0L).share()).isNull();
+        assertThatThrownBy(()->service.card(b,c,mid)).isInstanceOf(ApiException.class);
+    }
+
     private long account() {
         return sql.insert("INSERT INTO sys_users(username,password_hash,nickname) VALUES(?,'unused','M2')","dm_"+UUID.randomUUID());
     }

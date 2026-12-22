@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
+import cn.tcm.platform.messaging.application.Mentions;
 import java.util.List;
 
 public final class CommunityDtos {
@@ -27,11 +28,14 @@ public final class CommunityDtos {
     public record MembershipView(String sectionId, boolean joined, long memberCount) {}
 
     public record PostCreate(@NotBlank String sectionId, @NotBlank String title, @NotNull String body,
-                             String sourceFormat, List<String> topicIds, String circleId) {
+                             String sourceFormat, List<String> topicIds, String circleId,List<Mentions.Mark> mentions) {
+        public PostCreate(String sectionId,String title,String body,String sourceFormat,List<String> topicIds,String circleId){
+            this(sectionId,title,body,sourceFormat,topicIds,circleId,null);
+        }
         public PostCreate(String sectionId,String title,String body,String sourceFormat,List<String> topicIds){this(sectionId,title,body,sourceFormat,topicIds,null);}
     }
     public record PostEdit(@NotBlank String baseRevisionId, @NotNull @Min(0) Integer lockVersion,
-                           @NotBlank String title, @NotNull String body, String changeNote, List<String> topicIds) {}
+                           @NotBlank String title, @NotNull String body, String changeNote, List<String> topicIds,List<Mentions.Mark> mentions) {}
     public record Person(String id, String nickname, String avatarUrl) {}
     public record PostCapabilities(boolean canEdit, boolean canComment, boolean canPin) {}
     public record PostView(String id, String resourceType, SectionRef section, String revisionId, String title,
@@ -63,13 +67,13 @@ public final class CommunityDtos {
     public record RevisionDiff(String resourceId, RevisionSource before, RevisionSource after,
                                SourceChange titleChange, SourceChange bodyChange) {}
 
-    public record CommentCreate(@NotNull String body, String rootCommentId, String replyToCommentId) {}
-    public record CommentEdit(@NotBlank String baseRevisionId, @NotNull @Min(0) Integer lockVersion, @NotNull String body) {}
+    public record CommentCreate(@NotNull String body, String rootCommentId, String replyToCommentId,List<Mentions.Mark> mentions) {}
+    public record CommentEdit(@NotBlank String baseRevisionId, @NotNull @Min(0) Integer lockVersion, @NotNull String body,List<Mentions.Mark> mentions) {}
     public record CommentCapabilities(boolean canReply, boolean canEdit, boolean canDelete) {}
     public record CommentView(String id, String resourceId, String rootCommentId, String replyToCommentId,
                               String revisionId, Person author, String body, String displayState,
                               String sourceFormat, String formatPolicyId, String createdAt, String editedAt,
-                              long replyCount, int lockVersion, CommentCapabilities capabilities, String submissionState, String riskEvaluationId) {
-        public CommentView withRisk(String state,String evaluation) { return new CommentView(id,resourceId,rootCommentId,replyToCommentId,revisionId,author,body,displayState,sourceFormat,formatPolicyId,createdAt,editedAt,replyCount,lockVersion,capabilities,state,evaluation); }
+                              long replyCount, int lockVersion, CommentCapabilities capabilities, String submissionState, String riskEvaluationId, java.util.Map<String,Object> likes) {
+        public CommentView withRisk(String state,String evaluation) { return new CommentView(id,resourceId,rootCommentId,replyToCommentId,revisionId,author,body,displayState,sourceFormat,formatPolicyId,createdAt,editedAt,replyCount,lockVersion,capabilities,state,evaluation,likes); }
     }
 }

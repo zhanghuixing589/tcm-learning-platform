@@ -1,5 +1,9 @@
 # 知识中心、药材与方剂
 
+## D61 / M7
+
+KnowledgeService、KnowledgeProposals 在创建审核任务时写入版本或提案提交回执。ReviewService 按真实发布状态标明退回或已发布。 见[消息契约](../../contracts/messaging.md)。
+
 ## 全站搜索（2026-12-18）
 KnowledgeListView 按类型、目录和标签限定本页搜索。全站搜索独立匹配标题、规范名、别名和有效标签，正式版本必须满足来源可见条件。
 

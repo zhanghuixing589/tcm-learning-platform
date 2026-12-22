@@ -29,7 +29,7 @@ class CommunityDecisionConcurrencyTest {
  @Test void opposingConcurrentDecisionsCommitOnlyOne()throws Exception{
   var f=fixture();long a=account("COMMUNITY_MODERATOR"),b=account("COMMUNITY_MODERATOR");var start=new CountDownLatch(1);var pool=Executors.newFixedThreadPool(2);
   try{var x=pool.submit(()->attempt(start,a,f.id(),"HIDE"));var y=pool.submit(()->attempt(start,b,f.id(),"DISMISS_REPORT"));start.countDown();assertThat(List.of(x.get(30,TimeUnit.SECONDS),y.get(30,TimeUnit.SECONDS))).containsExactlyInAnyOrder(201,409);
-   assertThat(sql.count("SELECT COUNT(*) FROM community_governance_decisions WHERE case_id=?",f.id())).isEqualTo(1);assertThat(sql.count("SELECT COUNT(*) FROM user_notifications WHERE user_id IN (?,?)",f.author(),f.reporter())).isEqualTo(2);
+   assertThat(sql.count("SELECT COUNT(*) FROM community_governance_decisions WHERE case_id=?",f.id())).isEqualTo(1);assertThat(sql.count("SELECT COUNT(*) FROM user_notifications WHERE kind IN ('COMMUNITY_DECISION','COMMUNITY_REPORT_RESULT') AND user_id IN (?,?)",f.author(),f.reporter())).isEqualTo(2);
   }finally{pool.shutdownNow();}
  }
  int attempt(CountDownLatch start,long actor,long id,String action)throws Exception{start.await();try{decisions.decide(actor,id,UUID.randomUUID().toString(),input(action));return 201;}catch(ApiException error){return error.status;}}
@@ -38,7 +38,7 @@ class CommunityDecisionConcurrencyTest {
   doThrow(new IllegalStateException("Injected after notifications")).when(repository).audit(eq(actor),eq("GOVERNANCE_DECISION"),anyString(),anyLong());
   try{assertThatThrownBy(()->decisions.decide(actor,f.id(),key,input("HIDE"))).isInstanceOf(IllegalStateException.class);
    for(String table:List.of("community_governance_decisions","community_content_restrictions","community_governance_events","community_moderation_actions"))assertThat(sql.count("SELECT COUNT(*) FROM "+table+" WHERE case_id=?",f.id())).isZero();
-   assertThat(sql.count("SELECT COUNT(*) FROM user_notifications WHERE user_id IN (?,?)",f.author(),f.reporter())).isZero();assertThat(sql.count("SELECT COUNT(*) FROM community_write_receipts WHERE actor_id=?",actor)).isZero();assertThat(sql.row("SELECT current_decision_id,lock_version FROM community_governance_cases WHERE id=?",f.id()).get("current_decision_id")).isNull();
+   assertThat(sql.count("SELECT COUNT(*) FROM user_notifications WHERE kind IN ('COMMUNITY_DECISION','COMMUNITY_REPORT_RESULT') AND user_id IN (?,?)",f.author(),f.reporter())).isZero();assertThat(sql.count("SELECT COUNT(*) FROM community_write_receipts WHERE actor_id=?",actor)).isZero();assertThat(sql.row("SELECT current_decision_id,lock_version FROM community_governance_cases WHERE id=?",f.id()).get("current_decision_id")).isNull();
   }finally{reset(repository);}
   var result=decisions.decide(actor,f.id(),key,input("HIDE"));assertThat(decisions.decide(actor,f.id(),key,input("HIDE")).get("id")).isEqualTo(result.get("id"));
   db.update("DELETE FROM sys_user_roles WHERE user_id=?",actor);assertThatThrownBy(()->decisions.decide(actor,f.id(),key,input("HIDE"))).isInstanceOf(ApiException.class).extracting(e->((ApiException)e).status).isEqualTo(403);

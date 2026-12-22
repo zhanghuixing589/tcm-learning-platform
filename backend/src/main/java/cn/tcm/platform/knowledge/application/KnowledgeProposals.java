@@ -1,5 +1,6 @@
 package cn.tcm.platform.knowledge.application;
 
+import static cn.tcm.platform.operations.infrastructure.NotificationRepository.receipt;
 import cn.tcm.platform.source.domain.SourceHash;
 
 import cn.tcm.platform.common.ApiException;
@@ -71,7 +72,8 @@ public class KnowledgeProposals {
         var input=normalized(actor,payload(p),number(p.get("resource_id")));if(input.evidence().isEmpty())throw ApiException.conflict("提交需要至少一条来源依据");
         for(var ref:c.db.queryForList("SELECT * FROM knowledge_proposal_evidence WHERE proposal_id=? ORDER BY evidence_no",id))evidence.publication(ref);
         c.db.update("UPDATE knowledge_revision_proposals SET status='IN_REVIEW',payload=?,lock_version=lock_version+1 WHERE id=?",data.encoded(input),id);
-        c.db.update("INSERT INTO review_tasks(proposal_id,submitted_by) VALUES(?,?)",id,actor);professional.initialize("PROPOSAL",id,input.title()+"\n"+input.body());c.audit(actor,"KNOWLEDGE_PROPOSAL_SUBMIT","PROPOSAL",id);return view(proposal(id,false));
+        c.db.update("INSERT INTO review_tasks(proposal_id,submitted_by) VALUES(?,?)",id,actor);receipt(c.db,actor,"KNOWLEDGE_PROPOSAL_SUBMITTED",id,"知识修订已提交","可查看提案和审核进度。","/contribute/proposals/"+id);
+        professional.initialize("PROPOSAL",id,input.title()+"\n"+input.body());c.audit(actor,"KNOWLEDGE_PROPOSAL_SUBMIT","PROPOSAL",id);return view(proposal(id,false));
     }
     @Transactional public Map<String,Object> withdraw(long actor,long id){
         var p=reviewLock(id);owner(actor,p);if(!"IN_REVIEW".equals(p.get("status")))throw ApiException.conflict("只有待审提案可以撤回");

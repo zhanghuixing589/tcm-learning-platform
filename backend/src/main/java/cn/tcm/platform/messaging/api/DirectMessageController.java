@@ -29,6 +29,24 @@ public class DirectMessageController {
         this.images=images;
     }
 
+    @GetMapping("/messages/share-targets")
+    public ApiResponse<?> targets(Principal p,@RequestParam(defaultValue="ALL") String source,
+            @RequestParam(defaultValue="") String type,@RequestParam(defaultValue="") String q,
+            @RequestParam(defaultValue="1") int page) {
+        return ApiResponse.ok(service.shares(id(p.getName()),source,type,q,page));
+    }
+
+    @GetMapping("/messages/share-recipients")
+    public ApiResponse<?> recipients(Principal p,@RequestParam(defaultValue="") String q,
+            @RequestParam(defaultValue="1") int page) {
+        return ApiResponse.ok(service.recipients(id(p.getName()),q,page));
+    }
+
+    @GetMapping("/conversations/{thread}/messages/{message}/share")
+    public ApiResponse<?> card(Principal p,@PathVariable long thread,@PathVariable long message) {
+        return ApiResponse.ok(service.card(id(p.getName()),thread,message));
+    }
+
     public record Pin(Boolean enabled) {}
     public record Boundary(String throughSeq) {}
     public record Recall(Long lockVersion) {}

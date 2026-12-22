@@ -1,4 +1,25 @@
-# 消息中心 · D59 / M4
+# 消息中心 · M7
+
+## M7 系统与业务通知
+
+- [D61 接口](../../contracts/messaging.md) · [V45](../../backend/src/main/resources/db/migration/V45__system_business_notices.sql) · [验收记录](../workflow/tasks/2026-12-22-messaging-m7.md)。45 次迁移、159 张业务表。V45 增加收件版本、关联旧版本和撤回时间，使用复合外键把确认绑定到接收人、通知及版本。历史重要结果只提升优先级，保留原时间和关联。
+- JdbcNotificationInbox 根据已有 kind、资源类型和原站内路径兼容分类，UnreadService、列表及批量标读复用分类。BusinessNotices 动态复查专业任务分配、运营协调资格、治理回避和待处理状态。无权时不提供内部详情。处置通知从原决定读取申诉截止时间。
+- NotificationController / InboxCommands 接入紧急列表和版本确认。前端 NotificationBell、UrgentNotice、NotificationsView、NoticeCard 分别负责预览、登录弹窗、分类和操作。普通提醒偏好待 M8，发布后台及重试待 M10。
+
+## M6 互动通知
+
+- NotificationController 与 InteractionController 提供本人收件箱、互动偏好、作品静音、提及候选和评论点赞。通知独立于私信开关。列表与角标共用可见范围，查看目标时重查公开状态。
+- V44 在 user_notifications 上扩展分类及版本，旧评论通知沿用原行。InteractionEvents 在业务事务内写事件和聚合成员，收藏身份仅用于内部去重。InboxCommands 用事件版本和同步序号分别保护单项、批量已读，批量隐藏先校验所有权与类型。
+- Mentions 跟随版本保存，在公开放行后按目标和接收人去重。NotificationBell 下拉预览，NotificationsView 保留旧路由，NoticeCard 支持快捷操作，MentionMenu 供编辑器共用。
+- 见 [契约](../../contracts/messaging.md) 与 [T09/T10 记录](../workflow/tasks/2026-12-22-messaging-m6.md)。
+
+## M5 站内分享
+
+MessageOutbox.claim 使用独立配置的 READ_COMMITTED 事务模板，减少两个消费者在 ix_push_lease 上同时移动索引项时的间隙锁冲突。保留 FOR UPDATE SKIP LOCKED 和租约令牌检查，不改变应用共享事务模板。并发测试见 DirectMessageIntegrationTest.dispatchersCanClaimWhileSharesAreSent，故障重试见 MessageRelayTest。
+
+DirectMessageController 增加候选内容、会话及卡片复核。DirectMessageService 复用账号锁、可达性、接收范围、限额和幂等，DirectMessages 将引用写入 V39 dm_message_shares。ChatActions 撤回同步清除分享行。ShareCatalog 限定正式版本，复用 PublishedResourceAccess、PublishedKnowledge、ScienceVisibility 与 ReadingProductAccess.VERSION。圈子含可公开只读的归档圈，名片只展示公开角色。所有路径先校验参与者或当前账号，再走相同公开投影，禁止使用作者或审核特权。未引入迁移和新权限。
+
+SharePicker 用于详情页选人及正常聊天选内容，SharePreview 使用受控头像、真实药材参考图及科普封面。DirectThread 重新取卡后按白名单跳转，切回窗口更新历史。详见 [M5 契约](../../contracts/messaging.md) 与 [验收](../workflow/tasks/2026-12-22-messaging-m5.md)。
 
 ## M4 聊天体验
 
@@ -34,7 +55,7 @@ DirectMessageController 根据 tcm.messaging.enabled 注册，默认关闭。Dir
 
 - backend/src/main/java/cn/tcm/platform/messaging 下的 domain/ConversationPair 规范化一对一双方ID，domain/NotificationPath 统一旧站内链接过滤，application/NotificationInbox 定义内部收件箱接口，infrastructure/JdbcNotificationInbox 实现本人数据读取与标读。
 - operations 的 NotificationController、NotificationService 保持原四条路由、主体认证、账号校验、事务与分页上限。NotificationRepository 仍承接业务写入与首次通知时间，原事件键唯一。读写共用安全路径规则。
-- GET /api/v1/me/notifications、GET /api/v1/me/notifications/unread-count、GET /api/v1/me/notifications/{id}、PUT /api/v1/me/notifications/{id}/read 共用本人、未隐藏、有效期未到的过滤。相同操作只取一次服务端时间。历史记录按原 id 倒序，未映射 kind 不丢弃。旧读命令仅更新 event_version=0，不代替公告确认。聚合写入必须等 M6 版本化读契约就绪。
+- GET /api/v1/me/notifications、GET /api/v1/me/notifications/unread-count、GET /api/v1/me/notifications/{id}、PUT /api/v1/me/notifications/{id}/read 共用本人、未隐藏、有效期未到的过滤。相同操作只取一次服务端时间。历史记录按原 id 倒序，未映射 kind 不丢弃。旧读命令仅更新 event_version=0，不代替公告确认。M6 聚合卡通过版本化读契约确认，列表改按最近事件时间和 ID 倒序。
 - 前端继续使用 NotificationBell、NotificationsView、notificationApi.ts。没有新增对外接口、WebSocket、授权绑定或私信页面。
 
 ## 已追加迁移

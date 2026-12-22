@@ -24,7 +24,9 @@ public class CommunityCorrectionService {
   return locks.command(actor,id,"GOV_CORRECTION:"+id,key,input,null,(t,c)->{
    CommunityCaseLocks.version(c,input.lockVersion());if(actor!=t.author()&&!repository.reported(actor,id))throw new ApiException(403,"FORBIDDEN","只能对本人相关案件补证");
    if(c.get("current_decision_id")==null||number(c.get("current_decision_id"))!=id(input.decisionId()))throw ApiException.conflict("原处理决定已变化，请核对后申请纠错");
-   long correction=create(actor,id,null,reason,evidence);return new CommunityWriteGuard.Result("GOV_CORRECTION",correction,201);
+   long correction=create(actor,id,null,reason,evidence);
+   writer.resultNotice(actor,id,t.resource(),"gov:correction-receipt:"+correction,"补证纠错申请已提交","可在处置记录查看进度。");
+   return new CommunityWriteGuard.Result("GOV_CORRECTION",correction,201);
   },r->repository.receipt(actor,r.kind(),r.id()));
  }
  /** Already inside G1's participant, target and case locks. A closed-version report never starts a new case. */

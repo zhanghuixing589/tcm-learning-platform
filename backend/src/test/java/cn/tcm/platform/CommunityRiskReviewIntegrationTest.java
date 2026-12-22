@@ -120,6 +120,21 @@ class CommunityRiskReviewIntegrationTest {
   String id=held.path("riskEvaluationId").asText();var detail=call(reviewer,get("/api/v1/community/governance/risks/"+id),200);command(reviewer,"community/governance/risks/"+id+"/decisions",decision(detail,"RELEASE"),409);
   assertThat(db.queryForObject("SELECT published_revision_id FROM content_resources WHERE id=?",Long.class,old.path("id").asText())).isEqualTo(old.path("revisionId").asLong());assertThat(db.queryForObject("SELECT revision_state FROM content_revisions WHERE id=?",String.class,held.path("revisionId").asText())).isEqualTo("IN_REVIEW");
  }
+ @Test void heldMentionsWaitForPublicRelease()throws Exception{
+  long author=account("LEARNER"),mentioned=account("LEARNER"),reviewer=account("COMMUNITY_MODERATOR");
+  var parent=createPost(author,"Safe parent for mention");
+  db.update("UPDATE sys_users SET nickname='Fixture' WHERE id=?",mentioned);
+  policy("HOLD","ORDINARY");
+  var mark=Map.of("userId",""+mentioned,"start",0,"end",8);
+  var comment=command(author,"posts/"+parent.path("id").asText()+"/comments",
+    Map.of("body","@Fixture fixture review phrase","mentions",java.util.List.of(mark)),201);
+  String query="SELECT COUNT(*) FROM user_notifications WHERE user_id=? AND kind='MENTION'";
+  assertThat(db.queryForObject(query,Integer.class,mentioned)).isZero();
+  String id=comment.path("riskEvaluationId").asText();
+  var detail=call(reviewer,get("/api/v1/community/governance/risks/"+id),200);
+  command(reviewer,"community/governance/risks/"+id+"/decisions",decision(detail,"RELEASE"),200);
+  assertThat(db.queryForObject(query,Integer.class,mentioned)).isOne();
+ }
  @Test void deletedReplyTargetPreventsPublishingHeldReply()throws Exception{
   long author=account("LEARNER"),reviewer=account("COMMUNITY_MODERATOR");var post=createPost(author,"Safe parent for reply");var root=command(author,"posts/"+post.path("id").asText()+"/comments",Map.of("body","Safe root"),201);policy("HOLD","ORDINARY");
   var reply=command(author,"posts/"+post.path("id").asText()+"/comments",Map.of("body","fixture review phrase reply","rootCommentId",root.path("id").asText(),"replyToCommentId",root.path("id").asText()),201);

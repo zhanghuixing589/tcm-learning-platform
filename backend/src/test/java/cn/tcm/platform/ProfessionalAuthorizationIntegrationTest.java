@@ -95,7 +95,9 @@ class ProfessionalAuthorizationIntegrationTest {
    release.countDown();executor.shutdownNow();executor.awaitTermination(15,java.util.concurrent.TimeUnit.SECONDS);
    db.update("DELETE FROM review_events WHERE review_task_id=?",task);db.update("DELETE FROM review_tasks WHERE id=?",task);db.update("DELETE FROM source_documents WHERE id=?",doc);
    db.update("DELETE FROM professional_authorizations WHERE domain_id=?",domain);db.update("DELETE FROM professional_domains WHERE id=?",domain);
-   for(long user:List.of(admin,owner,reviewer)){db.update("DELETE FROM sys_audit_logs WHERE actor_id=?",user);db.update("DELETE FROM sys_user_roles WHERE user_id=?",user);db.update("DELETE FROM sys_users WHERE id=?",user);}
+   for(long user:List.of(admin,owner,reviewer)){db.update("DELETE FROM sys_audit_logs WHERE actor_id=?",user);db.update("DELETE FROM sys_user_roles WHERE user_id=?",user);db.update("DELETE FROM user_notifications WHERE user_id=?",user);
+    NotificationSyncFixtures.clear(db,user);
+    db.update("DELETE FROM sys_users WHERE id=?",user);}
   }
  }
  String submittedSource(long owner,String title)throws Exception{

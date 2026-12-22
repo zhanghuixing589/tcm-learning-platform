@@ -11,6 +11,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import cn.tcm.platform.messaging.infrastructure.InteractionEvents;
 import java.sql.*;
 import java.time.ZoneOffset;
 import java.util.*;
@@ -73,7 +74,10 @@ public class PersonalCenterService {
         if(add) {
             activeUser(owner);
             cn.tcm.platform.messaging.infrastructure.BlockRelations.requireInteraction(db,viewer,owner);
-            db.update("INSERT INTO user_follows(follower_id,followed_id) VALUES(?,?) ON DUPLICATE KEY UPDATE id=id",viewer,owner);
+            if(!follows(viewer,owner)){
+                db.update("INSERT INTO user_follows(follower_id,followed_id) VALUES(?,?)",viewer,owner);
+                InteractionEvents.follow(sql,viewer,owner);
+            }
         }
         else db.update("DELETE FROM user_follows WHERE follower_id=? AND followed_id=?",viewer,owner);
         return Map.of("following",add,"followsYou",follows(owner,viewer));
@@ -185,7 +189,17 @@ public class PersonalCenterService {
         var types=db.queryForList("SELECT resource_type FROM content_resources WHERE id=?",String.class,id);
         String type=types.isEmpty()?null:types.get(0);
         // Community writers lock the actor first. Knowledge publication locks its referenced resource first.
-        if(isCommunityResource(type))publications.lockActiveViewer(viewer);
+        Long owner=null;
+        if(isCommunityResource(type)){
+            owner=db.queryForObject("SELECT owner_id FROM content_resources WHERE id=?",Long.class,id);
+            // Lock both participant rows in primary-key order before taking a resource lock.
+            // Separate point reads also avoid locking unrelated users on a range scan.
+            for(long user:new java.util.TreeSet<>(java.util.List.of(viewer,owner))){
+                var status=db.queryForList("SELECT status FROM sys_users WHERE id=? FOR UPDATE",String.class,user);
+                if(user==viewer && !status.equals(List.of("ACTIVE")))throw ApiException.unauthorized();
+            }
+            db.queryForList("SELECT id FROM content_resources WHERE id=? FOR UPDATE",id);
+        }
         String table=bookmark?"resource_bookmarks":"resource_likes";
         if(add) {
             if(type==null)throw ApiException.missing();
@@ -193,8 +207,10 @@ public class PersonalCenterService {
             if(currentTypes.isEmpty())throw ApiException.missing();
             if(!type.equals(currentTypes.get(0)))throw ApiException.conflict("资源类型已变化，请刷新后重试");
             if(count("SELECT COUNT(*)"+JOINS+" WHERE r.id=? AND "+AVAILABLE,id)==0)throw ApiException.missing();
-            db.update("INSERT INTO "+table+"(user_id,resource_id) VALUES(?,?) ON DUPLICATE KEY UPDATE id=id",viewer,id);
+            if(count("SELECT COUNT(*) FROM "+table+" WHERE user_id=? AND resource_id=?",viewer,id)>0)return Map.of("active",true);
+            db.update("INSERT INTO "+table+"(user_id,resource_id) VALUES(?,?)",viewer,id);
         } else db.update("DELETE FROM "+table+" WHERE user_id=? AND resource_id=?",viewer,id);
+        if(owner!=null) InteractionEvents.reaction(sql,viewer,owner,id,null,bookmark?"BOOKMARK":"POST_LIKE",add);
         return Map.of("active",add);
     }
     // 删除指定浏览记录，资源编号为空时清空本人历史。

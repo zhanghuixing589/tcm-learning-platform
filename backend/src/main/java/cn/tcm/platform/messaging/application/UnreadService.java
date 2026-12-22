@@ -1,5 +1,6 @@
 package cn.tcm.platform.messaging.application;
 
+import static cn.tcm.platform.messaging.infrastructure.JdbcNotificationInbox.*;
 import cn.tcm.platform.common.ApiException;
 import cn.tcm.platform.content.ContentSupport;
 import cn.tcm.platform.messaging.infrastructure.DirectConversations;
@@ -66,11 +67,8 @@ public class UnreadService {
         long notices=0;
         var categories=new TreeMap<String,Long>();
         var subs=new TreeMap<String,Map<String,Long>>();
-        for(var row:sql.db.queryForList("""
-            SELECT COALESCE(category,'LEGACY') cat,COALESCE(subcategory,kind) sub,COUNT(*) amount
-            FROM user_notifications WHERE user_id=? AND hidden_at IS NULL AND read_at IS NULL
-             AND (expires_at IS NULL OR expires_at>UTC_TIMESTAMP(3)) GROUP BY cat,sub
-            """,user)) {
+        for(var row:sql.db.queryForList("SELECT "+CATEGORY+" cat,"+SUB+" sub,COUNT(*) amount "+VISIBLE+
+                " AND read_at IS NULL GROUP BY cat,sub",user,java.time.LocalDateTime.now(java.time.ZoneOffset.UTC))) {
             long amount=number(row.get("amount"));
             String cat=(String)row.get("cat");
             categories.merge(cat,amount,Long::sum);

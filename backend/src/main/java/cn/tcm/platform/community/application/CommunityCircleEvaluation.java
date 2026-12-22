@@ -44,6 +44,19 @@ public class CommunityCircleEvaluation {
   else if(!outcome.equals("REPORT_DEFERRED"))sql.db.update("UPDATE community_circles SET lifecycle=?,deadline=NULL,lock_version=lock_version+1 WHERE id=?",outcome,circle);
   String eventKey="circle-observation:"+circle+":"+deadline.toEpochMilli()+":"+outcome;
   circles.event(circle,null,null,"OBSERVATION_"+outcome,eventKey,map("evaluationId",sid(evaluation),"outcome",outcome));
-  notices.send(owner,eventKey,"CIRCLE_OBSERVATION","专题圈观察期结果："+outcome,"请在圈子详情查看达标指标；举报暂缓不消耗延期次数。","/community/circles/"+circle,null,cutoff);return outcome;
+  String title=switch(outcome){
+   case "FORMAL" -> "专题圈已转正";
+   case "EXTENDED" -> "专题圈观察期已延长";
+   case "ARCHIVED" -> "专题圈已归档";
+   default -> "专题圈评估暂缓";
+  };
+  String path="/community/circles/"+circle;
+  notices.send(owner,eventKey,"CIRCLE_OBSERVATION",title,"请在圈子详情查看评估进度和达标指标。",path,null,cutoff);
+  if(!"REPORT_DEFERRED".equals(outcome))for(var member:members){
+   long recipient=Long.parseLong(member.get("userId").toString());
+   if(recipient!=owner)notices.send(recipient,eventKey,"CIRCLE_OBSERVATION",title,
+           "请在圈子详情查看当前状态。",path,null,cutoff);
+  }
+  return outcome;
  }
 }

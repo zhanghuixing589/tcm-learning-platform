@@ -1,5 +1,9 @@
 # 身份与权限
 
+## D61 / M7
+
+IdentityService 和 IdentityMapper 记录账号状态、实际角色变化及贡献资格决定。ProfessionalAuthorizationService 按授权 ID 与锁版本记录专业授权变化，不复制核验材料。 见[消息契约](../../contracts/messaging.md)。
+
 ## D58 / M3
 
 SecurityConfiguration 只为开启消息能力且 Origin 受信、无查询参数的 GET /ws/messages 放行握手。认证 REST 取票复用已验证的 sid、凭据版本和账号。消息连接复查 activeFamily 及账号状态，退出或失效时关闭。见[消息模块](messaging.md)。

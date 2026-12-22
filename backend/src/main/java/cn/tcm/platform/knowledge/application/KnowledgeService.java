@@ -1,6 +1,7 @@
 package cn.tcm.platform.knowledge.application;
 
 
+import static cn.tcm.platform.operations.infrastructure.NotificationRepository.receipt;
 import cn.tcm.platform.common.*;
 import cn.tcm.platform.content.ContentSupport;
 import cn.tcm.platform.knowledge.api.KnowledgeDtos.*;
@@ -186,7 +187,8 @@ public class KnowledgeService {
         if(docs.isEmpty()||docs.stream().anyMatch(d->!"APPROVED".equals(d.get("review_state"))||!"ACTIVE".equals(d.get("availability"))))throw ApiException.conflict("目标知识依据来源已经失效");
     }
     /** 提交草稿进入审核流程，并创建待处理的审核任务。 */
-    @Transactional public Map<String,Object> submit(long actor,long revision){c.require(actor,"knowledge:submit");var v=c.row("SELECT * FROM content_revisions WHERE id=?",revision);long resource=number(v.get("resource_id"));var initial=resource(resource,false);owner(actor,initial);lockPublication(revision);var r=resource(resource,true);owner(actor,r);v=c.row("SELECT * FROM content_revisions WHERE id=? FOR UPDATE",revision);if(!"DRAFT".equals(v.get("revision_state")))throw ApiException.conflict("只有草稿可提交");publicationReady(revision);c.db.update("UPDATE content_revisions SET revision_state='IN_REVIEW',submitted_at=UTC_TIMESTAMP(3) WHERE id=?",revision);c.db.update("INSERT INTO review_tasks(revision_id,submitted_by) VALUES(?,?)",revision,actor);professional.initialize("REVISION",revision,Objects.toString(v.get("title"),"")+"\n"+Objects.toString(v.get("body"),""));c.audit(actor,"KNOWLEDGE_SUBMIT","REVISION",revision);return detail(revision,false);}
+    @Transactional public Map<String,Object> submit(long actor,long revision){c.require(actor,"knowledge:submit");var v=c.row("SELECT * FROM content_revisions WHERE id=?",revision);long resource=number(v.get("resource_id"));var initial=resource(resource,false);owner(actor,initial);lockPublication(revision);var r=resource(resource,true);owner(actor,r);v=c.row("SELECT * FROM content_revisions WHERE id=? FOR UPDATE",revision);if(!"DRAFT".equals(v.get("revision_state")))throw ApiException.conflict("只有草稿可提交");publicationReady(revision);c.db.update("UPDATE content_revisions SET revision_state='IN_REVIEW',submitted_at=UTC_TIMESTAMP(3) WHERE id=?",revision);c.db.update("INSERT INTO review_tasks(revision_id,submitted_by) VALUES(?,?)",revision,actor);receipt(c.db,actor,"KNOWLEDGE_SUBMITTED",revision,"知识稿件已提交","已进入审核，可查看稿件进度。","/contribute/knowledge/"+resource);
+        professional.initialize("REVISION",revision,Objects.toString(v.get("title"),"")+"\n"+Objects.toString(v.get("body"),""));c.audit(actor,"KNOWLEDGE_SUBMIT","REVISION",revision);return detail(revision,false);}
     /** 撤回仍处于待处理状态的审核任务，并将修订状态恢复为已撤回。 */
     @Transactional public Map<String,Object> withdraw(long actor,long revision){var v=c.row("SELECT * FROM content_revisions WHERE id=?",revision);var r=resource(number(v.get("resource_id")),true);owner(actor,r);var task=c.row("SELECT * FROM review_tasks WHERE revision_id=? FOR UPDATE",revision);if(!"PENDING".equals(task.get("status")))throw ApiException.conflict("审核任务已处理");c.db.update("UPDATE review_tasks SET status='WITHDRAWN',lock_version=lock_version+1 WHERE id=?",task.get("id"));c.db.update("UPDATE content_revisions SET revision_state='WITHDRAWN' WHERE id=?",revision);c.db.update("INSERT INTO review_events(review_task_id,actor_id,action) VALUES(?,?,'WITHDRAW')",task.get("id"),actor);c.audit(actor,"KNOWLEDGE_WITHDRAW","REVISION",revision);return detail(revision,false);}
     /** 公开查看已发布知识，并记录用户最近浏览时间和浏览次数。 */

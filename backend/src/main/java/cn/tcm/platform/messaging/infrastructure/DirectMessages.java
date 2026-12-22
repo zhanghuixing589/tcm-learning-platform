@@ -16,12 +16,18 @@ public class DirectMessages {
     private static final ZoneId SHANGHAI = ZoneId.of("Asia/Shanghai");
     private final ContentSupport sql;
 
-    public DirectMessages(ContentSupport sql) { this.sql = sql; }
+    private final ShareCatalog catalog;
+
+    public DirectMessages(ContentSupport sql,ShareCatalog catalog) {
+        this.sql=sql;
+        this.catalog=catalog;
+    }
 
     private static final String SELECT = """
-            SELECT m.*,a.id attachment_id,p.user_id viewer,q.id quoted,q.status quote_status,
+            SELECT m.*,s.target_type,s.target_id,s.target_version_id,s.note,a.id attachment_id,p.user_id viewer,q.id quoted,q.status quote_status,
               q.message_type quote_type,q.content_text quote_text
             FROM dm_messages m JOIN dm_participants p ON p.conversation_id=m.conversation_id AND p.user_id=?
+            LEFT JOIN dm_message_shares s ON s.message_id=m.id
             LEFT JOIN dm_attachments a ON a.message_id=m.id AND a.status='BOUND'
             LEFT JOIN dm_message_hides h ON h.message_id=m.id AND h.user_id=p.user_id
             LEFT JOIN dm_requests r ON r.first_message_id=m.id
@@ -29,26 +35,29 @@ public class DirectMessages {
               AND q.seq_no>p.cleared_before_seq
               AND NOT EXISTS(SELECT 1 FROM dm_message_hides x WHERE x.message_id=q.id AND x.user_id=p.user_id)
               AND NOT EXISTS(SELECT 1 FROM dm_requests x WHERE x.first_message_id=q.id AND x.status<>'ACCEPTED')
-            WHERE m.conversation_id=? AND m.message_type IN ('TEXT','IMAGE')
+            WHERE m.conversation_id=? AND m.message_type IN ('TEXT','IMAGE','SHARE')
               AND m.seq_no>p.cleared_before_seq AND h.id IS NULL
               AND (r.id IS NULL OR r.status='ACCEPTED' OR m.sender_id=p.user_id)
             """;
 
-    private static Message message(Map<String,Object> row) {
+    private Message message(Map<String,Object> row) {
         boolean active="ACTIVE".equals(row.get("status"));
         Quote quote=null;
         if (active && row.get("reply_to_message_id")!=null) {
             var state=(String) row.get("quote_status");
             quote=state==null ? new Quote(null,"UNAVAILABLE",null)
                     : new Quote(sid(row.get("quoted")),state,!"ACTIVE".equals(state) ? null :
+                    "SHARE".equals(row.get("quote_type")) ? "[站内分享]" :
                     "IMAGE".equals(row.get("quote_type")) ? "[图片]" : (String)row.get("quote_text"));
         }
+        Card card=active && row.get("target_type")!=null ? catalog.resolve(sid(row.get("target_type")),
+                number(row.get("target_id")),sid(row.get("target_version_id")),sid(row.get("note"))) : null;
         return new Message(sid(row.get("id")),sid(row.get("conversation_id")),sid(row.get("seq_no")),
                 sid(row.get("sender_id")),(String)row.get("message_type"),(String)row.get("status"),
                 active ? (String)row.get("content_text") : null,utc(row.get("created_at")),
                 active && row.get("attachment_id")!=null ? sid(row.get("attachment_id")) : null,quote,
-                number(row.get("lock_version")),!active && row.get("viewer").equals(row.get("sender_id"))
-                        ? utc(row.get("purge_after_at")) : null);
+                number(row.get("lock_version")),!active && "TEXT".equals(row.get("message_type")) && row.get("viewer").equals(row.get("sender_id"))
+                        ? utc(row.get("purge_after_at")) : null,card);
     }
 
     public Message visible(long actor,long conversation,long message) {
@@ -68,17 +77,23 @@ public class DirectMessages {
     }
 
     public List<Message> search(long actor,long conversation,String q,LocalDate from,LocalDate to,String type,Long cursor) {
-        if (q.length()>2000 || !Set.of("","TEXT","IMAGE").contains(type) || (cursor!=null && cursor<1)
+        if (q.length()>2000 || (!Set.of("","TEXT","IMAGE","SHARE").contains(type) && !ShareCatalog.TYPES.contains(type)) || (cursor!=null && cursor<1)
                 || (from!=null && to!=null && from.isAfter(to))) throw ApiException.invalid("查找条件无效");
         var args=new ArrayList<Object>(List.of(actor,conversation));
         String where=" AND m.status='ACTIVE'";
-        if (!q.isBlank()) { where+=" AND LOCATE(?,m.content_text)>0"; args.add(q); }
-        if (!type.isEmpty()) { where+=" AND m.message_type=?"; args.add(type); }
+        if (!q.isBlank()) {
+            args.add(q);
+            args.add(q);
+            where+=" AND (LOCATE(?,m.content_text)>0 OR LOCATE(?,s.note)>0 OR (s.id IS NOT NULL AND ("
+                    +catalog.matchesTitle(args,q)+")))";
+        }
+        if (ShareCatalog.TYPES.contains(type)) {where+=" AND s.target_type=?";args.add(type);}
+        else if (!type.isEmpty()) { where+=" AND m.message_type=?"; args.add(type); }
         if (from!=null) { where+=" AND m.created_at>=?"; args.add(midnight(from)); }
         if (to!=null) { where+=" AND m.created_at<?"; args.add(midnight(to.plusDays(1))); }
         if (cursor!=null) { where+=" AND m.seq_no<?"; args.add(cursor); }
         return sql.db.queryForList(SELECT+where+" ORDER BY m.seq_no DESC LIMIT 30",args.toArray())
-                .stream().map(DirectMessages::message).toList();
+                .stream().map(this::message).toList();
     }
 
     private LocalDateTime midnight(LocalDate day) {
@@ -132,12 +147,16 @@ public class DirectMessages {
     }
 
     public long append(long actor, long peer, long conversation, long lastSeq, String key, byte[] hash,
-                          String text, LocalDateTime now, boolean request, Long quote, boolean forwarded, byte[] quotaHash) {
+                          String text, LocalDateTime now, boolean request, Long quote, boolean forwarded, byte[] quotaHash, Card share) {
         long seq = lastSeq+1;
         long messageId = sql.insert("""
               INSERT INTO dm_messages(conversation_id,seq_no,sender_id,client_message_id,payload_hash,message_type,content_text,created_at,reply_to_message_id,forwarded,quota_hash)
               VALUES(?,?,?,?,?,?,?,?,?,?,?)
-              """, conversation, seq, actor, key, hash, text==null?"IMAGE":"TEXT",text,now,quote,forwarded,quotaHash);
+              """, conversation, seq, actor, key, hash, share!=null?"SHARE":text==null?"IMAGE":"TEXT",text,now,quote,forwarded,quotaHash);
+        if (share!=null) sql.db.update("""
+                INSERT INTO dm_message_shares(message_id,target_type,target_id,target_version_id,note)
+                VALUES(?,?,?,?,?)
+                """,messageId,share.targetType(),share.targetId(),share.targetVersionId(),share.note());
         if (request) {
             sql.db.update("""
                     INSERT INTO dm_requests(conversation_id,sender_id,recipient_id,first_message_id,created_at)
