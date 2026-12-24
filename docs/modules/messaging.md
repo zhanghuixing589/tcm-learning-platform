@@ -1,4 +1,38 @@
-# 消息中心 · M7
+# 消息中心 · M11
+
+## 消息设置（2026-12-24）
+
+私信设置包含接收范围、陌生人提醒、正文预览和聊天记录。通知提醒包含系统与业务、提醒方式、互动提醒、免打扰和静音会话。黑名单单列。延续现有自动保存、版本校验、桌面授权、清理与解除拉黑确认流程。
+
+## 举报与处罚界面（2026-12-24）
+
+/messages/cases 由 CasesView 控制开关与账号切换，CasesPanel 复用 MessageNav 和通知标签布局。普通用户查看我的举报、我的处罚，案件办理按原权限展示。请求出错时提供重试。
+
+## 通知分类（2026-12-24）
+
+消息中心的 /messages/notifications 默认展示评论和@。顶部切换赞和收藏、新增关注，更多展开业务通知、系统通知、全部互动、全部通知。铃铛查看全部及 /account/notifications 保留全量视图，旧 comments、mentions 路径仍单独筛选。业务工作任务按原权限显示。
+
+列表与当前分类已读共用 INTERACTION + COMMENTS_MENTIONS，按本人、快照和原子类筛选，再分页或标记。全部通知已读不带分类，紧急公告仍须独立确认。
+
+## 陌生人消息
+
+DirectInbox 的最近会话入口使用本人摘要 requestCount，不预取申请正文。/messages/requests 保留原路径，通知和旧链接仍可进入。DirectRequests 按待处理、已处理分页，选择发信人后展示详情。查看与返回不提交决定。接受或接受并回复成功后进入正式会话，失败保留输入并复用重试键。请求不纳入最近会话的全部已读。沿用现有消息申请接口、权限和拒绝冷却期。
+
+## 综合验收
+
+[M11 记录](../workflow/tasks/2026-12-24-messaging-m11.md) · [T19、T20 判据](../messaging/17-测试方案与验收标准.md)。先构建前端，再以独立 QA 库运行浏览器和并发专项。TCM_M2_BROWSER=1 使用 Edge 与两个合成账号，TCM_M11=1 开启带跨线程提交的混合负载，使用后必须由隔离启动器回收数据库。普通全量回归默认跳过这两项。MessageRelayTest 在本机注入 Redis 拒绝连接和无响应，无需共享 Redis。未新增线上开关、接口或迁移。
+
+## M10 消息运营
+
+[契约](../../contracts/messaging.md) · [验收](../workflow/tasks/2026-12-23-messaging-m10.md)。V48 复用 V38 权限，ADMIN 新增七项。版本记录共用 family 分区，payload 不原位更新，状态写入以行锁、revision 和同事务命令回执防重。全站或非普通版本独立审核。模板按编码保留历史，套用时复制文本。规则按已批准 due、id 倒序取值，生效前保留旧值。私信限额由发送、上传、转发、撤回、拒绝和取证路径读取，待处理请求仍由既有单条状态机约束。风险提示仅在本地处理。
+
+AnnouncementDelivery 每 5 秒检查到期版本，按版本加锁，实际发布时冻结 ID，每轮最多写入 100 人。补发只找未入快照的新用户。投递按账号、角色、圈子资格检查，停权、失去资格与写入异常分别处理。自动重试每次间隔一分钟，最多三次。撤回与批次共用版本锁，已投记录通过 V45 withdrawn_at 失效。计数基于快照，失败不含排除和取消，已读与确认分开，零分母无比例。
+
+## M8 消息偏好与隐私
+
+[接口](../../contracts/messaging.md) · [验收](../workflow/tasks/2026-12-23-messaging-m8.md)。V46 只扩展现有设置表。MessagePreferences 以账号锁和 lock_version 保存选项，不回写 sync_head。Interactions 兼容旧调用。同步快照提供选项和静音会话，增量提醒由 MessageAlerts 复核，跨标签使用 Web Locks 和本人最近事件 ID，私信预览默认关。浏览器授权和声音播放受设备限制。
+
+HistoryRetention 每小时处理开启清理的账号，每次每人至多 100 个有效会话，使用同一 UTC 上界，只推进连续到期的本人 cleared_before_seq，保留另一方数据及原始记录。原 ChatExpiry 继续处理临时附件和撤回再编辑过期。双方删除后的 30 天宽限期暂不执行，待 M9 证据、转发和引用保护验收。
 
 ## M7 系统与业务通知
 
@@ -28,6 +62,8 @@ SharePicker 用于详情页选人及正常聊天选内容，SharePreview 使用�
 DirectMessages 共享当前成员视图，按本人清空水位、单条隐藏、请求状态过滤引用、查找、重放和附件。ChatActions 在账号锁下执行个人操作，转发按目标和来源顺序分事务执行。dm_command_receipts 记录清单摘要及既有 SEND 回执，dm_messages.quota_hash 用于跨引用、转发和不同附件 ID 计额。前端本地草稿只存文字，按账号与会话隔离，图片仅在当前窗口临时预览。公共机器上的本地存储未加密。
 
 ## M3 实时与未读
+
+2026-12-24 修订见 [阅读规则](../../DECISIONS.md)。UnreadService.summary 返回本人未读会话 lastSeq，忽略历史手动未读标记。DirectThread 仅按可见范围自动确认。DirectInbox 从全量摘要冻结各会话的 lastSeq，逐条复用 readThroughSeq，失败显示错误并刷新摘要，已完成的会话无需回滚。右键举报按目标会话取证，不跳转也不发送已读。
 
 [契约](../../contracts/messaging.md) · [验收与复现](../workflow/tasks/2026-12-19-messaging-m3.md) · [V42](../../backend/src/main/resources/db/migration/V42__message_sync.sql)。累计 42 个迁移，151 张业务表，其中消息新增12张。M2 的 DirectMessageService 在原事务调用 MessageSync.emit，个人设置行递增 sync_head，写入 message_sync_events 后由触发器写 message_outbox_events。旧 user_notifications 生产者分散，V42 以插入和阅读、隐藏、版本或过期时间更新触发器捕获变化，避免遗漏或多处重复登记。迁移后即使关闭私信，旧通知的新写入也会生成待投递记录。未补造历史事件，已有未读通过首次快照获取。需具备建触发器权限。删除隔离测试用户前按接收者清理 Outbox、同步记录和本人设置。无自动物理清理。
 
@@ -74,3 +110,13 @@ DirectMessageController 根据 tcm.messaging.enabled 注册，默认关闭。Dir
 ## 验收与恢复
 
 MessagingMigrationTest 使用工作树隔离实例的独立 UUID 测试库，覆盖空库、V37 升级、幂等及负向约束。GovernanceNotificationIntegrationTest 覆盖四条路由和越权。脚本支持 test-module.ps1 -Module messaging -PlanOnly，变更触发完整相关层。回退应用时保留兼容扩列，禁止删除原通知、回改旧迁移或对用户数据运行测试清理。
+
+## M9 私信举报治理与证据保护
+
+- V47 复用 V38 权限，举报与案件一对一，合并为 dm_governance_cases，重复案件仅关联编号。按账号对和案件锁串行取证、拉黑、处罚与发送。证据含消息来源、提交者、时间、正文或分享引用、独立图片字节和 SHA-256。申诉与补证正文也按证据授权，不进入事件或列表。
+- MessageCases 处理命令及版本，CaseAccess 按本人、经办人、脱敏审计投影，证据单独检查和记录。DirectMessageService 每次发送查询最高有效等级。通知复用 user_notifications 与 V42 触发器。CaseMaintenance 执行超时、到期、证据与审计清理，独立于 HistoryRetention。DeletedChatCleanup 由 tcm.messaging.deleted-chat-cleanup-cron 控制，默认禁用，保留合法引用、独立转发及证据。
+- 入口、测试及表清单见 MODULE_INDEX.md M9。既有 messaging、路由、契约和迁移规则覆盖全层，测试策略无需增加模块。
+
+## 系统表情 V49
+
+[消息契约](../../contracts/messaging.md) · [迁移](../../backend/src/main/resources/db/migration/V49__dm_stickers.sql)。49 次迁移、173 张业务表。私信开关控制用户和后台接口。独立权限 message:sticker:manage 初始仅 ADMIN。ChatImages 校验图片，SYSTEM 文件与临时附件隔离。内置小芽日常含两张 PNG 和两张 GIF。发送和新增收藏对包和资源取共享锁，状态更新按版本竞争，发送仍经过账号对锁、请求门槛、配额、回执、同步事件与离线历史。清理或撤回只清除消息引用，案件快照保持原权限。普通目录、历史消息、管理预览分别鉴权。浏览器已下载的内容无法远程收回，刷新历史后重新检查屏蔽。

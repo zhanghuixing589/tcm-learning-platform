@@ -2,7 +2,9 @@
 import { computed, watch, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { isAxiosError } from 'axios'
 import { errorMessage } from '../../shared/api/client'
-import UserAvatar from '../account/UserAvatar.vue'
+import AccountIcon from '../account/AccountIcon.vue'
+import { useAvatarSource } from '../account/useAvatarSource'
+import { useAvatarState } from '../account/avatarState'
 import { directApi, type History } from './directApi'
 
 import { useUpdates } from './realtime'
@@ -13,6 +15,10 @@ const history = ref<History|null>(null), list = ref<HTMLElement>()
 const composer = ref<HTMLTextAreaElement>()
 const busy = ref(false), error = ref(''), draft = ref(draftFor(props.actor,props.id)), sent = ref(false)
 const thread = computed(()=>history.value?.conversation)
+const ownAvatar = useAvatarState()
+const {source: mine, failed: mineFailed} = useAvatarSource(()=>ownAvatar.url)
+const {source: peer, failed: peerFailed} = useAvatarSource(()=>thread.value?.peer.avatarUrl)
+const peerInitial = computed(()=>Array.from(thread.value?.peer.nickname || '友')[0])
 const request = computed(()=>thread.value?.action==='REQUEST' || thread.value?.action==='REQUEST_AGAIN')
 const limit = computed(()=>request.value ? 200 : 2000)
 const length = computed(()=>Array.from(draft.value.trim()).length)
@@ -22,20 +28,32 @@ import ChatForward from './ChatForward.vue'
 import SharePicker from './SharePicker.vue'
 import SharePreview from './SharePreview.vue'
 import {shareLabels} from './directApi'
+import StickerPanel from './StickerPanel.vue'
+import StickerImage from './StickerImage.vue'
 import ChatImage from './ChatImage.vue'
 import ChatText from './ChatText.vue'
 import {saveDraft,draftFor} from './drafts'
 import type {Message} from './directApi'
 
 const router=useRouter()
-const more=ref(false),menu=ref(''),quote=ref(''),emoji=ref(false),draftError=ref(false)
+const drawer=ref<HTMLDialogElement>()
+const menu=ref(''),quote=ref(''),emoji=ref(false),draftError=ref(false)
+import ReportDialog from './ReportDialog.vue'
+const reporting=ref<string[]>()
+const dismissedRisks=ref<string[]>([])
+function riskHint(text?:string|null){
+  return !!text && /转账|汇款|收款码|私下交易|买药|卖药|代购药|包治|根治|百分百治|保证治|私聊问诊|加我看病|我是.{0,5}(医生|主任|专家)|微信|加微|手机号|1[3-9]\d{9}/i.test(text.normalize('NFKC').replace(/\s/g,''))
+}
 const selected=ref<string[]>([]),forwarding=ref(false),locating=ref('')
 const searching=ref(false),hits=ref<Message[]>(),filters=ref({q:'',from:'',to:'',type:''})
 const preview=ref(''),file=ref<File>(),picker=ref<HTMLInputElement>()
 const quoted=computed(()=>history.value?.items.find(m=>m.id===quote.value && m.status==='ACTIVE'))
 const now=ref(Date.now())
 let tick=0,press=0
-watch(draft,text=>{draftError.value=!saveDraft(props.actor,props.id,text)},{flush:'sync'})
+watch(draft,text=>{
+  if(text && (summary.value?.settings?.options?.saveDrafts===false || (connected && !summary.value)))return
+  draftError.value=!saveDraft(props.actor,props.id,text)
+},{flush:'sync'})
 onMounted(()=>{tick=window.setInterval(()=>{now.value=Date.now()},1000)})
 onBeforeUnmount(()=>{clearInterval(tick);cancelHold();discard()})
 function hold(id:string){cancelHold();press=window.setTimeout(()=>{menu.value=id},550)}
@@ -102,7 +120,7 @@ onBeforeUnmount(()=>{
   document.removeEventListener('visibilitychange',refreshShares)
 })
 function change(operation:()=>Promise<unknown>){
-  more.value=false
+  if(drawer.value?.open) drawer.value.close()
   menu.value=''
   void perform(async()=>{
     await operation()
@@ -154,22 +172,24 @@ function edit(id:string){
 function copy(body:string){
   void perform(async()=>{await navigator.clipboard.writeText(body);menu.value=''})
 }
-let live=true,retry:{key:string;body:string;file?:File;attachment?:string;quote:string}|undefined
+let live=true,retry:{key:string;body:string;file?:File;attachment?:string;sticker?:string;quote:string}|undefined
 let observer:IntersectionObserver|undefined, timer=0
 const pending=new Set<string>(), seen=new Set<string>()
-const {summary,refresh}=useUpdates(async changes=>{
+const {summary,refresh,connected}=useUpdates(async changes=>{
   if(changes && !changes.some(c=>c.type==='PERMISSION_CHANGED'||c.type==='SETTINGS_CHANGED'||
      (c.objectId===props.id && c.type!=='SELF_READ_SYNC' && c.objectType==='CONVERSATION'))) return
   if(busy.value) throw new Error('retry')
   await read(false,true)
 })
-const manual=computed(()=>summary.value?.manualUnread.includes(props.id)??false)
-async function toggle() {
-  await directApi.read(props.id,{manualUnread:!manual.value})
-  refresh()
-}
+const muted=computed(()=>summary.value?.mutedThreads?.includes(props.id)??false)
+const controlEnter=computed(()=>summary.value?.settings?.options?.sendShortcut==='CTRL_ENTER')
 async function flush() {
   if(!live || !pending.size) return
+  // A recall, hide or history refresh can invalidate observations during the debounce.
+  const eligible=new Set(history.value?.items
+    .filter(m=>m.senderId!==props.actor && m.status==='ACTIVE').map(m=>m.seqNo))
+  for(const seq of pending)if(!eligible.has(seq))pending.delete(seq)
+  if(!pending.size)return
   const batch=[...pending].slice(0,100)
   batch.forEach(seq=>{pending.delete(seq);seen.add(seq)})
   try {
@@ -246,17 +266,27 @@ async function perform(operation:()=>Promise<void>) {
 }
 watch(summary,()=>nextTick(observe))
 onMounted(()=>perform(()=>read()))
-function send() {
-  if(!file.value && (!length.value || length.value>limit.value))return
+function insertEmoji(value:string) {
+  const input=composer.value
+  if(!input)return
+  input.setRangeText(value,input.selectionStart,input.selectionEnd,'end')
+  draft.value=input.value
+  emoji.value=false
+  input.focus()
+}
+function send(sticker?:string) {
+  if(sticker && (request.value || file.value))return
+  if(!sticker && !file.value && (!length.value || length.value>limit.value))return
   void perform(async()=>{
-    const body=file.value?'':draft.value.trim()
-    if(!retry || retry.body!==body || retry.file!==file.value || retry.quote!==quote.value)
-      retry={key:crypto.randomUUID(),body,file:file.value,quote:quote.value}
+    const body=sticker || file.value?'':draft.value.trim()
+    if(!retry || retry.sticker!==sticker || retry.body!==body || retry.file!==file.value || retry.quote!==quote.value)
+      retry={key:crypto.randomUUID(),body,sticker,file:file.value,quote:quote.value}
     if(retry.file && !retry.attachment)retry.attachment=await directApi.upload(retry.file)
     if(!live)return
-    await directApi.send(props.id,body,retry.key,retry.quote||undefined,retry.attachment)
+    if(sticker)await directApi.send(props.id,body,retry.key,retry.quote||undefined,undefined,sticker)
+    else await directApi.send(props.id,body,retry.key,retry.quote||undefined,retry.attachment)
     if(!live)return
-    if(!file.value)draft.value=''
+    if(!sticker && !file.value)draft.value=''
     quote.value=''
     emoji.value=false
     discard()
@@ -275,7 +305,7 @@ function block() {
   })
 }
 function keydown(e: KeyboardEvent) {
-  if (e.key==='Enter' && !e.shiftKey && !e.isComposing && e.keyCode!==229) {
+  if (e.key==='Enter' && (!controlEnter.value || e.ctrlKey || e.metaKey) && !e.shiftKey && !e.isComposing && e.keyCode!==229) {
     e.preventDefault()
     send()
   }
@@ -286,27 +316,37 @@ function keydown(e: KeyboardEvent) {
   <section class="dm-thread" aria-label="聊天窗口" @dragover.prevent @drop.prevent="pick($event.dataTransfer?.files[0])">
     <header>
       <RouterLink class="dm-return" to="/messages/chats" aria-label="返回会话列表">←</RouterLink>
-      <RouterLink v-if="thread" class="dm-name" :to="'/users/'+thread.peer.id"><UserAvatar class="dm-avatar" :nickname="thread.peer.nickname" :url="thread.peer.avatarUrl"/>{{thread.peer.nickname}}</RouterLink>
-      <button :disabled="busy" @click="perform(()=>read())">刷新消息</button>
-      <button v-if="thread && summary" :disabled="busy" @click="perform(toggle)">{{manual?'取消标记':'标为未读'}}</button>
-      <button v-if="thread"  :aria-expanded="more" @click="more=!more">更多</button>
+      <RouterLink v-if="thread" class="dm-name" :to="'/users/'+thread.peer.id"><span class="dm-avatar" aria-hidden="true"><img v-if="peer && !peerFailed" :src="peer" alt="" @error="peerFailed=true"><template v-else>{{peerInitial}}</template></span>{{thread.peer.nickname}}</RouterLink>
+      <button class="dm-icon" aria-label="查找记录" title="查找记录" :aria-expanded="searching" @click="searching=!searching"><AccountIcon name="search"/></button>
+      <button class="dm-icon" aria-label="刷新消息" title="刷新消息" :disabled="busy" @click="perform(()=>read())"><AccountIcon name="refresh"/></button>
+      <button v-if="thread" class="dm-icon" aria-label="更多" title="更多" aria-haspopup="dialog" @click="drawer?.showModal()"><AccountIcon name="more" :size="24"/></button>
     </header>
-    <nav v-if="thread && more" class="dm-tools">
-      <button :disabled="busy || !thread.lastMessageAt" @click="change(()=>directApi.pin(id,!thread?.pinned))">{{thread.pinned?'取消置顶':'置顶'}}</button>
-      <button @click="searching=!searching;more=false">查找记录</button>
-      <button :disabled="busy || !history?.items.length || !!locating" @click="clear(false)">清空记录</button>
-      <button :disabled="busy || !history?.items.length || !!locating" @click="clear(true)">删除会话</button>
-      <button class="dm-warn" :disabled="busy" @click="block">拉黑</button>
-    </nav>
+    <dialog v-if="thread" ref="drawer" class="dm-drawer" aria-label="会话设置" @click.self="drawer?.close()">
+      <section>
+        <header><h2>会话设置</h2><button class="dm-icon" aria-label="关闭会话设置" autofocus @click="drawer?.close()">×</button></header>
+        <RouterLink class="dm-drawer-peer" :to="'/users/'+thread.peer.id">
+          <span class="dm-avatar" aria-hidden="true"><img v-if="peer && !peerFailed" :src="peer" alt=""><template v-else>{{peerInitial}}</template></span>
+          <strong>{{thread.peer.nickname}}</strong><AccountIcon name="arrow"/>
+        </RouterLink>
+        <div class="dm-drawer-actions">
+          <button :disabled="busy || !thread.lastMessageAt" @click="change(()=>directApi.pin(id,!thread?.pinned))"><AccountIcon name="bookmark"/>{{thread.pinned?'取消置顶':'置顶'}}</button>
+          <button v-if="summary" :disabled="busy" @click="change(()=>directApi.mute(id,!muted))"><AccountIcon name="bell"/>{{muted?'取消静音':'会话静音'}}</button>
+          <button :disabled="busy || !history?.items.length || !!locating" @click="clear(false)"><AccountIcon name="refresh"/>清空记录</button>
+          <button :disabled="busy || !history?.items.length || !!locating" @click="clear(true)"><AccountIcon name="trash"/>删除会话</button>
+          <button @click="drawer?.close();reporting=[]"><AccountIcon name="shield"/>举报会话</button>
+          <button class="dm-warn" :disabled="busy" @click="drawer?.close();block()"><AccountIcon name="block"/>拉黑</button>
+        </div>
+      </section>
+    </dialog>
     <section v-if="searching" class="dm-find">
       <form class="dm-tools" @submit.prevent="perform(()=>find())" @input="hits=undefined">
         <input type="search" placeholder="查找本会话" aria-label="查找本会话" v-model="filters.q">
-        <select v-model="filters.type" aria-label="消息类型"><option value="">全部</option><option value="TEXT">文字</option><option value="IMAGE">图片</option><option value="SHARE">站内分享</option><option v-for="(label,key) in shareLabels" :key="key" :value="key">{{label}}</option></select>
+        <select v-model="filters.type" aria-label="消息类型"><option value="">全部</option><option value="TEXT">文字</option><option value="IMAGE">图片</option><option value="STICKER">表情</option><option value="SHARE">站内分享</option><option v-for="(label,key) in shareLabels" :key="key" :value="key">{{label}}</option></select>
         <input type="date" v-model="filters.from" aria-label="起始日期"><input type="date" v-model="filters.to" aria-label="结束日期">
         <button :disabled="busy">查找</button><button type="button" @click="searching=false">关闭</button>
       </form>
       <p v-if="hits && !hits.length" class="dm-note">未找到消息</p>
-      <button class="dm-hit" v-for="hit in hits" :key="hit.id" @click="locate(hit.id)">{{date.format(new Date(hit.createdAt))}} · {{hit.messageType==='SHARE' ? hit.share?.title??'该内容已失效' : hit.contentText??'[图片]'}}</button>
+      <button class="dm-hit" v-for="hit in hits" :key="hit.id" @click="locate(hit.id)">{{date.format(new Date(hit.createdAt))}} · {{hit.messageType==='STICKER'?'[表情]':hit.messageType==='SHARE' ? hit.share?.title??'该内容已失效' : hit.contentText??'[图片]'}}</button>
       <button v-if="hits?.length && hits.length%30===0" @click="perform(()=>find(true))">更多结果</button>
     </section>
     <div ref="list" class="dm-stream" aria-label="聊天记录">
@@ -320,56 +360,72 @@ function keydown(e: KeyboardEvent) {
           <button @click="remove(m.id)">删除</button>
         </small>
         <template v-else>
-          <div @contextmenu.prevent="menu=m.id" @touchstart.passive="hold(m.id)" @touchend="cancelHold" @touchmove="cancelHold" @touchcancel="cancelHold">
-            <button v-if="m.quote" class="dm-quote" :disabled="!m.quote.id" @click="locate(m.quote.id)">{{m.quote.status==='RECALLED'?'原消息已撤回':m.quote.text??'原消息不可用'}}</button>
-            <ChatImage v-if="m.attachmentId" :id="m.attachmentId"/>
-            <template v-else-if="m.messageType==='SHARE'">
-              <button v-if="m.share?.targetId" class="dm-card" :disabled="busy" @click="openShare(m)"><SharePreview :card="m.share"/></button>
-              <span v-else>该内容已失效</span>
-              <div v-if="m.share?.note"><ChatText :text="m.share.note"/></div>
-            </template>
-            <ChatText v-else :text="m.contentText??''"/>
+          <div class="dm-line">
+            <span class="dm-avatar" aria-hidden="true">
+              <template v-if="m.senderId===actor"><img v-if="mine && !mineFailed" :src="mine" alt="" @error="mineFailed=true"><template v-else>我</template></template>
+              <template v-else><img v-if="peer && !peerFailed" :src="peer" alt="" @error="peerFailed=true"><template v-else>{{peerInitial}}</template></template>
+            </span>
+            <div class="dm-bubble" :class="{'dm-media':m.attachmentId || m.messageType==='STICKER' || m.messageType==='SHARE'}" @contextmenu.prevent="menu=m.id" @touchstart.passive="hold(m.id)" @touchend="cancelHold" @touchmove="cancelHold" @touchcancel="cancelHold">
+              <button v-if="m.quote" class="dm-quote" :disabled="!m.quote.id" @click="locate(m.quote.id)">{{m.quote.status==='RECALLED'?'原消息已撤回':m.quote.text??'原消息不可用'}}</button>
+              <template v-if="m.messageType==='STICKER'">
+                <StickerImage v-if="m.stickerId" :id="m.stickerId" :message-id="m.id"/>
+                <small v-else>表情已屏蔽</small>
+              </template>
+              <ChatImage v-else-if="m.attachmentId" :id="m.attachmentId"/>
+              <template v-else-if="m.messageType==='SHARE'">
+                <button v-if="m.share?.targetId" class="dm-card" :disabled="busy" @click="openShare(m)"><SharePreview :card="m.share"/></button>
+                <span v-else>该内容已失效</span>
+                <div v-if="m.share?.note"><ChatText :text="m.share.note"/></div>
+              </template>
+              <ChatText v-else :text="m.contentText??''"/>
+              <aside v-if="m.senderId!==actor && !dismissedRisks.includes(m.id) && riskHint(m.contentText||m.share?.note)">
+                请保护病历、身份与联系方式，警惕私下转账和诊疗招揽。
+                <button @click="reporting=[m.id]">举报此消息</button>
+                <button @click="dismissedRisks.push(m.id)">关闭提醒</button>
+              </aside>
+            </div>
+            <button v-if="!selected.length" class="dm-dots" aria-label="消息操作" :aria-expanded="menu===m.id" @click="menu=menu===m.id?'':m.id">•••</button>
+            <button v-else :aria-pressed="selected.includes(m.id)" @click="select(m.id)">{{selected.includes(m.id)?'已选 '+(selected.indexOf(m.id)+1):'选择'}}</button>
           </div>
-          <button v-if="!selected.length" class="dm-dots" aria-label="消息操作" :aria-expanded="menu===m.id" @click="menu=menu===m.id?'':m.id">•••</button>
-          <button v-else :aria-pressed="selected.includes(m.id)" @click="select(m.id)">{{selected.includes(m.id)?'已选 '+(selected.indexOf(m.id)+1):'选择'}}</button>
           <nav class="dm-tools" v-if="menu===m.id">
+            <button v-if="m.senderId!==actor && m.status==='ACTIVE'" @click="reporting=[m.id];menu=''">举报</button>
             <button v-if="m.contentText" @click="copy(m.contentText)">复制</button>
             <template v-if="thread?.active">
               <button v-if="thread.action==='CHAT'" @click="quote=m.id;menu='';composer?.focus()">引用</button>
               <button @click="select(m.id,true)">转发</button><button @click="select(m.id)">多选</button>
               <button v-if="m.senderId===actor && now<Date.parse(m.createdAt)+120000" @click="change(()=>directApi.recall(m))">撤回</button>
             </template>
+            <small>消息编号 {{m.id}}</small>
             <button @click="remove(m.id)">删除</button>
           </nav>
         </template>
       </article>
     </div>
     <button v-if="locating" @click="perform(()=>read())">返回最新消息 ↓</button>
-    <nav v-if="selected.length" class="dm-tools"><button @click="selected=[]">取消</button><button @click="forwarding=true">逐条转发 {{selected.length}} / 20</button></nav>
+    <nav v-if="selected.length" class="dm-tools"><button @click="selected=[]">取消</button><button @click="reporting=selected">举报所选</button><button @click="forwarding=true">逐条转发 {{selected.length}} / 20</button></nav>
+    <ReportDialog v-if="reporting" :initial="reporting" :actor="actor" :items="history?.items" :conversation="id" @close="reporting=undefined" @done="selected=[];emit('changed');refresh()"/>
     <ChatForward v-if="forwarding" :ids="selected" @close="forwarding=false;selected=[]" @changed="emit('changed');refresh()"/>
     <p v-if="draftError" class="dm-error">本地存储不可用，草稿未保存</p>
     <p v-if="error" role="alert" class="dm-error">{{error}}</p>
     <template v-if="thread">
-      <form v-if="request || thread.action==='CHAT'" class="dm-compose" @submit.prevent="send">
+      <form v-if="request || thread.action==='CHAT'" class="dm-compose" @submit.prevent="send()">
         <small v-if="request">{{thread.action==='REQUEST_AGAIN' ? '可重新发送一条请求。' : '首次联系只能发送一条请求。'}}请勿填写联系方式或链接。</small>
-        <nav class="dm-tools">
-          <button type="button" :disabled="busy" @click="emoji=!emoji">表情</button>
+        <button v-if="quoted" type="button" class="dm-quote" :disabled="busy" @click="quote=''">取消引用 ×　{{quoted.messageType==='STICKER'?'[表情]':quoted.messageType==='SHARE'?'[站内分享]':quoted.contentText??'[图片]'}}</button>
+        <div v-if="preview"><img class="dm-preview" :src="preview" alt="图片预览"><button type="button" :disabled="busy" @click="discard">移除图片</button></div>
+        <StickerPanel v-if="emoji && !preview" :busy="busy" :request="request" @insert="insertEmoji" @send="send"/>
+        <div class="dm-entry">
+          <textarea v-show="!preview" @paste="paste" ref="composer" v-model="draft" :disabled="busy" rows="1" aria-label="输入消息" placeholder="发消息…" :title="controlEnter?'Ctrl + Enter 发送，Enter 换行':'Enter 发送，Shift + Enter 换行'" @keydown="keydown"/>
+          <button type="button" class="dm-icon" aria-label="表情" title="表情" :aria-expanded="emoji" :disabled="busy || !!preview" @click="emoji=!emoji"><AccountIcon name="smile" :size="22"/></button>
           <template v-if="!request">
             <input ref="picker" type="file" hidden accept="image/png,image/jpeg,image/webp" @change="pick(picker?.files?.[0])">
-            <button type="button" :disabled="busy" @click="picker?.click()">图片</button>
-            <SharePicker v-if="thread.active" :conversation="id" @sent="change(async()=>{})"/>
-            <button type="button" @click="searching=!searching">查找记录</button>
+            <button type="button" class="dm-icon" aria-label="图片" title="图片" :disabled="busy" @click="picker?.click()"><AccountIcon name="image"/></button>
+            <SharePicker v-if="thread.active" :conversation="id" @sent="change(async()=>{})"><AccountIcon name="share"/></SharePicker>
           </template>
-          <template v-if="emoji"><button v-for="e in ['😊','👍','🌿','🙏','📚','❤️']" type="button" :key="e" :disabled="busy" @click="draft+=e;composer?.focus()">{{e}}</button></template>
-        </nav>
-        <button v-if="quoted" type="button" class="dm-quote" :disabled="busy" @click="quote=''">取消引用 ×　{{quoted.messageType==='SHARE'?'[站内分享]':quoted.contentText??'[图片]'}}</button>
-        <div v-if="preview"><img class="dm-preview" :src="preview" alt="图片预览"><button type="button" :disabled="busy" @click="discard">移除图片</button></div>
-        <textarea v-show="!preview" @paste="paste" ref="composer" v-model="draft" :disabled="busy" rows="3" aria-label="输入消息" placeholder="输入消息，Shift + Enter 换行" @keydown="keydown"/>
-        <div><small v-if="!preview">{{ length }} / {{ limit }}</small>
           <button class="dm-primary" :disabled="busy || (!file && (!length || length>limit))">{{busy?'处理中…':file?'发送图片':request?'发送请求':'发送'}}</button>
         </div>
+        <small v-if="!preview && length>=limit*0.85" :class="{'dm-error':length>limit}">{{ length }} / {{ limit }}</small>
       </form>
-      <p v-else-if="thread.action==='INCOMING'" class="dm-note"><RouterLink to="/messages/requests">先查看并处理对方的消息请求 →</RouterLink></p>
+      <p v-else-if="thread.action==='INCOMING'" class="dm-note"><RouterLink to="/messages/requests">前往陌生人消息查看 →</RouterLink></p>
       <p v-else class="dm-note">{{ thread.action==='WAIT' ? '暂时不能继续发送，请等待对方回应。' : '当前无法向该用户发送消息' }}</p>
     </template>
   </section>

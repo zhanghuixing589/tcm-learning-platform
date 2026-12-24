@@ -1,3 +1,4 @@
+import {opsPermissions} from '../modules/messaging/operations'
 import { createRouter, createWebHistory } from "vue-router";
 import { useSessionStore } from "../shared/stores/session";
 import { canEnter } from "./access";
@@ -34,7 +35,9 @@ export const router = createRouter({
         { path: 'account/notifications', component: () => import('../modules/account/NotificationsView.vue'), meta: { requiresAuth:true,title:'消息通知' } },
         { path: 'messages', redirect: '/messages/chats' },
         { path: 'messages/chats/:conversationId?', component: () => import('../modules/messaging/DirectView.vue'), meta: { requiresAuth:true,title:'私信' } },
-        { path: 'messages/requests', component: () => import('../modules/messaging/DirectView.vue'), meta: { requiresAuth:true,title:'消息请求' } },
+        { path: 'messages/requests', component: () => import('../modules/messaging/DirectView.vue'), meta: { requiresAuth:true,title:'陌生人消息' } },
+        { path: 'messages/operations', component: () => import('../modules/messaging/MessageOperations.vue'), meta: { anyPermissions:opsPermissions,title:'消息运营' } },
+        { path: 'messages/cases', component: () => import('../modules/messaging/CasesView.vue'), meta: { requiresAuth:true,title:'私信举报与处罚' } },
         { path: 'messages/settings', alias: '/messages/settings/blocks', component: () => import('../modules/messaging/DirectView.vue'), meta: { requiresAuth:true,title:'私信设置' } },
         {
           path: "",
@@ -296,6 +299,11 @@ export const router = createRouter({
       children: [
         {path:'community/governance-policies',component:()=>import('../modules/community/GovernancePolicyView.vue'),meta:{permission:'community:risk-policy:manage',title:'社区风险规则'}},
         {
+          path: "stickers",
+          component: () => import("../modules/messaging/StickerAdmin.vue"),
+          meta: { permission: "message:sticker:manage", title: "系统表情" },
+        },
+        {
           path: "community/topics",
           component: () => import("../modules/community/CommunityTopicsAdminView.vue"),
           meta: { permission: "community:topic:manage", title: "社区话题管理" },
@@ -374,6 +382,7 @@ router.beforeEach(async (to) => {
     if (permissions.includes("community:risk-policy:manage")) return "/admin/community/governance-policies";
     if (permissions.includes("system:job:manage")) return "/admin/jobs";
     if (permissions.includes("community:topic:manage")) return "/admin/community/topics";
+    if (permissions.includes("message:sticker:manage")) return "/admin/stickers";
     return "/forbidden";
   }
   return true;

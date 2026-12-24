@@ -1,4 +1,5 @@
 package cn.tcm.platform.messaging.infrastructure;
+import static cn.tcm.platform.messaging.application.MessageOperations.limit;
 
 import cn.tcm.platform.common.ApiException;
 import cn.tcm.platform.community.application.CommunityRateLimitException;
@@ -24,9 +25,10 @@ public class DirectMessages {
     }
 
     private static final String SELECT = """
-            SELECT m.*,s.target_type,s.target_id,s.target_version_id,s.note,a.id attachment_id,p.user_id viewer,q.id quoted,q.status quote_status,
+            SELECT m.*,st.id visible_sticker,s.target_type,s.target_id,s.target_version_id,s.note,a.id attachment_id,p.user_id viewer,q.id quoted,q.status quote_status,
               q.message_type quote_type,q.content_text quote_text
             FROM dm_messages m JOIN dm_participants p ON p.conversation_id=m.conversation_id AND p.user_id=?
+            LEFT JOIN dm_stickers st ON st.id=m.sticker_id AND st.status<>'BLOCKED'
             LEFT JOIN dm_message_shares s ON s.message_id=m.id
             LEFT JOIN dm_attachments a ON a.message_id=m.id AND a.status='BOUND'
             LEFT JOIN dm_message_hides h ON h.message_id=m.id AND h.user_id=p.user_id
@@ -35,7 +37,7 @@ public class DirectMessages {
               AND q.seq_no>p.cleared_before_seq
               AND NOT EXISTS(SELECT 1 FROM dm_message_hides x WHERE x.message_id=q.id AND x.user_id=p.user_id)
               AND NOT EXISTS(SELECT 1 FROM dm_requests x WHERE x.first_message_id=q.id AND x.status<>'ACCEPTED')
-            WHERE m.conversation_id=? AND m.message_type IN ('TEXT','IMAGE','SHARE')
+            WHERE m.conversation_id=? AND m.message_type IN ('TEXT','IMAGE','SHARE','STICKER')
               AND m.seq_no>p.cleared_before_seq AND h.id IS NULL
               AND (r.id IS NULL OR r.status='ACCEPTED' OR m.sender_id=p.user_id)
             """;
@@ -48,7 +50,7 @@ public class DirectMessages {
             quote=state==null ? new Quote(null,"UNAVAILABLE",null)
                     : new Quote(sid(row.get("quoted")),state,!"ACTIVE".equals(state) ? null :
                     "SHARE".equals(row.get("quote_type")) ? "[站内分享]" :
-                    "IMAGE".equals(row.get("quote_type")) ? "[图片]" : (String)row.get("quote_text"));
+                    "STICKER".equals(row.get("quote_type")) ? "[表情]" : "IMAGE".equals(row.get("quote_type")) ? "[图片]" : (String)row.get("quote_text"));
         }
         Card card=active && row.get("target_type")!=null ? catalog.resolve(sid(row.get("target_type")),
                 number(row.get("target_id")),sid(row.get("target_version_id")),sid(row.get("note"))) : null;
@@ -57,7 +59,7 @@ public class DirectMessages {
                 active ? (String)row.get("content_text") : null,utc(row.get("created_at")),
                 active && row.get("attachment_id")!=null ? sid(row.get("attachment_id")) : null,quote,
                 number(row.get("lock_version")),!active && "TEXT".equals(row.get("message_type")) && row.get("viewer").equals(row.get("sender_id"))
-                        ? utc(row.get("purge_after_at")) : null,card);
+                        ? utc(row.get("purge_after_at")) : null,card,active ? sid(row.get("visible_sticker")) : null);
     }
 
     public Message visible(long actor,long conversation,long message) {
@@ -77,7 +79,7 @@ public class DirectMessages {
     }
 
     public List<Message> search(long actor,long conversation,String q,LocalDate from,LocalDate to,String type,Long cursor) {
-        if (q.length()>2000 || (!Set.of("","TEXT","IMAGE","SHARE").contains(type) && !ShareCatalog.TYPES.contains(type)) || (cursor!=null && cursor<1)
+        if (q.length()>2000 || (!Set.of("","TEXT","IMAGE","SHARE","STICKER").contains(type) && !ShareCatalog.TYPES.contains(type)) || (cursor!=null && cursor<1)
                 || (from!=null && to!=null && from.isAfter(to))) throw ApiException.invalid("查找条件无效");
         var args=new ArrayList<Object>(List.of(actor,conversation));
         String where=" AND m.status='ACTIVE'";
@@ -123,18 +125,20 @@ public class DirectMessages {
     }
 
     /** All sends by one user are serialized on that user's account, including across conversations. */
-    public void checkQuota(long sender, byte[] hash, boolean request, LocalDateTime now) {
+    public void checkQuota(long sender, byte[] hash, boolean request, boolean image, LocalDateTime now) {
         var window = sql.db.queryForList("""
-            SELECT created_at,COALESCE(quota_hash,payload_hash) payload_hash FROM dm_messages
+            SELECT created_at,message_type,COALESCE(quota_hash,payload_hash) payload_hash FROM dm_messages
             WHERE sender_id=? AND created_at>? ORDER BY created_at
             """, sender, now.minusMinutes(1));
         var same = window.stream().filter(r -> Arrays.equals((byte[])r.get("payload_hash"),hash)).toList();
-        if (window.size()>=30) throw waitFor(now, window.get(window.size()-30));
-        if (same.size()>=3) throw waitFor(now, same.get(same.size()-3));
+        var channel=window.stream().filter(r->image==Set.of("IMAGE","STICKER").contains(r.get("message_type"))).toList();
+        int rate=limit(sql,image?"images":"minute"), repeat=limit(sql,"repeat");
+        if (channel.size()>=rate) throw waitFor(now,channel.get(channel.size()-rate));
+        if (same.size()>=repeat) throw waitFor(now, same.get(same.size()-repeat));
         if (request) {
             var midnight = now.atOffset(ZoneOffset.UTC).atZoneSameInstant(SHANGHAI).toLocalDate().atStartOfDay(SHANGHAI);
             if (sql.count("SELECT COUNT(DISTINCT recipient_id) FROM dm_requests WHERE sender_id=? AND created_at>=?",
-                    sender, LocalDateTime.ofInstant(midnight.toInstant(), ZoneOffset.UTC))>=10) {
+                    sender, LocalDateTime.ofInstant(midnight.toInstant(), ZoneOffset.UTC))>=limit(sql,"daily")) {
                 throw new CommunityRateLimitException(Duration.between(now.toInstant(ZoneOffset.UTC),
                         midnight.plusDays(1).toInstant()).toSeconds()+1);
             }
@@ -147,12 +151,12 @@ public class DirectMessages {
     }
 
     public long append(long actor, long peer, long conversation, long lastSeq, String key, byte[] hash,
-                          String text, LocalDateTime now, boolean request, Long quote, boolean forwarded, byte[] quotaHash, Card share) {
+                          String text, LocalDateTime now, boolean request, Long quote, boolean forwarded, byte[] quotaHash, Card share, Long sticker) {
         long seq = lastSeq+1;
         long messageId = sql.insert("""
-              INSERT INTO dm_messages(conversation_id,seq_no,sender_id,client_message_id,payload_hash,message_type,content_text,created_at,reply_to_message_id,forwarded,quota_hash)
-              VALUES(?,?,?,?,?,?,?,?,?,?,?)
-              """, conversation, seq, actor, key, hash, share!=null?"SHARE":text==null?"IMAGE":"TEXT",text,now,quote,forwarded,quotaHash);
+              INSERT INTO dm_messages(conversation_id,seq_no,sender_id,client_message_id,payload_hash,message_type,content_text,created_at,reply_to_message_id,forwarded,quota_hash,sticker_id)
+              VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+              """, conversation, seq, actor, key, hash, sticker!=null?"STICKER":share!=null?"SHARE":text==null?"IMAGE":"TEXT",text,now,quote,forwarded,quotaHash,sticker);
         if (share!=null) sql.db.update("""
                 INSERT INTO dm_message_shares(message_id,target_type,target_id,target_version_id,note)
                 VALUES(?,?,?,?,?)

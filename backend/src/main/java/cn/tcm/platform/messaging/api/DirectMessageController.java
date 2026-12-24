@@ -1,6 +1,8 @@
 package cn.tcm.platform.messaging.api;
 
 import cn.tcm.platform.common.ApiResponse;
+import cn.tcm.platform.messaging.application.MessagePreferences;
+import cn.tcm.platform.messaging.application.MessageAlerts;
 import cn.tcm.platform.messaging.application.DirectMessageService;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.*;
@@ -23,8 +25,18 @@ public class DirectMessageController {
     private final ChatActions actions;
     private final ChatImages images;
 
-    public DirectMessageController(DirectMessageService service,ChatActions actions,ChatImages images) {
+    private final MessagePreferences preferences;
+    private final MessageAlerts alerts;
+
+    @GetMapping("/messages/alerts/{event}")
+    public ApiResponse<?> alert(Principal p,@PathVariable long event){
+        return ApiResponse.ok(alerts.hint(id(p.getName()),event));
+    }
+
+    public DirectMessageController(MessageAlerts alerts,MessagePreferences preferences,DirectMessageService service,ChatActions actions,ChatImages images) {
         this.service=service;
+        this.preferences=preferences;
+        this.alerts=alerts;
         this.actions=actions;
         this.images=images;
     }
@@ -106,7 +118,10 @@ public class DirectMessageController {
     }
 
     public record Open(String peerId) {}
-    public record ScopeChange(Scope dmScope, Long lockVersion) {}
+    @PutMapping("/conversations/{thread}/mute")
+    public ApiResponse<?> mute(Principal p,@PathVariable long thread,@RequestBody MessagePreferences.Mute body){
+        return ApiResponse.ok(preferences.mute(id(p.getName()),thread,body));
+    }
 
     @GetMapping("/conversations")
     public ApiResponse<?> recent(Principal principal, @RequestParam(defaultValue="1") int page,
@@ -173,11 +188,11 @@ public class DirectMessageController {
 
     @GetMapping("/message-settings")
     public ApiResponse<?> settings(Principal principal) {
-        return ApiResponse.ok(service.settings(id(principal.getName())));
+        return ApiResponse.ok(preferences.get(id(principal.getName())));
     }
 
     @PutMapping("/message-settings")
-    public ApiResponse<?> change(Principal principal,@RequestBody ScopeChange input) {
-        return ApiResponse.ok(service.changeScope(id(principal.getName()),input.dmScope(),input.lockVersion()));
+    public ApiResponse<?> change(Principal principal,@RequestBody MessagePreferences.Update input) {
+        return ApiResponse.ok(preferences.save(id(principal.getName()),input));
     }
 }

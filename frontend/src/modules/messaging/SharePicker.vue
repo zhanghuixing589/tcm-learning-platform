@@ -82,7 +82,7 @@ async function send(){
 }
 </script>
 <template>
-  <button v-if="conversation || enabled" type="button" :class="{'library-secondary':target}" @click="open">{{target?'分享给好友':'＋ 分享'}}</button>
+  <button v-if="conversation || enabled" type="button" :class="{'library-secondary':target,'dm-icon':conversation}" :aria-label="conversation ? '＋ 分享' : undefined" :title="conversation ? '分享站内内容' : undefined" @click="open"><slot>{{target?'分享给好友':'＋ 分享'}}</slot></button>
   <small v-if="target && sent" role="status">已分享</small>
   <Teleport v-if="conversation || enabled" to="body">
     <dialog ref="dialog" aria-label="站内分享" @cancel.prevent="!sending && close()">

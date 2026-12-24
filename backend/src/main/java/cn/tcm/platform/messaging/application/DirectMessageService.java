@@ -62,6 +62,11 @@ public class DirectMessageService {
         long peer = id(state.peer().id());
         if (!permitted(actor,peer)) return "UNAVAILABLE";
         if (state.incoming()) return "INCOMING";
+        long restriction=sql.count("""
+                SELECT COALESCE(MAX(severity),0) FROM dm_penalties
+                WHERE user_id=? AND status='ACTIVE' AND starts_at<=? AND (ends_at IS NULL OR ends_at>?)
+                """,actor,at,at);
+        if(restriction>=3)return "UNAVAILABLE";
         if (state.pendingFromMe()) return "WAIT";
         if (state.active()) return "CHAT";
         var previous = sql.db.queryForList("""
@@ -70,6 +75,7 @@ public class DirectMessageService {
                 """,LocalDateTime.class,state.id(),actor);
         if (!previous.isEmpty() && at.isBefore(previous.get(0))) return "WAIT";
         if (accounts.follows(peer,actor)) return "CHAT";
+        if(restriction==2)return "UNAVAILABLE";
         return previous.isEmpty() ? "REQUEST" : "REQUEST_AGAIN";
     }
 
@@ -136,7 +142,7 @@ public class DirectMessageService {
     }
 
     private String text(Send input, String key) {
-        if (input==null || input.share()!=null || input.attachmentId()!=null || input.replyToMessageId()!=null || !"TEXT".equals(input.messageType())) throw ApiException.invalid("仅支持文字消息");
+        if (input==null || input.stickerId()!=null || input.share()!=null || input.attachmentId()!=null || input.replyToMessageId()!=null || !"TEXT".equals(input.messageType())) throw ApiException.invalid("仅支持文字消息");
         DirectText.checkKey(key);
         DirectText.clientId(input.clientMessageId());
         return DirectText.normalize(input.contentText());
@@ -154,7 +160,13 @@ public class DirectMessageService {
         Long image=null;
         String content=null;
         Share share=input.share();
-        if (share!=null) {
+        Long sticker=null;
+        if ("STICKER".equals(input.messageType())) {
+            if (input.contentText()!=null || input.attachmentId()!=null || share!=null || input.stickerId()==null)
+                throw ApiException.invalid("表情格式无效");
+            sticker=id(input.stickerId());
+        } else if (input.stickerId()!=null) throw ApiException.invalid("消息格式无效");
+        else if (share!=null) {
             if (!"SHARE".equals(input.messageType()) || input.contentText()!=null || input.attachmentId()!=null
                     || share.targetType()==null || !ShareCatalog.TYPES.contains(share.targetType()))
                 throw ApiException.invalid("分享格式无效");
@@ -172,7 +184,7 @@ public class DirectMessageService {
         var at = now();
         String action = action(actor,state,at);
         if ("UNAVAILABLE".equals(action)) throw unavailable();
-        String payload=share!=null ? "\0SHARE:"+forward+":"+quote+":"+share.targetType()+":"+share.targetId()
+        String payload=sticker!=null ? "\0STICKER:"+forward+":"+quote+":"+sticker : share!=null ? "\0SHARE:"+forward+":"+quote+":"+share.targetType()+":"+share.targetId()
                 +":"+share.targetVersionId()+":"+(content==null?"":content) : image==null && quote==null && !forward ? content
                 : "\0"+forward+":"+quote+":"+image+":"+content;
         var hash = DirectText.hash(payload);
@@ -188,7 +200,7 @@ public class DirectMessageService {
             if ("WAIT".equals(action)) throw unavailable();
             boolean request = !"CHAT".equals(action);
             if ((forward || share!=null) && !state.active()) throw unavailable();
-            if (request && (share!=null || image!=null || quote!=null)) throw ApiException.invalid("请求仅支持纯文字");
+            if (request && (sticker!=null || share!=null || image!=null || quote!=null)) throw ApiException.invalid("请求仅支持纯文字");
             if (request) DirectText.validateRequest(content);
             if (quote!=null) messages.source(actor,conversation,quote);
             Card card=null;
@@ -197,11 +209,14 @@ public class DirectMessageService {
                 if (card.targetId()==null) throw ApiException.missing();
                 if (card.updated()) throw ApiException.conflict("内容已更新，请重新选择");
             }
-            byte[] quota=card!=null ? DirectText.hash("SHARE:"+card.targetType()+":"+card.targetId()) : image==null ? DirectText.hash(content) : (byte[])sql.row(
+            if (sticker!=null) Stickers.requirePublished(sql,sticker);
+            byte[] quota=sticker!=null ? DirectText.hash("STICKER:"+sticker) : card!=null ? DirectText.hash("SHARE:"+card.targetType()+":"+card.targetId()) : image==null ? DirectText.hash(content) : (byte[])sql.row(
                     "SELECT checksum FROM dm_attachments WHERE id=? AND "+(forward?"status='BOUND'":"status='TEMP' AND owner_id=?"),
                     forward ? new Object[]{image} : new Object[]{image,actor}).get("checksum");
-            messages.checkQuota(actor,quota,request,at);
-            long saved=messages.append(actor,peer,conversation,state.seq(),clientId,hash,card==null?content:null,at,request,quote,forward,quota,card);
+            if(content!=null && content.codePointCount(0,content.length())>MessageOperations.limit(sql,request?"request":"text"))
+                throw ApiException.invalid("文字超过当前规则长度上限");
+            messages.checkQuota(actor,quota,request,image!=null || sticker!=null,at);
+            long saved=messages.append(actor,peer,conversation,state.seq(),clientId,hash,card==null?content:null,at,request,quote,forward,quota,card,sticker);
             if (image!=null) images.bind(actor,image,conversation,saved,at,forward);
             result=messages.visible(actor,conversation,saved);
             sync.emit(actor,"DM_NEW",conversation);
@@ -232,7 +247,7 @@ public class DirectMessageService {
         if (card!=null && card.targetId()==null) throw ApiException.missing();
         Share share=card==null?null:new Share(card.targetType(),card.targetId(),card.targetVersionId(),card.note());
         deliver(actor,target,client,m==null ? new Send(client,"TEXT",note)
-                : new Send(client,m.messageType(),m.contentText(),m.attachmentId(),null,share),true);
+                : new Send(client,m.messageType(),m.contentText(),m.attachmentId(),null,share,m.stickerId()),true);
     }
 
     public PageResult<Incoming> requests(long actor,String status,int page,int size) {

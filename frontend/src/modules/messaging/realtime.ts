@@ -19,7 +19,7 @@ export function useUpdates(fn?:Listener) {
     state.listeners.add(fn)
     onScopeDispose(()=>state.listeners.delete(fn))
   }
-  return {summary:state?.summary??shallowRef<Summary|null>(null),refresh:()=>state?.refresh()}
+  return {connected:!!state,summary:state?.summary??shallowRef<Summary|null>(null),refresh:()=>state?.refresh()}
 }
 
 export function provideUpdates(enabled:Ref<boolean|null>,actor:()=>string|undefined) {

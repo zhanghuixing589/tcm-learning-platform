@@ -20,6 +20,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class MessageSockets implements SmartInitializingSingleton {
     public record Grant(long user,String family,int version,Instant expires) {}
     private record Client(Grant grant,Session session) {}
+    public int connectionCount(){return clients.size();}
     private final Map<Session,Client> clients=new ConcurrentHashMap<>();
     private final IdentityMapper identity;
     private final SecurityProperties security;

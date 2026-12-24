@@ -28,12 +28,18 @@ class MessageRelayTest {
         assertThat(relay.take(old)).isNull();
     }
 
-    @Test void stalledRedisRejectsNewTicketsAndLeavesWorkRetryable() throws Exception {
-        // A private loopback listener holds the transport open without responding.
-        try(var stalled=new java.net.ServerSocket(0,4,java.net.InetAddress.getByName("127.0.0.1"))) {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans={true,false})
+    void unavailableRedisRejectsNewTicketsAndLeavesWorkRetryable(boolean stalled) throws Exception {
+        // Either accept TCP without replying or reserve a port without listening.
+        var loopback=java.net.InetAddress.getByName("127.0.0.1");
+        try(var listener=stalled?new java.net.ServerSocket(0,4,loopback):null;
+            var reserved=new java.net.Socket()) {
+            if(!stalled) reserved.bind(new java.net.InetSocketAddress(loopback,0));
+            int port=stalled?listener.getLocalPort():reserved.getLocalPort();
             var env=new MockEnvironment()
                     .withProperty("tcm.messaging.redis.namespace","test_unavailable")
-                    .withProperty("tcm.messaging.redis.port",""+stalled.getLocalPort())
+                    .withProperty("tcm.messaging.redis.port",""+port)
                     .withProperty("tcm.messaging.redis.password",java.util.UUID.randomUUID().toString());
             var relay=new MessageRelay(env,provider,json,clock);
             try {

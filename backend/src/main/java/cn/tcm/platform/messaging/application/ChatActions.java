@@ -96,10 +96,10 @@ public class ChatActions {
         var m=messages.source(actor,thread,message);
         if (!m.senderId().equals(sid(actor))) throw ApiException.missing();
         var at=now();
-        if (version==null || version!=m.lockVersion() || !at.toInstant(ZoneOffset.UTC).isBefore(Instant.parse(m.createdAt()).plusSeconds(120)))
+        if (version==null || version!=m.lockVersion() || !at.toInstant(ZoneOffset.UTC).isBefore(Instant.parse(m.createdAt()).plusSeconds(MessageOperations.limit(sql,"recall"))))
             throw ApiException.conflict("消息已变更或超过两分钟");
         sql.db.update("""
-                UPDATE dm_messages SET status='RECALLED',recalled_at=?,purge_after_at=?,lock_version=lock_version+1
+                UPDATE dm_messages SET sticker_id=NULL,status='RECALLED',recalled_at=?,purge_after_at=?,lock_version=lock_version+1
                 WHERE id=?
                 """,at,m.contentText()==null?null:at.plusMinutes(5),message);
         if ("SHARE".equals(m.messageType())) sql.db.update("DELETE FROM dm_message_shares WHERE message_id=?",message);
@@ -119,14 +119,14 @@ public class ChatActions {
 
     private static void validate(List<String> ids,int limit) {
         if (ids==null || ids.isEmpty() || ids.size()>limit || ids.stream().map(ContentSupport::id).distinct().count()!=ids.size())
-            throw ApiException.invalid("请选择不重复的消息和目标，最多 20 条、5 个会话");
+            throw ApiException.invalid("请选择不重复的消息和目标，当前项上限为 "+limit+"");
     }
 
     // Each delivery commits independently. A replay walks the same manifest and skips committed receipts.
     @Transactional(propagation=Propagation.SUPPORTS)
     public List<Outcome> forward(long actor,String key,Forward command) {
-        validate(command.messageIds(),20);
-        validate(command.conversationIds(),5);
+        validate(command.messageIds(),MessageOperations.limit(sql,"forward"));
+        validate(command.conversationIds(),MessageOperations.limit(sql,"threads"));
         String note=command.note()==null || command.note().isBlank()?null:DirectText.normalize(command.note());
         long source=service.batch(actor,key,command);
         var items=new ArrayList<>(command.messageIds());

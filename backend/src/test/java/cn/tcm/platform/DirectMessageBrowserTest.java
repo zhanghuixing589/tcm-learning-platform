@@ -29,7 +29,7 @@ class DirectMessageBrowserTest {
         String password=java.util.UUID.randomUUID()+"Aa7!";
         db.update("INSERT INTO sys_users(username,password_hash,nickname) VALUES(?,?,'公告测试')",account,encoder.encode(password));
         long recipient=db.queryForObject("SELECT id FROM sys_users WHERE username=?",Long.class,account);
-        db.update("INSERT INTO sys_user_roles(user_id,role_id) SELECT ?,id FROM sys_roles WHERE code='LEARNER'",recipient);
+        db.update("INSERT INTO sys_user_roles(user_id,role_id) SELECT ?,id FROM sys_roles WHERE code IN ('LEARNER','ADMIN')",recipient);
         db.update("""
             INSERT INTO user_notifications(user_id,event_key,kind,title,body,priority,requires_ack,announcement_version_id)
             VALUES(?,'fixture:urgent','EMERGENCY_MAINTENANCE','紧急维护演练','仅限隔离验证','URGENT',1,775)

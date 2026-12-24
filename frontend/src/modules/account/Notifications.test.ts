@@ -8,7 +8,7 @@ import NotificationBell from '../../app/NotificationBell.vue';
 import NotificationsView from './NotificationsView.vue';
 
 afterEach(()=>vi.restoreAllMocks());
-async function context(){const pinia=createPinia(),session=useSessionStore(pinia);session.user={id:'one',permissions:[],roles:[]} as never;const router=createRouter({history:createMemoryHistory(),routes:[{path:'/',component:{template:'<div />'}},{path:'/account/notifications',component:NotificationsView}]});await router.push('/');return{pinia,session,router};}
+async function context(){const pinia=createPinia(),session=useSessionStore(pinia);session.user={id:'one',permissions:[],roles:[]} as never;const router=createRouter({history:createMemoryHistory(),routes:[{path:'/',component:{template:'<div />'}},{path:'/account/notifications',component:NotificationsView},{path:'/messages/notifications/:category?',component:NotificationsView}]});await router.push('/');return{pinia,session,router};}
 it('drops the previous account unread count and keeps failures distinct from zero',async()=>{
  let resolve!:(value:number)=>void;vi.spyOn(notificationApi,'count').mockImplementationOnce(()=>new Promise(r=>{resolve=r;})).mockRejectedValueOnce(new Error('Network unavailable'));
  const {pinia,session,router}=await context();const wrapper=mount(NotificationBell,{global:{plugins:[pinia,router]}});session.user={id:'two',permissions:[],roles:[]} as never;await flushPromises();resolve(18);await flushPromises();expect(wrapper.text()).not.toContain('18');expect(wrapper.text()).not.toContain('0 条未读');wrapper.unmount();
@@ -120,5 +120,32 @@ it('keeps acknowledgement separate from reading and sends the delivered announce
   await flushPromises()
   expect(ack).toHaveBeenCalledWith('41','987')
   expect(w.text()).toContain('已确认知悉')
+  w.unmount()
+})
+
+it('groups comments with mentions and expands secondary categories on demand',async()=>{
+  const {pinia,router}=await context()
+  const list=vi.spyOn(notificationApi,'list').mockResolvedValue(page)
+  const all=vi.spyOn(notificationApi,'readAll').mockResolvedValue({} as never)
+  vi.spyOn(notificationApi,'preferences').mockResolvedValue({mentionScope:'EVERYONE',disabled:[],muted:[]})
+  await router.push('/messages/notifications')
+  const w=mount(NotificationsView,{global:{plugins:[pinia,router]}})
+  await flushPromises()
+  expect(list).toHaveBeenCalledWith(1,'ALL','INTERACTION','COMMENTS_MENTIONS')
+  expect(w.get('.notice-tabs [aria-current]').text()).toBe('评论和@')
+  expect(w.find('#notice-extra').exists()).toBe(false)
+  await w.findAll('button').find(b=>b.text()==='当前分类已读')!.trigger('click')
+  await flushPromises()
+  expect(all).toHaveBeenCalledWith('801','INTERACTION','COMMENTS_MENTIONS')
+  await w.get('.notice-tabs button').trigger('click')
+  await w.get('#notice-extra a[href$="/business"]').trigger('click')
+  await flushPromises()
+  expect(w.find('#notice-extra').exists()).toBe(false)
+  expect(w.text()).toContain('知识贡献')
+  expect(w.text()).not.toContain('工作任务')
+  expect(list).toHaveBeenLastCalledWith(1,'ALL','BUSINESS',undefined)
+  await router.push('/messages/notifications/mentions')
+  await flushPromises()
+  expect(list).toHaveBeenLastCalledWith(1,'ALL','INTERACTION','MENTIONS')
   w.unmount()
 })

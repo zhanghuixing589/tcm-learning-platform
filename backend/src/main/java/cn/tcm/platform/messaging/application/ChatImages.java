@@ -32,8 +32,8 @@ public class ChatImages {
 
     public record Image(String mime,byte[] bytes) {}
 
-    private Image decode(MultipartFile file) {
-        if (file.getSize()>10*1024*1024) throw new ApiException(413,"IMAGE_TOO_LARGE","图片不能超过 10 MB");
+    Image decode(MultipartFile file,boolean sticker) {
+        if (file.getSize()>MessageOperations.limit(sql,"imageMB")*1024*1024) throw new ApiException(413,"IMAGE_TOO_LARGE","图片超过当前大小限制");
         try {
             byte[] bytes=file.getBytes();
             try (var input=new javax.imageio.stream.MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))) {
@@ -42,24 +42,31 @@ public class ChatImages {
                 var reader=readers.next();
                 try {
                     String mime="image/"+reader.getFormatName().toLowerCase(Locale.ROOT);
-                    if (!Set.of("image/png","image/jpeg","image/webp").contains(mime)
+                    if ((!Set.of("image/png","image/jpeg","image/webp").contains(mime) && !(sticker && mime.equals("image/gif")))
                             || !mime.equals(file.getContentType())) throw new IOException();
-                    reader.setInput(input,true,true);
+                    reader.setInput(input,!sticker,true);
                     if ((long)reader.getWidth(0)*reader.getHeight(0)>25_000_000)
                         throw ApiException.invalid("图片像素过大，请缩小后发送");
                     reader.addIIOReadWarningListener((r,w)->{throw ApiException.invalid("图片数据不完整");});
-                    reader.read(0).flush();
+                    int frames=sticker && mime.equals("image/gif") ? reader.getNumImages(true) : 1;
+                    if (frames<1 || frames>120) throw ApiException.invalid("动图帧数应为 1 至 120");
+                    long pixels=0;
+                    for (int frame=0;frame<frames;frame++) {
+                        pixels+=(long)reader.getWidth(frame)*reader.getHeight(frame);
+                        if (pixels>25_000_000) throw ApiException.invalid("图片累计像素过大");
+                        reader.read(frame).flush();
+                    }
                     return new Image(mime,bytes);
                 } finally { reader.dispose(); }
             }
         } catch (ApiException e) { throw e; }
-        catch (IOException|RuntimeException e) { throw ApiException.invalid("请上传有效的 JPG、PNG 或 WebP 图片"); }
+        catch (IOException|RuntimeException e) { throw ApiException.invalid("请上传有效且格式匹配的图片"); }
     }
 
     @Transactional
     public Map<String,Object> upload(long actor,MultipartFile file) throws NoSuchAlgorithmException {
         accounts.active(actor,false);
-        Image image=decode(file);
+        Image image=decode(file,false);
         var expires=LocalDateTime.ofInstant(clock.instant(),ZoneOffset.UTC).plusDays(1);
         long attachment=sql.insert("""
              INSERT INTO dm_attachments(owner_id,object_key,media_type,byte_size,checksum,status,expires_at,image_bytes)

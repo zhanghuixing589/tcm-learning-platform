@@ -95,7 +95,7 @@ public class DirectConversations {
         var items = sql.db.queryForList("""
                 SELECT r.id,r.conversation_id,r.status,r.created_at,r.lock_version,u.id peer_id,u.nickname,u.avatar_path,
                   u.status account_status,
-                  IF(m.status='ACTIVE' AND h.id IS NULL AND m.seq_no>p.cleared_before_seq,m.content_text,NULL) content_text
+                  IF(m.status='ACTIVE' AND h.id IS NULL AND m.seq_no>p.cleared_before_seq,IF(m.message_type='STICKER','[表情]',m.content_text),NULL) content_text
                 """ + from + " ORDER BY r.id DESC LIMIT ? OFFSET ?",actor,size,offset).stream()
                 .map(row -> new Incoming(sid(row.get("id")),sid(row.get("conversation_id")),DirectAccounts.peer(row),
                         (String)row.get("content_text"),utc(row.get("created_at")),(String)row.get("status"),
@@ -111,7 +111,7 @@ public class DirectConversations {
         int changed = sql.db.update("""
              UPDATE dm_requests SET status=?,decided_at=?,cooldown_until=?,decision_key=?,decision_hash=?,lock_version=lock_version+1
              WHERE id=? AND lock_version=? AND pending_slot=1
-             """,accept ? "ACCEPTED" : "REJECTED",now,accept ? null : now.plusDays(30),key,hash,request,version);
+             """,accept ? "ACCEPTED" : "REJECTED",now,accept ? null : now.plusDays(cn.tcm.platform.messaging.application.MessageOperations.limit(sql,"cooldown")),key,hash,request,version);
         if (changed!=1) throw ApiException.conflict("请求已处理，请刷新");
         sql.db.update("UPDATE dm_conversations SET status=?,lock_version=lock_version+1 WHERE id=?",
                 accept ? "ACTIVE" : "CLOSED",conversation);

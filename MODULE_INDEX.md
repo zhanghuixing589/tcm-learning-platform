@@ -1,5 +1,37 @@
 # 模块索引
 
+## 消息设置（2026-12-24）
+
+DirectInbox → DirectSettings 复用 MessageNav、notices.css。验证入口 DirectView.test.ts 与 frontend/e2e/messaging-m2.cjs 的 M8 preferences。
+
+## 举报与处罚界面（2026-12-24）
+
+MessageNav.vue 由 DirectInbox、NotificationsView、CasesPanel 共用，后两者共用 notices.css。验证入口 DirectView.test.ts、Notifications.test.ts 和 CasesPanel.test.ts。
+
+## 通知分类（2026-12-24）
+
+NotificationsView → notificationApi.list / readAll → InboxCommands → JdbcNotificationInbox.filter。组合筛选见 contracts/messaging.md、Notifications.test.ts 和 GovernanceNotificationIntegrationTest。
+
+## 陌生人消息（2026-12-24）
+
+最近会话 DirectInbox → /messages/requests → DirectRequests → DirectThread，复用 directApi.requests / decide 与 ReportDialog。见[消息模块](docs/modules/messaging.md)、DirectView.test.ts 和 frontend/e2e/messaging-m2.cjs。
+
+## 私信会话与阅读（2026-12-24）
+
+[模块](docs/modules/messaging.md) · [契约](contracts/messaging.md)。UnreadService.summary / mark → directApi.ts、DirectInbox.vue、DirectThread.vue。右键菜单复用 ReportDialog，右侧抽屉复用会话命令。测试 DirectMessageIntegrationTest、DirectMessageBrowserTest。
+
+## M11 消息综合验收
+
+[验收记录](docs/workflow/tasks/2026-12-24-messaging-m11.md) · [模块](docs/modules/messaging.md)。T19 由 DirectMessageBrowserTest 驱动 frontend/e2e/messaging-m2.cjs，T20 由 MessageOperationsIntegrationTest.mixedTrafficAndRecovery 在专用 QA 库执行，Redis 故障见 MessageRelayTest。开关与复现步骤见验收记录。
+
+## M10 消息运营
+
+[模块](docs/modules/messaging.md) · [接口](contracts/messaging.md) · [验收](docs/workflow/tasks/2026-12-23-messaging-m10.md)。V48 message_ops_versions、message_delivery_targets、message_ops_audit。messaging/api/MessageOperationsController → application/{MessageOperations,MessageOperationsQuery,AnnouncementDelivery}。依赖身份角色、圈子成员、私信配额、通知及确认。前端 modules/messaging/{MessageOperations.vue,operations.ts}。测试 MessageOperationsIntegrationTest、MessagingMigrationTest、DirectMessageIntegrationTest、DirectMessageBrowserTest。
+
+## M8 消息偏好与隐私
+
+[模块](docs/modules/messaging.md) · [接口](contracts/messaging.md) · [记录](docs/workflow/tasks/2026-12-23-messaging-m8.md)。V46 扩展 user_message_settings。DirectMessageController → MessagePreferences、MessageAlerts、UnreadService，Interactions 共用版本，HistoryRetention → dm_participants。前端 DirectSettings、DirectThread、MessageToasts、alerts.ts、NotificationBell、PortalLayout。沿用 messaging 全层策略，覆盖 DirectMessageIntegrationTest、MessagingMigrationTest、DirectMessageBrowserTest、DirectView.test.ts、alerts.test.ts。
+
 ## 消息中心 M7（2026-12-22）
 
 - [模块](docs/modules/messaging.md) · [接口](contracts/messaging.md) · [验收](docs/workflow/tasks/2026-12-22-messaging-m7.md)。身份、专业授权、知识、科普、来源、社区 → user_notifications → JdbcNotificationInbox / BusinessNotices → NotificationsView / NoticeCard / UrgentNotice。
@@ -307,3 +339,11 @@ source新增backend/.../source/EpubFiles.java与ai-service/app/epub.py；由Sour
 V28追加决定/限制/申诉/逾期受理/纠错/事件/回避七表。community/api/CommunityWorkflowController、CommunityWorkflowDtos；application/Community{CaseLocks,CaseReadService,DecisionWriter,DecisionService,AppealService,CorrectionService,GovernanceReminders}、GovernanceClock、domain/GovernanceTimePolicy；infrastructure/CommunityWorkflowRepository、CommunityVisibility。通知复用operations/{api/NotificationController,application/NotificationService,infrastructure/NotificationRepository}及user_notifications。公开消费者PublishedResourceAccess、CommunityPostRepository/CommentRepository和TopicService共享限制查询。
 
 前端community/{MyCasesView,WorkflowHistory,useWorkflowCommand}、governance/WorkflowActions；account/{NotificationsView,notificationApi}、app/NotificationBell；/account/community/cases[/:caseId]、/account/notifications及原治理页。契约[ G2 ](contracts/community-governance-workflow.md)，计划/真实验证见[G2记录](docs/workflow/tasks/2026-12-05-governance-g2.md)。新增CommunityDecisionIntegration/Concurrency、CommunityGovernanceMigration、GovernanceNotificationIntegration、GovernanceTimePolicy及GovernanceWorkflow.test；共享资源回归补齐五项，社区/operations仍保守全层。本包最终运行与分次验收已完成，G1历史段落保留；完整专业复核及G3-G6仍未实现。
+
+## M9 私信治理
+
+F/modules/messaging/{ReportDialog,CasesView,CasesPanel}.vue、caseApi.ts，/messages/cases。messaging/api/MessageCaseController → application/{MessageCases,CaseAccess,CaseEvidence,CaseMaintenance,DeletedChatCleanup}，DirectMessageService 发送门禁，JdbcNotificationInbox 业务分类。V47 dm_governance_cases / dm_case_events / dm_evidence_snapshots / dm_evidence_access / dm_decisions / dm_appeals / dm_penalties / dm_case_reviews。DirectMessageIntegrationTest、MessagingMigrationTest、DirectMessageBrowserTest、frontend/e2e/messaging-m2.cjs。见 [消息模块](docs/modules/messaging.md) 与 [接口](contracts/messaging.md)。
+
+## 私信表情 V49
+
+[模块](docs/modules/messaging.md) · [接口](contracts/messaging.md)。messaging/api/StickerController → application/Stickers、ChatImages，DirectMessageService、DirectMessages、CaseEvidence。dm_sticker_packs、dm_stickers、dm_sticker_favorites、dm_messages、dm_attachments。前端 messaging/{StickerPanel,StickerAdmin,StickerImage,stickers}、DirectThread、/admin/stickers。DirectMessageIntegrationTest、MessagingMigrationTest、DirectMessageBrowserTest，已有 messaging、迁移和 shared 路由规则覆盖。

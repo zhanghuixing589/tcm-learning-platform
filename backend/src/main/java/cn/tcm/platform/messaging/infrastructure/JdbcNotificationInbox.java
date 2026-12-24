@@ -29,7 +29,7 @@ public class JdbcNotificationInbox implements NotificationInbox {
           WHEN kind IN ('SCIENCE_DISPUTE','SCIENCE_REVIEW_ASSIGNED','COMMUNITY_REVIEW_REMINDER') THEN 'TASKS'
           WHEN science_resource_id IS NOT NULL OR LEFT(kind,8)='SCIENCE_' THEN 'SCIENCE'
           WHEN LEFT(kind,7)='SOURCE_' OR relative_path LIKE '/contribute/sources/%' THEN 'SOURCES'
-          WHEN kind IN ('COMMUNITY_DECISION','COMMUNITY_REPORT_RESULT','COMMUNITY_WORKFLOW','REPORT_SUBMITTED') THEN 'GOVERNANCE'
+          WHEN kind IN ('DM_GOVERNANCE','COMMUNITY_DECISION','COMMUNITY_REPORT_RESULT','COMMUNITY_WORKFLOW','REPORT_SUBMITTED') THEN 'GOVERNANCE'
           WHEN LEFT(kind,7)='CIRCLE_' OR LEFT(kind,10)='COMMUNITY_' OR LEFT(kind,8)='ARTICLE_' OR relative_path LIKE '/account/articles/%' THEN 'COMMUNITY'
           WHEN kind='REVIEW_RESULT' OR LEFT(kind,10)='KNOWLEDGE_' THEN 'KNOWLEDGE'
           ELSE kind END)
@@ -40,7 +40,7 @@ public class JdbcNotificationInbox implements NotificationInbox {
           SELECT 1 FROM notification_aggregate_items i JOIN sys_users a ON a.id=i.actor_id AND a.status='ACTIVE'
           WHERE i.aggregate_id=n.aggregate_id AND i.active=1))
         """;
-    private static final String SELECT="SELECT n.*,(SELECT a.acknowledged_at FROM notification_acknowledgements a WHERE a.notification_id=n.id) confirmed_at,"+CATEGORY+" cat,"+SUB+" sub ";
+    private static final String SELECT="SELECT n.*,(SELECT v.payload->>'$.image' FROM message_ops_versions v WHERE v.id=n.announcement_version_id AND n.withdrawn_at IS NULL) notice_image,(SELECT v.payload->>'$.button' FROM message_ops_versions v WHERE v.id=n.announcement_version_id AND n.withdrawn_at IS NULL) notice_button,(SELECT a.acknowledged_at FROM notification_acknowledgements a WHERE a.notification_id=n.id) confirmed_at,"+CATEGORY+" cat,"+SUB+" sub ";
     private final ContentSupport sql;
     private final BusinessNotices business;
     public JdbcNotificationInbox(ContentSupport sql,BusinessNotices business){this.sql=sql;this.business=business;}
@@ -55,6 +55,10 @@ public class JdbcNotificationInbox implements NotificationInbox {
         }
         if(sub!=null && !sub.isBlank()){
             if(sub.length()>40)throw ApiException.invalid("通知子类无效");
+            if("COMMENTS_MENTIONS".equals(sub)){
+                if(!"INTERACTION".equals(category))throw ApiException.invalid("通知分类无效");
+                return where+" AND "+SUB+" IN ('COMMENTS','MENTIONS')";
+            }
             where+=" AND "+SUB+"=?";
             args.add(sub);
         }
@@ -72,6 +76,8 @@ public class JdbcNotificationInbox implements NotificationInbox {
                 "eventVersion",sid(row.get("event_version")),"targetState","AVAILABLE");
         if(!"INTERACTION".equals(row.get("cat"))){
             business.present(owner,row,result);
+            if(row.get("notice_image")!=null)result.put("noticeImage",row.get("notice_image"));
+            if(row.get("notice_button")!=null)result.put("noticeButton",row.get("notice_button"));
             return result;
         }
         if("FOLLOWS".equals(row.get("sub")) && row.get("day_count")!=null)

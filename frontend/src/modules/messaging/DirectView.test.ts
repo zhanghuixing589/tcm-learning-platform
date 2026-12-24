@@ -5,7 +5,10 @@ import { ref } from 'vue'
 import { createPinia } from 'pinia'
 import { useSessionStore } from '../../shared/stores/session'
 import type { User } from '../../shared/api/types'
-import { directApi, type History, type ShareType } from './directApi'
+import * as realtime from './realtime'
+import { directApi, type History, type ShareType, type Summary, type Incoming } from './directApi'
+import {notificationApi} from '../account/notificationApi'
+import {stickers} from './stickers'
 import SharePicker from './SharePicker.vue'
 import DirectView from './DirectView.vue'
 
@@ -23,7 +26,7 @@ async function mountInbox(path='/messages/chats/10') {
   const pinia=createPinia(), session=useSessionStore(pinia)
   session.user={id:'1'} as User
   const router=createRouter({history:createMemoryHistory(),routes:[
-    '/messages/chats/:conversationId?','/messages/requests','/messages/settings','/account/notifications','/users/:id','/knowledge/:id','/community/posts/:id','/community/circles/:id','/science/resources/:id',
+    '/messages/chats/:conversationId?','/messages/requests','/messages/settings','/messages/cases','/messages/notifications','/account/notifications','/users/:id','/knowledge/:id','/community/posts/:id','/community/circles/:id','/science/resources/:id',
   ].map(path=>({path,component:DirectView}))})
   await router.push(path)
   await router.isReady()
@@ -111,6 +114,7 @@ it('limits a renewed request to 200 characters without exposing the rejection',a
   expect(wrapper.get('.dm-compose .dm-primary').attributes('disabled')).toBeDefined()
 })
 it('saves scope by version and restores the previous value on failure',async()=>{
+  vi.spyOn(notificationApi,'preferences').mockResolvedValue({mentionScope:'EVERYONE',disabled:[],muted:[]})
   vi.spyOn(directApi,'settings').mockResolvedValue({dmScope:'EVERYONE',lockVersion:4})
   vi.spyOn(directApi,'blocks').mockResolvedValue([])
   const save=vi.spyOn(directApi,'save').mockRejectedValue(new Error('已更新'))
@@ -187,3 +191,138 @@ it.each(['HERB','FORMULA','CONCEPT','POST','USER','SCIENCE','CIRCLE'] as ShareTy
     }
     expect(send).toHaveBeenCalledTimes(2)
   })
+
+it('does not request desktop permission again after denial or persist the failed toggle',async()=>{
+  const requestPermission=vi.fn()
+  vi.stubGlobal('Notification',{permission:'denied',requestPermission})
+  try{
+    vi.spyOn(notificationApi,'preferences').mockResolvedValue({mentionScope:'EVERYONE',disabled:[],muted:[]})
+    vi.spyOn(directApi,'settings').mockResolvedValue({dmScope:'EVERYONE',lockVersion:4,options:{
+      requestAlert:true,previewEnabled:false,toastEnabled:true,badgeEnabled:true,dmSound:false,noticeSound:false,
+      desktopEnabled:false,saveDrafts:true,announcementsEnabled:true,circlesEnabled:true,tasksEnabled:true,
+      sendShortcut:'ENTER',retentionMode:'OFF',quietMode:'OFF',quietStart:'22:00',quietEnd:'08:00'
+    }})
+    vi.spyOn(directApi,'blocks').mockResolvedValue([])
+    const save=vi.spyOn(directApi,'save')
+    const {wrapper}=await mountInbox('/messages/settings')
+    const tabs=wrapper.findAll('.notice-tabs button')
+    expect(wrapper.text()).toContain('自动保存本地草稿')
+    await tabs[2].trigger('click')
+    expect(wrapper.text()).toContain('黑名单为空')
+    await tabs[1].trigger('click')
+    expect(wrapper.text()).toContain('暂停提醒')
+    const input=wrapper.findAll('label').find(n=>n.text().includes('桌面通知'))!.get('input')
+    await input.setValue(true)
+    expect(input.element.checked).toBe(false)
+    expect(requestPermission).not.toHaveBeenCalled()
+    expect(save).not.toHaveBeenCalled()
+    expect(wrapper.get('[role="alert"]').text()).toContain('未授权')
+  }finally{vi.unstubAllGlobals()}
+})
+
+it('only acknowledges the unread snapshot, including muted rows outside the recent page',async()=>{
+  const summary=ref<Summary|null>({
+    version:'4',dmCount:2,requestCount:1,notificationCount:1,byCategory:{},bySubcategory:{},
+    conversations:{
+      '10':{count:1,firstSeq:'7',lastSeq:'7',muted:false},
+      '11':{count:2,firstSeq:'4',lastSeq:'8',muted:true}
+    }
+  })
+  const refresh=vi.fn()
+  vi.spyOn(realtime,'useUpdates').mockReturnValue({connected:true,summary,refresh})
+  const read=vi.spyOn(directApi,'read').mockImplementation(async(_,data)=>{
+    summary.value!.conversations['11'].lastSeq='9'
+    return {version:'5',readThroughSeq:data.readThroughSeq!}
+  })
+  const {wrapper}=await mountInbox('/messages/chats')
+  await wrapper.get('.dm-read-all').trigger('click')
+  await flushPromises()
+  expect(read.mock.calls).toEqual([['10',{readThroughSeq:'7'}],['11',{readThroughSeq:'8'}]])
+  expect(refresh).toHaveBeenCalled()
+})
+
+it('keeps strangers under recent chats and loads the private list only when entered',async()=>{
+  const {wrapper,router}=await mountInbox('/messages/chats')
+  expect(wrapper.find('.dm-nav a[href="/messages/requests"]').exists()).toBe(false)
+  expect(wrapper.get('.dm-recent .dm-strangers').text()).toContain('陌生人消息')
+  expect(directApi.requests).not.toHaveBeenCalled()
+  const item:Incoming={id:'42',conversationId:'10',peer:history().conversation.peer,contentText:'想请教读书方法',
+    createdAt:new Date().toISOString(),status:'PENDING',lockVersion:0}
+  vi.mocked(directApi.requests).mockResolvedValue({items:[item],page:1,pageSize:20,total:1})
+  const decide=vi.spyOn(directApi,'decide').mockRejectedValueOnce(new Error('失败')).mockResolvedValue({conversationId:'10'})
+  vi.spyOn(directApi,'history').mockResolvedValue(history())
+  await router.push('/messages/requests')
+  await flushPromises()
+  expect(wrapper.get('.dm-stranger-list').text()).not.toContain(item.contentText)
+  await wrapper.get('.dm-stranger-list .dm-person').trigger('click')
+  expect(wrapper.get('.dm-bubble').text()).toBe(item.contentText)
+  expect(decide).not.toHaveBeenCalled()
+  await wrapper.get('textarea').setValue('一起讨论')
+  await wrapper.get('textarea').trigger('keydown',{key:'Enter',isComposing:true})
+  expect(decide).not.toHaveBeenCalled()
+  await wrapper.get('.dm-stranger-compose').trigger('submit')
+  await flushPromises()
+  expect(wrapper.get('textarea').element.value).toBe('一起讨论')
+  expect(wrapper.find('[role=alert]').exists()).toBe(true)
+  await wrapper.get('.dm-stranger-compose').trigger('submit')
+  await flushPromises()
+  expect(decide.mock.calls[1]).toEqual([item,true,'一起讨论',decide.mock.calls[0][3]])
+  expect(router.currentRoute.value.path).toBe('/messages/chats/10')
+})
+
+it('shows processed strangers without an invitation or a reply form',async()=>{
+  const {wrapper}=await mountInbox('/messages/requests')
+  vi.mocked(directApi.requests).mockResolvedValue({items:[{id:'42',conversationId:'10',peer:history().conversation.peer,
+    contentText:null,createdAt:new Date().toISOString(),status:'REJECTED',lockVersion:1}],page:1,pageSize:20,total:1})
+  await wrapper.get('.dm-stranger-list header button').trigger('click')
+  await flushPromises()
+  expect(directApi.requests).toHaveBeenLastCalledWith(true,1)
+  await wrapper.get('.dm-stranger-list .dm-person').trigger('click')
+  expect(wrapper.get('.dm-stranger-detail').text()).toContain('已拒绝')
+  expect(wrapper.find('.dm-stranger-compose').exists()).toBe(false)
+  await wrapper.get('[aria-label="返回陌生人消息"]').trigger('click')
+  expect(wrapper.get('.dm-stranger-list').text()).toContain('已处理的消息')
+})
+
+it('inserts Unicode at the selection and prevents stickers in first contact',async()=>{
+  vi.spyOn(directApi,'history').mockResolvedValue(history('REQUEST'))
+  const catalog=vi.spyOn(stickers,'list')
+  const send=vi.spyOn(directApi,'send').mockRejectedValue(new Error('offline'))
+  const {wrapper}=await mountInbox()
+  const input=wrapper.get('textarea')
+  await input.setValue('你好')
+  input.element.setSelectionRange(1,1)
+  await wrapper.get('[aria-label="表情"]').trigger('click')
+  await wrapper.findAll('.stickers nav button')[1].trigger('click')
+  expect(catalog).not.toHaveBeenCalled()
+  await wrapper.findAll('.stickers nav button')[0].trigger('click')
+  await wrapper.findAll('.dm-emoji button')[0].trigger('click')
+  await wrapper.get('.dm-compose').trigger('submit')
+  expect(send.mock.calls[0][1]).toBe('你😊好')
+  expect(send.mock.calls[0][5]).toBeUndefined()
+})
+
+it('keeps text during sticker retry and does not fetch blocked history',async()=>{
+  const h=history()
+  Object.assign(h.items[0],{messageType:'STICKER',contentText:null,stickerId:null})
+  vi.spyOn(directApi,'history').mockResolvedValue(h)
+  const image=vi.spyOn(stickers,'image').mockRejectedValue(new Error('offline'))
+  const send=vi.spyOn(directApi,'send').mockRejectedValue(new Error('offline'))
+  const pack={id:'1',name:'小芽',sortOrder:0,status:'ON' as const,version:0}
+  vi.spyOn(stickers,'list').mockResolvedValue({packs:[pack],items:[{...pack,id:'9',packId:'1',name:'开心',favorite:1}]})
+  const {wrapper}=await mountInbox()
+  expect(wrapper.text()).toContain('表情已屏蔽')
+  expect(image).not.toHaveBeenCalled()
+  await wrapper.get('textarea').setValue('稍后发')
+  await wrapper.get('[aria-label="表情"]').trigger('click')
+  await wrapper.findAll('.stickers nav button')[2].trigger('click')
+  await flushPromises()
+  for(let i=0;i<2;i++){
+    await wrapper.get('[aria-label="发送开心"]').trigger('click')
+    await flushPromises()
+  }
+  expect(send.mock.calls[0][5]).toBe('9')
+  expect(send.mock.calls[0][1]).toBe('')
+  expect(send.mock.calls[1]).toEqual(send.mock.calls[0])
+  expect(wrapper.get('textarea').element.value).toBe('稍后发')
+})

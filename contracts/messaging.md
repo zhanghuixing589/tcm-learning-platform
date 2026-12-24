@@ -1,5 +1,20 @@
 # 消息中心接口
 
+## M10 消息运营
+
+下列地址均在 /api/v1/admin。GET 列表 page 从 1 起，每页 25，版本和投递追加 /{id} 返回单项数组。POST 需 Idempotency-Key（8～128 位可见 ASCII），相同账号同键同请求返回原 id，变更请求冲突。已有版本携带 lockVersion，时间传 ISO UTC。版本 ID 字符串。审核、回滚、撤回、取消、补偿和规则变更填写 reason，最长 300。
+
+|路径|命令与数据|
+|---|---|
+|announcements|POST {payload}。/{id}/versions、correct 携带新 payload。submit、review（approve 布尔）、publish（due 可选）、cancel、withdraw 均为 POST。编辑生成新 ID，旧版失效。|
+|notification-templates|POST {payload} 另含 code。/{id}/rollback 复制成新版本。只允许 {name} 和 {topic}，工作台本地文本替换和预览，公告保存最终文本与 template 版本 ID。|
+|message-deliveries|GET 汇总，/{id}/failures 分批分错误聚合，/{id}/unconfirmed 限投递和发布双权限且有效重要或紧急确认公告。POST /{id}/retry 仅重排失败项。|
+|message-risk-policies|GET {items,current,limits}。POST {payload,reason,due?} 传完整正整数规则。/{id}/review、rollback 均须独立复核才能生效。|
+|message-statistics|GET days=1、7 或 30，北京日期起算。连接数限本实例。|
+|message-audits|GET 运营操作成功记录，只含操作人、动作、对象、结果、UTC 时间。案件与证据仍走 M9。|
+
+公告 payload 含 title、body、kind（ANNOUNCEMENT / EMERGENCY_MAINTENANCE / MAJOR_SECURITY_RISK）、priority（NORMAL / IMPORTANT / URGENT）、scope（ALL / ROLE / CIRCLE / USERS）、targets（全体留空，角色或圈子 ID，或逗号分隔用户 ID），可选 path、button、image（内置菊花或山水文件名）、ack、future（仅全体）、expires、template。通知返回可选 noticeButton、noticeImage，撤回隐藏。预览由 Vue 纯文本插值完成。
+
 ## D61 · M7 系统与业务通知
 
 沿用 M6 的认证、路径前缀、十进制字符串 ID 及 UTC 时间格式。通知不要求启用私信。
@@ -21,7 +36,7 @@
 
 |方法与路径|请求与返回|
 |---|---|
-|GET /me/notifications|status 为 ALL、READ 或 UNREAD，page 默认 1，pageSize 默认 20。category 支持 ALL、INTERACTION、SYSTEM、BUSINESS。互动 subcategory 支持 COMMENTS、REACTIONS、FOLLOWS、MENTIONS。分页附 snapshot，关注项 dayFollowCount 为筛选后北京时间当日人数。|
+|GET /me/notifications|status 为 ALL、READ 或 UNREAD，page 默认 1，pageSize 默认 20。category 支持 ALL、INTERACTION、SYSTEM、BUSINESS。互动 subcategory 支持 COMMENTS、REACTIONS、FOLLOWS、MENTIONS。仅 category=INTERACTION 时，列表和 read-all 还可传 subcategory=COMMENTS_MENTIONS 合并评论、回复及提及，其他分类传此组合返回 400。返回项保留原子类。分页附 snapshot，关注项 dayFollowCount 为筛选后北京时间当日人数。|
 |GET /me/notifications/{id}、GET /me/notifications/unread-count|本人详情、未读卡数。预览不标读。互动按可见性返回 preview、targetState 和 relativePath。收藏聚合只给出计数，不返回 actor 或 actors。|
 |PUT /me/notifications/{id}/read|提交 seenVersion 对应 eventVersion，聚合另带 seenCount 对应 activeCount。返回最新详情。按版本确认，后续新增保留未读，旧客户端空请求体兼容。|
 |POST /me/notifications/read-all|传列表 snapshot，可选 category 和 subcategory。仅确认快照范围。|
@@ -73,8 +88,8 @@
 |---|---|
 |POST /messages/socket-ticket|无参数。返回 ticket、expiresAt，30 秒单次使用，禁止缓存。绑定认证账号、凭据版本和登录会话族。Redis 票据服务故障返回 503，可继续 HTTP 同步|
 |GET /messages/sync|cursor ≥ 0，limit 默认50，1～100。按本人序号升序返回 events、nextCursor、hasMore、snapshotVersion。事件仅含 eventId、userSeq、type、objectType、objectId、version、occurredAt。版本为本人事件顺序。越过上界或缺失区间返回 410 SYNC_EXPIRED，重新加载快照|
-|GET /messages/unread-summary|同一快照返回 version、dmCount（含 requestCount）、requestCount、notificationCount、byCategory、bySubcategory（按分类嵌套）、conversations（会话 ID 到 count、firstSeq、muted）、manualUnread（本人标记的会话 ID）。旧通知分类为空时归 LEGACY，子类回退 kind。无未读会话省略，无未读分类省略|
-|PUT /conversations/{id}/read|visibleRanges 为 1～100 个含 from、to 的闭区间，每段最多100条本人可见的对方消息。与 readThroughSeq 互斥，后者用于明确确认至指定快照上界。manualUnread 布尔值可单独提交。返回本人 version、manualUnread、readThroughSeq。幂等并集，旧进度不能覆盖新进度。越界400，非成员404|
+|GET /messages/unread-summary|同一快照返回 version、dmCount（含 requestCount）、requestCount、notificationCount、byCategory、bySubcategory（按分类嵌套）、conversations（会话 ID 到 count、firstSeq、lastSeq、muted，两端序号为当前未读集合的最小与最大序号字符串）、manualUnread（旧客户端兼容，恒为空数组）。旧通知分类为空时归 LEGACY，子类回退 kind。无未读会话省略，无未读分类省略|
+|PUT /conversations/{id}/read|visibleRanges 为 1～100 个含 from、to 的闭区间，每段最多100条本人可见的对方消息。与 readThroughSeq 互斥，后者用于明确确认至指定快照上界。最近会话的单条和全部已读均提交本人摘要快照的 lastSeq，按会话幂等重试，不接受待处理请求。manualUnread=true 返回 400，不推进进度；false 仅兼容旧客户端。返回本人 version、manualUnread（恒 false）、readThroughSeq。幂等并集，旧进度不能覆盖新进度。越界400，非成员404|
 
 WebSocket /ws/messages 仅接受允许来源、无查询参数。首个文本帧是一次性票据，成功返回 READY。客户端每30秒发 PING，回复 PONG，90秒无心跳断开。认证失败、重复票据或非法帧关闭。提示 JSON 仅有 eventId、userSeq、type，不能用提示直接推进游标。客户端首次取快照，再按序补拉，断线、重复、乱序时按本人最新授权刷新。本人阅读和设置只分发本人。拒绝只更新接收方请求，不向申请人推送拒绝事件。没有对端回执。
 
@@ -100,7 +115,7 @@ GET /api/v1/capabilities 增加布尔 directMessages，缺失或失败按关闭�
 |POST /message-requests/{id}/accept|lockVersion、可选 reply（Send），Idempotency-Key|conversationId、status=ACCEPTED；回复失败则接受一起回滚|
 |POST /message-requests/{id}/reject|lockVersion、Idempotency-Key|conversationId、status=REJECTED，仅本人可见，不给对方发送拒绝事件|
 |GET /message-settings|无|dmScope、lockVersion；无行默认为 EVERYONE、0|
-|PUT /message-settings|dmScope、lockVersion|更新后的范围和版本，仅更新范围，版本冲突409|
+|PUT /message-settings|dmScope、lockVersion|省略 options 时仅更新范围，版本冲突409，M8 扩展见下|
 |GET /blocks|无|本人主动拉黑的 Peer 数组|
 |PUT 或 DELETE /blocks/{peer}|无|本人方向是否生效，重复操作幂等，解除不恢复关注|
 
@@ -116,3 +131,37 @@ Send 为 clientMessageId、messageType=TEXT、contentText。Message 为 id、con
 - 400 输入无效；401 登录失效；403 当前不可发送或不可互动；404 非本人的会话或请求；409 旧版本、幂等冲突、需先处理请求；429 限流。禁止通过错误消息泄露拉黑方向或拒绝原因。
 
 推送与未读按上文 M3 实施。撤回、清空、置顶和附件见 M4，站内卡片见 M5。M9 的处罚和证据授权尚未接入，不据此对公众全面开放。
+
+## M8 消息偏好与隐私（D62）
+
+以下路径相对 /api/v1/me。需要有效登录、本人主体。私信相关接口沿用 tcm.messaging.enabled。所有 ID 为十进制字符串，时间戳 UTC。无效选项 400，非本人会话或事件 404，设置版本冲突 409。
+
+- GET /message-settings 返回 dmScope、lockVersion、options、quietUntil 和 mutedThreads（本人静音会话 ID）。PUT /message-settings 接收 dmScope、lockVersion 和可选完整 options。省略 options 兼容 M2。reset=true 配合 lockVersion 重置私信、互动分类、提及、提醒、免打扰、快捷键、草稿保存和清理偏好，保留作品屏蔽、会话静音、黑名单和历史清空位置。写入只增本人版本并发 SETTINGS_CHANGED。
+- options 中 requestAlert、toastEnabled、badgeEnabled、saveDrafts、announcementsEnabled、circlesEnabled、tasksEnabled 默认 true，previewEnabled、dmSound、noticeSound、desktopEnabled 默认 false。sendShortcut 取 ENTER（默认）或 CTRL_ENTER。retentionMode 取 OFF（默认）、D30、D90、D180 或 Y1。quietMode 取 OFF（默认）、H1、H8、H24、ALWAYS 或 DAILY。quietStart、quietEnd 为北京时间 HH:mm，默认 22:00 至 08:00，左闭右开，跨夜允许，DAILY 不可相同。定时档使用服务端 quietUntil，其余偏好保存不延长截止时间。
+- PUT /conversations/{thread}/mute 接收 muted 布尔值，按目标状态幂等，返回本人静音状态。GET /messages/unread-summary 增加 settings 和 mutedThreads。数字角标开关只影响展示，不修改已读和未读事实。
+- GET /messages/alerts/{event} 只接受本人的同步事件 ID，重新检查可见性，返回空对象或 title、body 及可选 urgent。仅在开启预览时允许返回当前可见未读私信的前 70 个字符。WebSocket 和增量重放不携带正文。关闭普通公告、圈子动态或工作任务提醒不删除收件箱记录。
+- GET 和 PUT /notifications/preferences 共享 lockVersion，旧客户端可省略，新客户端带版本。互动类别和作品屏蔽仍沿用 M6 规则。
+
+## M9 私信治理（D63）
+
+均需有效登录及私信开关，以下省略 /api/v1。ID 用十进制字符串，时间 UTC，页码 page 从 1 开始，每页 20。GET 三类资源及 /{id} 详情分别按本人举报、本人处罚、办理权限投影。处罚路径的 id 是案件编号。列表不带证据。所有 POST 必须带 Idempotency-Key，除首次举报外传 lockVersion，成功返回 id、status、lockVersion。同人同键同请求重放原回执，改参或旧版本 409，无效参数 400，越权 403，非本人或不可见材料 404。
+
+|路径|方法与输入|
+|---|---|
+|/me/message-reports|GET，POST conversationId、messageIds（1～20，至少一条对方发出，消息请求用 requestId 替代）、reasonCode、statement?、blockAlso 默认 false。原因 ABUSE / SPAM / FRAUD / MEDICAL_AD / ILLEGAL_TRADE / IMPERSONATION / OBSCENE / PRIVACY / OTHER|
+|/me/message-reports/{id}/supplements|POST statement、messageIds?、attachmentId?，等待补证或结案后申请纠错|
+|/me/message-penalties|GET，POST /{id}/appeals 或 /{id}/late-intakes，补证字段加 decisionId，按首次通知北京时间第八天零时区分|
+|/messaging/governance/cases|GET，筛选 status、number、risk、subject、handler、from、until、due=true（一天内到期）|
+|/messaging/governance/cases/{id}/evidence/{evidenceId}|GET，案内授权，返回来源、payload、mediaType、image（Base64）、digest 和时间。禁止缓存，成功拒绝均审计|
+|/messaging/governance/cases/{id}/{action}|POST claim 认领，其余需已认领及 reason。accept 带 risk（HIGH/NORMAL/LOW），reject、duplicate、request-evidence 带 summary，duplicate 另传 duplicateId。recuse 回避，refer 转交，limit 临时限流。decide、adjust、revoke 传 summary、policy、basis，前两项另传 outcome（CLEAR/INSUFFICIENT/VIOLATION），成立传 severity 1～6，2 另传 days。approve / decline-major 重大复核，admit / decline 逾期，uphold 维持，dismiss 驳回纠错|
+
+通知类型 DM_GOVERNANCE，IMPORTANT，使用既有通知同步事件，跳转 /messages/cases。未新增全会话读取、通用附件下载或批量导出接口。
+
+## 私信表情 V49
+
+沿用 /api/v1、登录身份、私信开关和标准响应。ID 使用十进制字符串。基础 Unicode Emoji 随 TEXT 正文发送，首联和接受请求时的回复仍只收 TEXT。
+
+- POST /me/conversations/{conversationId}/messages 增加 `{"clientMessageId":"example-01","messageType":"STICKER","stickerId":"2"}`。沿用 Idempotency-Key 和可选 replyToMessageId，不可同时给正文、附件或分享。返回、历史、定位和搜索沿用 Message，增加可空 stickerId，撤回与屏蔽时为空。支持类型过滤 STICKER，引用摘要为 [表情]。按 status 优先显示撤回，再对缺失的表情显示屏蔽提示。转发重新检查包和资源，重复请求按原回执回放。
+- GET /me/stickers 返回 {packs,items}，仅含包和资源同时 ON 的条目。按包排序值、包 ID、资源排序值、资源 ID 升序。包字段 id、name、sortOrder、status、version，资源另有 packId、favorite（本人 0/1）。一次返回全目录，不含文件字节。PUT /me/stickers/{id}/favorite?enabled=true 或 false 幂等设置本人收藏，返回布尔值。下架期间隐藏关联，仍可取消。
+- GET /me/stickers/{id}/image 返回已上架资源。带 messageId 时必须是本人可见的有效消息且引用相同表情，允许正常下架，违规屏蔽或无权时 404。二进制响应 no-store、nosniff。
+- 以下 /admin 路径要求 message:sticker:manage。GET /admin/stickers 返回全部目录，GET /admin/stickers/{id}/image 可预览。POST /admin/sticker-packs 传 name（1～48）、sortOrder（整数）、status（ON/OFF）。POST /admin/sticker-packs/{pack}/stickers 用 multipart 传 name、sortOrder、file（PNG/JPEG/WebP/GIF，沿用图片大小上限，GIF 至多 120 帧，累计不超过 2500 万像素），初始 OFF。PUT /admin/sticker-packs/{id} 或 /admin/stickers/{id} 传 name、sortOrder、status、version，资源另支持 BLOCKED。写入返回 ID。更新使用乐观锁，新增包不保证重试幂等，文件按 SHA-256 防重复。无权限 403，格式错误 400，超限 413，重复文件、版本过期、不可发送或不可新增收藏 409。资源不可替换，避免改写历史。

@@ -35,6 +35,100 @@ class DirectMessageIntegrationTest {
     @Autowired cn.tcm.platform.messaging.application.UnreadService unread;
     @Autowired cn.tcm.platform.messaging.infrastructure.MessageOutbox outbox;
 
+    @Autowired cn.tcm.platform.messaging.application.HistoryRetention retention;
+    @Autowired cn.tcm.platform.messaging.application.MessagePreferences preferences;
+    @Autowired cn.tcm.platform.messaging.application.MessageAlerts alerts;
+
+    @Test void timedQuietSettingsPreserveDeadlineAndInteractionVersion() throws Exception {
+        long actor=account();
+        String path="/api/v1/me/message-settings";
+        var fields=(com.fasterxml.jackson.databind.node.ObjectNode)json.valueToTree(preferences.get(actor).get("options"));
+        fields.put("quietMode","H8");
+        var expected=java.time.Instant.now().plus(java.time.Duration.ofHours(8));
+        String deadline=null;
+        for(int version=0;version<2;version++){
+            fields.put("dmSound",version==1);
+            mvc.perform(put(path).with(user(""+actor)).contentType("application/json")
+                .content(json.writeValueAsBytes(Map.of("dmScope","MUTUAL","lockVersion",version,"options",fields))))
+                .andExpect(status().isOk());
+            String end=(String)preferences.get(actor).get("quietUntil");
+            if(deadline==null){
+                deadline=end;
+                assertThat(java.time.Duration.between(expected,java.time.Instant.parse(end)).abs().toSeconds()).isLessThan(60);
+            }
+            assertThat(end).isNotNull().isEqualTo(deadline);
+        }
+        for(int attempt=0;attempt<2;attempt++){
+            mvc.perform(put("/api/v1/me/notifications/preferences").with(user(""+actor)).contentType("application/json")
+                .content(json.writeValueAsBytes(Map.of("mentionScope","NOBODY","lockVersion",2,"disabled",java.util.List.of("LIKES")))))
+                .andExpect(attempt==1?status().isConflict():status().isOk());
+        }
+        assertThat(sync.head(actor)).isEqualTo(3);
+        sql.db.update("UPDATE user_message_settings SET quiet_until=UTC_TIMESTAMP(3)-INTERVAL 1 SECOND WHERE user_id=?",actor);
+        mvc.perform(get(path).with(user(""+actor))).andExpect(jsonPath("$.data.options.quietMode").value("OFF"));
+    }
+
+    @Test void preferenceVersionMutePreviewAndReset() throws Exception {
+        long a=account(),b=account(),c=open(a,b);
+        send(a,c,"privacy-01","private");
+        long event=sql.count("SELECT MAX(id) FROM message_sync_events WHERE user_id=?",b);
+        assertThat(alerts.hint(b,event)).doesNotContainValue("private").containsKey("title");
+        assertThatThrownBy(()->alerts.hint(a,event)).isInstanceOf(ApiException.class);
+        String path="/api/v1/me/message-settings";
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        var options=json.valueToTree(preferences.get(b).get("options"));
+        var fields=(com.fasterxml.jackson.databind.node.ObjectNode)options;
+        fields.put("quietMode","DAILY").put("quietEnd","22:00");
+        var body=Map.of("dmScope","EVERYONE","lockVersion",0,"options",fields);
+        mvc.perform(put(path).with(user(""+b)).contentType("application/json").content(json.writeValueAsBytes(body)))
+            .andExpect(status().isBadRequest());
+        fields.put("quietEnd","08:00").put("previewEnabled",true);
+        mvc.perform(put(path).with(user(""+b)).contentType("application/json").content(json.writeValueAsBytes(body)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.lockVersion").value(1));
+        assertThat(alerts.hint(b,event)).containsEntry("body","private");
+        mvc.perform(put(path).with(user(""+b)).contentType("application/json").content(json.writeValueAsBytes(body)))
+            .andExpect(status().isConflict());
+        String mute="/api/v1/me/conversations/"+c+"/mute";
+        var muted=json.writeValueAsBytes(Map.of("muted",true));
+        mvc.perform(put(mute).with(user(""+account())).contentType("application/json").content(muted))
+            .andExpect(status().isNotFound());
+        service.decide(b,pending(b),"privacy-ok",new Decision(0L,null),true);
+        long before=sync.head(b);
+        for(int i=0;i<2;i++)mvc.perform(put(mute).with(user(""+b)).contentType("application/json").content(muted))
+            .andExpect(status().isOk());
+        assertThat(sync.head(b)).isEqualTo(before+1);
+        assertThat(unread.summary(b)).containsEntry("dmCount",0L);
+        mvc.perform(put(path).with(user(""+b)).contentType("application/json")
+            .content(json.writeValueAsBytes(Map.of("reset",true,"lockVersion",1))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.options.previewEnabled").value(false))
+            .andExpect(jsonPath("$.data.mutedThreads[0]").value(""+c));
+        sql.db.update("INSERT INTO user_notifications(user_id,event_key,kind,title,body) VALUES(?,?,'ANNOUNCEMENT','t','b')",b,UUID.randomUUID().toString());
+        long notice=sql.count("SELECT MAX(id) FROM message_sync_events WHERE user_id=?",b);
+        assertThat(alerts.hint(b,notice)).containsKey("title");
+        sql.db.update("UPDATE user_message_settings SET announcements_enabled=0 WHERE user_id=?",b);
+        assertThat(alerts.hint(b,notice)).isEmpty();
+        assertThat(unread.summary(b)).containsEntry("notificationCount",1L);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings={"D30","D90","D180","Y1"})
+    void retentionOnlyAdvancesOwnExpiredPrefix(String mode){
+        long a=account(),b=account(),c=open(a,b);
+        send(a,c,"history-01","past");
+        service.decide(b,pending(b),"history-ok",new Decision(0L,null),true);
+        send(a,c,"history-02","keep");
+        var now=java.time.LocalDateTime.now(java.time.ZoneOffset.UTC).withNano(0);
+        var cutoff=mode.equals("Y1")?now.minusYears(1):now.minusDays(Integer.parseInt(mode.substring(1)));
+        sql.db.update("UPDATE dm_messages SET created_at=IF(seq_no=1,?,?) WHERE conversation_id=?",cutoff.minusSeconds(1),cutoff,c);
+        assertThat(retention.clean(b,now)).isZero();
+        sql.db.update("UPDATE user_message_settings SET retention_mode=? WHERE user_id=?",mode,b);
+        assertThat(retention.clean(b,now)).isOne();
+        assertThat(retention.clean(b,now)).isZero();
+        assertThat(unread.summary(b)).containsEntry("dmCount",1L);
+        assertThat(sql.count("SELECT cleared_before_seq FROM dm_participants WHERE user_id=?",a)).isZero();
+        assertThat(sql.count("SELECT COUNT(*) FROM dm_messages WHERE conversation_id=?",c)).isEqualTo(2);
+    }
+
     @Test void socketRejectsUnauthenticatedTicketAndUntrustedOrigin() throws Exception {
         mvc.perform(post("/api/v1/me/messages/socket-ticket")).andExpect(status().isUnauthorized());
         mvc.perform(get("/ws/messages").header("Origin","https://invalid.example")).andExpect(status().isForbidden());
@@ -65,9 +159,20 @@ class DirectMessageIntegrationTest {
         assertThat(sync.pull(b,0,2)).containsEntry("hasMore",true).containsEntry("nextCursor","2");
         assertThat(sync.pull(b,4,10).get("events").toString()).contains("SELF_READ_SYNC").doesNotContain("contentText");
         mvc.perform(put(url).with(user(""+b)).contentType("application/json").content("{\"readThroughSeq\":\"2\",\"manualUnread\":true}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.readThroughSeq").value("3"));
-        assertThat(unread.summary(b)).containsEntry("dmCount",0L).containsEntry("manualUnread",java.util.List.of(""+c));
+                .andExpect(status().isBadRequest());
+        assertThat(unread.summary(b)).containsEntry("dmCount",2L);
+        sql.db.update("UPDATE dm_participants SET manual_unread=1 WHERE user_id=?",b);
+        var snapshot=json.valueToTree(unread.summary(b));
+        assertThat(snapshot.path("manualUnread").isEmpty()).isTrue();
+        String last=snapshot.path("conversations").path(""+c).path("lastSeq").asText();
+        assertThat(last).isEqualTo("2");
         send(a,c,"another-3","four");
+        for(int i=0;i<2;i++) mvc.perform(put(url).with(user(""+b)).contentType("application/json")
+                .content(json.writeValueAsBytes(Map.of("readThroughSeq",last))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.readThroughSeq").value("3"))
+                .andExpect(jsonPath("$.data.manualUnread").value(false));
+        assertThat(unread.summary(b)).containsEntry("dmCount",1L);
+        assertThat(sql.count("SELECT COUNT(*) FROM dm_participants WHERE user_id=? AND manual_unread=1",b)).isZero();
         sql.db.update("UPDATE dm_participants SET mute_forever=1 WHERE user_id=?",b);
         assertThat(unread.summary(b)).containsEntry("dmCount",0L);
         service.block(b,a,true);
@@ -397,6 +502,280 @@ class DirectMessageIntegrationTest {
         assertThat(chat.forward(a,"send-card-2",batch)).noneMatch(Outcome::success);
         assertThat(chat.recall(a,mid,0L).share()).isNull();
         assertThatThrownBy(()->service.card(b,c,mid)).isInstanceOf(ApiException.class);
+    }
+
+    @Test void stickerPackPublicationAndUpload() throws Exception {
+        long admin=officer(),member=account();
+        String base="/api/v1/admin/sticker-packs";
+        var pack=Map.of("name","学习","sortOrder",1,"status","OFF");
+        var result=mvc.perform(post(base).with(user(""+admin)).contentType("application/json")
+            .content(json.writeValueAsBytes(pack))).andExpect(status().isOk()).andReturn();
+        String packId=json.readTree(result.getResponse().getContentAsByteArray()).path("data").asText();
+        String upload=base+"/"+packId+"/stickers";
+        var bytes=new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(8,8,1),"gif",bytes);
+        var file=new org.springframework.mock.web.MockMultipartFile("file","s.gif","image/gif",bytes.toByteArray());
+        mvc.perform(multipart(upload).file(file).param("name","学习").param("sortOrder","1")
+            .with(user(""+member))).andExpect(status().isForbidden());
+        mvc.perform(multipart(upload).file(png(new byte[8])).param("name","学习").param("sortOrder","1")
+            .with(user(""+admin))).andExpect(status().isBadRequest());
+        var created=mvc.perform(multipart(upload).file(file).param("name","学习").param("sortOrder","1")
+            .with(user(""+admin))).andExpect(status().isOk()).andReturn();
+        String key=json.readTree(created.getResponse().getContentAsByteArray()).path("data").asText();
+        mvc.perform(multipart(upload).file(file).param("name","重复").param("sortOrder","1")
+            .with(user(""+admin))).andExpect(status().isConflict());
+        var update=json.writeValueAsBytes(Map.of("name","学习","sortOrder",1,"status","ON","version",0));
+        mvc.perform(put("/api/v1/admin/stickers/"+key).with(user(""+admin)).contentType("application/json")
+            .content(update)).andExpect(status().isOk());
+        String fav="/api/v1/me/stickers/"+key+"/favorite?enabled=true";
+        mvc.perform(put(fav).with(user(""+member))).andExpect(status().isConflict());
+        mvc.perform(put(base+"/"+packId).with(user(""+admin)).contentType("application/json")
+            .content(update)).andExpect(status().isOk());
+        mvc.perform(put(fav).with(user(""+member))).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/me/stickers").with(user(""+member)))
+            .andExpect(jsonPath("$.data.items[0].id").value(key));
+    }
+
+    @Test void stickerLifecycleAndEvidence() throws Exception {
+        long a=account(),b=account(),c=open(a,b),admin=officer();
+        String me="/api/v1/me/stickers",manage="/api/v1/admin/stickers";
+        String postPath="/api/v1/me/conversations/"+c+"/messages";
+        String input="""
+            {"clientMessageId":"sticker-01","messageType":"STICKER","stickerId":"2"}
+            """;
+        mvc.perform(get(manage).with(user(""+a))).andExpect(status().isForbidden());
+        mvc.perform(get(me).with(user(""+a))).andExpect(jsonPath("$.data.items[1].id").value("2"));
+        mvc.perform(post(postPath).with(user(""+a)).header("Idempotency-Key","sticker-01")
+            .contentType("application/json").content(input)).andExpect(status().isBadRequest());
+        send(a,c,"sticker-first","你好🌿");
+        service.decide(b,pending(b),"sticker-ok",new Decision(0L,null),true);
+        long files=sql.count("SELECT COUNT(*) FROM dm_attachments");
+        for(int n=0;n<2;n++) {
+            mvc.perform(put(me+"/2/favorite?enabled=true").with(user(""+a))).andExpect(status().isOk());
+            mvc.perform(post(postPath).with(user(""+a)).header("Idempotency-Key","sticker-01")
+                .contentType("application/json").content(input)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.stickerId").value("2"));
+        }
+        assertThat(sql.count("SELECT COUNT(*) FROM dm_attachments")).isEqualTo(files);
+        mvc.perform(get(me).with(user(""+b))).andExpect(jsonPath("$.data.items[1].favorite").value(0));
+        mvc.perform(get(me).with(user(""+a))).andExpect(jsonPath("$.data.items[1].favorite").value(1));
+        mvc.perform(put(me+"/2/favorite?enabled=false").with(user(""+a))).andExpect(status().isOk());
+        assertThat(sql.count("SELECT COUNT(*) FROM dm_sticker_favorites WHERE user_id=?",a)).isZero();
+        var history=service.history(b,c,null,20).items();
+        assertThat(history).hasSize(2);
+        var msg=history.stream().filter(x->"STICKER".equals(x.messageType())).findFirst().orElseThrow();
+        String path=me+"/2/image?messageId="+msg.id();
+        var off=Map.of("name","眨眼","sortOrder",9,"status","OFF","version",0);
+        for(int n=0;n<2;n++) mvc.perform(put(manage+"/2").with(user(""+admin)).contentType("application/json")
+            .content(json.writeValueAsBytes(off))).andExpect(n==0?status().isOk():status().isConflict());
+        mvc.perform(get(me+"/2/image").with(user(""+a))).andExpect(status().isNotFound());
+        mvc.perform(get(path).with(user(""+account()))).andExpect(status().isNotFound());
+        mvc.perform(get(path).with(user(""+b))).andExpect(status().isOk()).andExpect(content().contentType("image/gif"));
+        mvc.perform(post(postPath).with(user(""+a)).header("Idempotency-Key","sticker-02")
+            .contentType("application/json").content(input.replace("01","02"))).andExpect(status().isConflict());
+        mvc.perform(put(manage+"/2").with(user(""+admin)).contentType("application/json")
+            .content(json.writeValueAsBytes(Map.of("name","眨眼","sortOrder",9,"status","BLOCKED","version",1))))
+            .andExpect(status().isOk());
+        mvc.perform(get(path).with(user(""+b))).andExpect(status().isNotFound());
+        command(b,REPORT,Map.of("conversationId",""+c,"messageIds",java.util.List.of(msg.id()),"reasonCode","SPAM"),200);
+        assertThat(sql.count("SELECT COUNT(*) FROM dm_evidence_snapshots WHERE source_message_id=? AND media_type='image/gif' AND image_bytes IS NOT NULL",msg.id())).isOne();
+    }
+
+    private long officer(){
+        long u=account();
+        sql.db.update("INSERT INTO sys_user_roles(user_id,role_id) VALUES(?,4)",u);
+        return u;
+    }
+    private static final String REPORT="/api/v1/me/message-reports", CASE="/api/v1/messaging/governance/cases/",
+            PENALTY="/api/v1/me/message-penalties/";
+    private String command(long userId,String path,Map<String,Object> fields,int code) throws Exception{
+        var result=mvc.perform(post(path).with(user(""+userId)).contentType("application/json")
+                .header("Idempotency-Key",UUID.randomUUID().toString()).content(json.writeValueAsBytes(fields)))
+                .andExpect(status().is(code)).andReturn();
+        return json.readTree(result.getResponse().getContentAsByteArray()).path("data").path("id").asText();
+    }
+    private void step(long u,String key,int version,String action,int severity,int status) throws Exception{
+        command(u,CASE+key+"/"+action,Map.of("lockVersion",version,"risk","HIGH","reason","test",
+            "summary","result","basis","rule","policy","v1","outcome","VIOLATION","severity",severity,"days",1),status);
+    }
+    @Autowired cn.tcm.platform.messaging.application.CaseMaintenance maintenance;
+
+    @Test void snapshotsRequireAssignmentAndSurviveRecall() throws Exception{
+        long a=officer(),b=officer(),c=open(a,b),handler=officer(),other=officer();
+        follow(b,a);
+        var msg=send(a,c,"case-key1","fixture");
+        var bytes=new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(4,4,1),"png",bytes);
+        String file=images.upload(a,png(bytes.toByteArray())).get("attachmentId").toString();
+        var picture=service.send(a,c,"case-img1",new Send("case-img1","IMAGE",null,file,null));
+        var body=Map.<String,Object>of("conversationId",""+c,"messageIds",java.util.List.of(msg.id(),picture.id()),"reasonCode","ABUSE");
+        String k=command(b,REPORT,body,200);
+        chat.recall(a,Long.parseLong(msg.id()),0L);
+        chat.recall(a,Long.parseLong(picture.id()),0L);
+        String path=CASE+k+"/evidence/"+sql.count("SELECT MIN(id) FROM dm_evidence_snapshots WHERE case_id=?",k);
+        mvc.perform(get(path).with(user(""+handler))).andExpect(status().isForbidden());
+        step(b,k,1,"claim",0,403);
+        step(a,k,1,"claim",0,403);
+        step(handler,k,1,"claim",0,200);
+        mvc.perform(get(path).with(user(""+handler))).andExpect(status().isOk()).andExpect(jsonPath("$.data.payload").value("fixture"));
+        assertThat(sql.count("SELECT COUNT(*) FROM dm_evidence_snapshots WHERE case_id=? AND image_bytes=?",k,bytes.toByteArray())).isEqualTo(1);
+        step(handler,k,2,"recuse",0,200);
+        step(other,k,3,"claim",0,200);
+        mvc.perform(get(path).with(user(""+handler))).andExpect(status().isForbidden());
+        assertThat(sql.count("SELECT COUNT(*) FROM dm_evidence_access WHERE case_id=?",k)).isEqualTo(3);
+        mvc.perform(get(REPORT+"/"+k).with(user(""+other))).andExpect(status().isNotFound());
+        command(b,REPORT,body,404);
+    }
+
+    @Test void majorPenaltyIndependentReviewAndTwoRounds() throws Exception{
+        long a=account(),b=account(),c=open(a,b),handler=officer(),reviewer=officer(),third=officer(),fourth=officer();
+        follow(b,a);
+        var msg=send(a,c,"case-key2","fixture");
+        String k=command(b,REPORT,Map.of("conversationId",""+c,"messageIds",java.util.List.of(msg.id()),"reasonCode","SPAM"),200);
+        step(handler,k,1,"claim",0,200);
+        step(handler,k,2,"accept",0,200);
+        step(handler,k,3,"limit",0,200);
+        send(a,c,"case-key3","existing");
+        long x=account(),newThread=open(a,x);
+        assertThatThrownBy(()->send(a,newThread,"case-key4","hello")).isInstanceOf(ApiException.class);
+        step(handler,k,4,"decide",6,200);
+        step(handler,k,5,"claim",0,403);
+        step(reviewer,k,5,"claim",0,200);
+        step(reviewer,k,6,"approve",0,200);
+        assertThatThrownBy(()->send(a,c,"case-key5","blocked")).isInstanceOf(ApiException.class);
+        send(b,c,"case-key6","received");
+        String find="SELECT current_decision_id FROM dm_governance_cases WHERE id=?";
+        command(a,PENALTY+k+"/appeals",Map.of("decisionId",""+sql.count(find,k),"statement","test","lockVersion",7),200);
+        step(reviewer,k,8,"claim",0,403);
+        step(third,k,8,"claim",0,200);
+        step(third,k,9,"adjust",3,200);
+        sql.db.update("UPDATE dm_decisions SET deadline=UTC_TIMESTAMP(3) WHERE id=?",sql.count(find,k));
+        command(a,PENALTY+k+"/late-intakes",Map.of("decisionId",""+sql.count(find,k),"statement","test","lockVersion",10),200);
+        assertThat(sql.count("SELECT appeal_rounds FROM dm_governance_cases WHERE id=?",k)).isOne();
+        step(fourth,k,11,"claim",0,200);
+        step(fourth,k,12,"admit",0,200);
+        step(fourth,k,13,"revoke",0,200);
+        send(a,c,"case-key7","restored");
+        command(a,PENALTY+k+"/appeals",Map.of("decisionId",""+sql.count(find,k),"statement","test","lockVersion",14),409);
+        sql.db.update("UPDATE dm_governance_cases SET closed_at=UTC_TIMESTAMP()-INTERVAL 181 DAY WHERE id=?",k);
+        maintenance.run();
+        assertThat(sql.count("SELECT COUNT(*) FROM dm_evidence_snapshots WHERE case_id=?",k)).isZero();
+    }
+
+    @Test void evidenceScopeReceiptsDeadlinesAndOverlappingRestrictions() throws Exception{
+        long a=account(),b=account(),c=open(a,b),x=account(),other=open(a,x),handler=officer();
+        follow(b,a);follow(x,a);
+        var first=send(a,c,"m9-scope1","first");
+        var foreign=send(a,other,"m9-scope2","elsewhere");
+        var self=send(b,c,"m9-scope3","self");
+        for(var ids:java.util.List.of(java.util.List.of(self.id()),java.util.List.of(foreign.id()),
+                java.util.stream.LongStream.range(1,22).mapToObj(Long::toString).toList())){
+            command(b,REPORT,Map.of("conversationId",""+c,"messageIds",ids,"reasonCode","SPAM"),ids.contains(foreign.id()) && ids.size()==1?404:400);
+        }
+        command(b,REPORT,Map.of("conversationId",""+c,"messageIds",java.util.List.of(first.id()),"reasonCode","SPAM","contentText","forged"),400);
+        var input=Map.of("conversationId",""+c,"messageIds",java.util.List.of(first.id(),self.id()),"reasonCode","SPAM");
+        String k=null;
+        for(int i=0;i<2;i++){
+            var response=mvc.perform(post(REPORT).with(user(""+b)).contentType("application/json")
+                    .header("Idempotency-Key","m9-retry").content(json.writeValueAsBytes(input)))
+                    .andExpect(status().isOk()).andReturn();
+            var receipt=json.readTree(response.getResponse().getContentAsByteArray()).path("data").path("id").asText();
+            if(k!=null)assertThat(receipt).isEqualTo(k);
+            k=receipt;
+        }
+        step(handler,k,1,"claim",0,200);
+        step(handler,k,1,"accept",0,409);
+        step(handler,k,2,"accept",0,200);
+        step(handler,k,3,"request-evidence",0,200);
+        sql.db.update("UPDATE dm_governance_cases SET due_at=UTC_TIMESTAMP()-INTERVAL 1 DAY WHERE id=?",k);
+        maintenance.run();maintenance.run();
+        step(handler,k,5,"decide",3,200);
+        String second=command(x,REPORT,Map.of("conversationId",""+other,"messageIds",java.util.List.of(foreign.id()),"reasonCode","SPAM"),200);
+        step(handler,second,1,"claim",0,200);
+        step(handler,second,2,"accept",0,200);
+        step(handler,second,3,"decide",2,200);
+        sql.db.update("UPDATE dm_penalties SET ends_at=UTC_TIMESTAMP()-INTERVAL 1 SECOND WHERE case_id=?",k);
+        send(a,c,"m9-scope4","active");
+        long stranger=open(a,account());
+        assertThatThrownBy(()->send(a,stranger,"m9-scope5","limited")).isInstanceOf(ApiException.class);
+        maintenance.run();
+        assertThat(sql.count("SELECT COUNT(*) FROM dm_penalties WHERE case_id=? AND status='EXPIRED'",k)).isOne();
+        mvc.perform(get(PENALTY+k).with(user(""+a))).andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.decisions[0].severity").value(3)).andExpect(jsonPath("$.data.reporter").doesNotExist())
+            .andExpect(jsonPath("$.data.conversationId").doesNotExist());
+        mvc.perform(get(CASE+k).with(user(""+x))).andExpect(status().isForbidden());
+    }
+
+    @Autowired cn.tcm.platform.messaging.application.DeletedChatCleanup cleanup;
+
+    @Test void cleanupRequiresBothSidesGraceAndEvidenceRelease() throws Exception{
+        long a=account(),b=account(),c=open(a,b);
+        follow(b,a);
+        var first=send(a,c,"grace-001","preserved");
+        var next=send(a,c,"grace-002","removed");
+        String k=command(b,REPORT,Map.of("conversationId",""+c,"messageIds",java.util.List.of(first.id()),"reasonCode","SPAM"),200);
+        chat.clear(b,c,next.seqNo(),false);
+        chat.clear(a,c,next.seqNo(),true);
+        cleanup.clean();
+        assertThat(sql.count("SELECT COUNT(*) FROM dm_messages WHERE conversation_id=? AND purge_after_at IS NOT NULL",c)).isZero();
+        chat.clear(a,c,next.seqNo(),false);
+        cleanup.clean();
+        assertThat(sql.count("SELECT COUNT(*) FROM dm_messages WHERE conversation_id=? AND purge_after_at>UTC_TIMESTAMP()+INTERVAL 29 DAY",c)).isEqualTo(2);
+        sql.db.update("UPDATE dm_messages SET purge_after_at=UTC_TIMESTAMP()-INTERVAL 1 DAY WHERE conversation_id=?",c);
+        cleanup.clean();cleanup.clean();
+        assertThat(sql.count("SELECT COUNT(*) FROM dm_messages WHERE conversation_id=? AND content_text IS NOT NULL",c)).isOne();
+        assertThat(sql.count("SELECT COUNT(*) FROM dm_evidence_snapshots WHERE case_id=? AND payload='preserved'",k)).isOne();
+        long handler=officer();
+        step(handler,k,1,"claim",0,200);
+        step(handler,k,2,"reject",0,200);
+        sql.db.update("UPDATE dm_governance_cases SET closed_at=UTC_TIMESTAMP()-INTERVAL 181 DAY WHERE id=?",k);
+        maintenance.run();cleanup.clean();
+        assertThat(sql.count("SELECT COUNT(*) FROM dm_messages WHERE conversation_id=? AND content_text IS NOT NULL",c)).isZero();
+    }
+
+    @Test void requestReportAndSplitEvidencePermission() throws Exception{
+        long a=account(),b=account(),c=open(a,b),limited=account(),handler=officer();
+        send(a,c,"spam-req1","hello");
+        long role=sql.insert("INSERT INTO sys_roles(code,name,description) VALUES(?, 'fixture','fixture')","M9_"+limited);
+        sql.db.update("INSERT INTO sys_role_permissions(role_id,permission_id) SELECT ?,id FROM sys_permissions WHERE code='message:case:manage'",role);
+        sql.db.update("INSERT INTO sys_user_roles(user_id,role_id) VALUES(?,?)",limited,role);
+        String k=command(b,REPORT,Map.of("conversationId",""+c,"requestId",""+pending(b),"blockAlso",true,"reasonCode","SPAM"),200);
+        assertThat(service.blocks(b)).extracting(Peer::id).containsExactly(""+a);
+        step(limited,k,1,"claim",0,200);
+        String path=CASE+k+"/evidence/"+sql.count("SELECT MIN(id) FROM dm_evidence_snapshots WHERE case_id=?",k);
+        mvc.perform(get(CASE+k).with(user(""+limited))).andExpect(status().isOk()).andExpect(jsonPath("$.data.evidence").doesNotExist());
+        mvc.perform(get(path).with(user(""+limited))).andExpect(status().isForbidden());
+        sql.db.update("DELETE FROM sys_user_roles WHERE user_id=? AND role_id=?",limited,role);
+        step(handler,k,2,"claim",0,200);
+        mvc.perform(get(path).with(user(""+handler))).andExpect(status().isOk());
+    }
+
+    @Test @Transactional(propagation=org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    void reportAndRecallSerializeOnBothMembers() throws Exception {
+        String schema=sql.db.queryForObject("SELECT DATABASE()",String.class);
+        org.junit.jupiter.api.Assumptions.assumeTrue(schema!=null && schema.matches("qa_q0_[a-f0-9]{32}") && schema.equals(System.getenv("TCM_QA_TEST_SCHEMA")));
+        long a=account(),b=account(),c=open(a,b);
+        follow(b,a);
+        var m=send(a,c,"race-case","race");
+        var start=new CountDownLatch(1);
+        var pool=Executors.newFixedThreadPool(2);
+        try{
+            var report=pool.submit(()->{
+                start.await();
+                return mvc.perform(post(REPORT).with(user(""+b)).contentType("application/json")
+                    .header("Idempotency-Key","case-race").content(json.writeValueAsBytes(Map.of(
+                      "conversationId",""+c,"messageIds",java.util.List.of(m.id()),"reasonCode","OTHER"))))
+                    .andReturn().getResponse().getStatus();
+            });
+            var recall=pool.submit(()->{start.await();return chat.recall(a,Long.parseLong(m.id()),0L);});
+            start.countDown();
+            assertThat(recall.get(30,TimeUnit.SECONDS).status()).isEqualTo("RECALLED");
+            int status=report.get(30,TimeUnit.SECONDS);
+            assertThat(status).isIn(200,404);
+            assertThat(sql.count("SELECT COUNT(*) FROM dm_evidence_snapshots WHERE source_message_id=? AND payload='race'",m.id()))
+                    .isEqualTo(status==200?1:0);
+            assertThat(sql.count("SELECT COUNT(*) FROM dm_governance_cases WHERE reporter_id=?",b)).isEqualTo(status==200?1:0);
+        }finally{pool.shutdownNow();}
     }
 
     private long account() {

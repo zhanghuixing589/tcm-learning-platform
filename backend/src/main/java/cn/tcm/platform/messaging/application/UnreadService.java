@@ -21,7 +21,7 @@ public class UnreadService {
         this.sql=sql; this.sync=sync; this.threads=threads; this.json=json;
     }
 
-    private static final String INCOMING="""
+    static final String INCOMING="""
         FROM dm_participants p JOIN dm_conversations c ON c.id=p.conversation_id
         JOIN dm_messages m ON m.conversation_id=p.conversation_id AND m.sender_id<>p.user_id
         LEFT JOIN dm_requests r ON r.first_message_id=m.id
@@ -32,7 +32,7 @@ public class UnreadService {
           AND ((b.blocker_id=p.user_id AND b.blocked_id=m.sender_id)
            OR (b.blocked_id=p.user_id AND b.blocker_id=m.sender_id)))
         """;
-    private static final String CHAT=" AND c.status='ACTIVE' AND (r.id IS NULL OR r.status='ACCEPTED') ";
+    static final String CHAT=" AND c.status='ACTIVE' AND (r.id IS NULL OR r.status='ACCEPTED') ";
 
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     public Map<String,Object> summary(long user) {
@@ -43,7 +43,7 @@ public class UnreadService {
         var chats=new LinkedHashMap<String,Object>();
         long total=requests;
         var rows=sql.db.queryForList("""
-            SELECT p.conversation_id,COUNT(*) amount,MIN(m.seq_no) first_seq,
+            SELECT p.conversation_id,COUNT(*) amount,MIN(m.seq_no) first_seq,MAX(m.seq_no) last_seq,
              IF(p.mute_forever OR p.muted_until>UTC_TIMESTAMP(3),1,0) quiet
             """+INCOMING+CHAT+"""
              AND m.seq_no>p.last_read_seq AND NOT EXISTS(
@@ -55,15 +55,8 @@ public class UnreadService {
             boolean quiet=number(row.get("quiet"))==1;
             long amount=number(row.get("amount"));
             if(!quiet) total+=amount;
-            chats.put(sid(row.get("conversation_id")),map("count",amount,"muted",quiet,"firstSeq",sid(row.get("first_seq"))));
+            chats.put(sid(row.get("conversation_id")),map("count",amount,"muted",quiet,"firstSeq",sid(row.get("first_seq")),"lastSeq",sid(row.get("last_seq"))));
         }
-        var marked=sql.db.queryForList("""
-             SELECT p.conversation_id FROM dm_participants p JOIN dm_conversations c ON c.id=p.conversation_id
-             WHERE p.user_id=? AND p.manual_unread=1 AND c.status='ACTIVE'
-             AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE b.released_at IS NULL
-              AND ((b.blocker_id=p.user_low_id AND b.blocked_id=p.user_high_id)
-               OR (b.blocker_id=p.user_high_id AND b.blocked_id=p.user_low_id)))
-            """,String.class,user);
         long notices=0;
         var categories=new TreeMap<String,Long>();
         var subs=new TreeMap<String,Map<String,Long>>();
@@ -75,8 +68,9 @@ public class UnreadService {
             subs.computeIfAbsent(cat,k->new TreeMap<>()).put((String)row.get("sub"),amount);
             notices+=amount;
         }
-        return map("version",sid(version),"dmCount",total,"requestCount",requests,"conversations",chats,
-                "manualUnread",marked,"notificationCount",notices,"byCategory",categories,"bySubcategory",subs);
+        return map("settings",MessagePreferences.current(sql,user),"mutedThreads",MessagePreferences.muted(sql,user),
+                "version",sid(version),"dmCount",total,"requestCount",requests,"conversations",chats,
+                "manualUnread",List.of(),"notificationCount",notices,"byCategory",categories,"bySubcategory",subs);
     }
 
     public record Range(String from,String to) {}
@@ -84,6 +78,8 @@ public class UnreadService {
 
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public Map<String,Object> mark(long user,long thread,Progress input) {
+        // Match the send path: sync.emit may acquire a user FK lock through user_message_settings.
+        sql.row("SELECT id FROM sys_users WHERE id=? AND status='ACTIVE' FOR UPDATE",user);
         threads.peerId(user,thread);
         var row=sql.row("""
             SELECT p.last_read_seq,p.read_ranges,p.manual_unread,c.last_seq FROM dm_participants p
@@ -91,6 +87,7 @@ public class UnreadService {
             """,user,thread);
         long previous=number(row.get("last_read_seq")), head=previous;
         boolean manual=Boolean.parseBoolean(row.get("manual_unread").toString()) || "1".equals(sid(row.get("manual_unread")));
+        if(Boolean.TRUE.equals(input.manualUnread())) throw invalid();
         var ranges=new ArrayList<long[]>();
         try { ranges.addAll(Arrays.asList(json.readValue(row.get("read_ranges").toString(),long[][].class))); }
         catch(java.io.IOException e) { throw new IllegalStateException("Invalid read state"); }
@@ -130,15 +127,14 @@ public class UnreadService {
             }
         }
         String updated=Arrays.deepToString(merged.toArray());
-        boolean flag=input.manualUnread()==null?manual:input.manualUnread();
-        if(previous!=head || !old.equals(updated) || manual!=flag) {
+        if(previous!=head || !old.equals(updated) || manual) {
             sql.db.update("""
-                UPDATE dm_participants SET read_ranges=?,last_read_seq=?,manual_unread=?,lock_version=lock_version+1
+                UPDATE dm_participants SET read_ranges=?,last_read_seq=?,manual_unread=0,lock_version=lock_version+1
                 WHERE user_id=? AND conversation_id=?
-                """,updated,head,flag,user,thread);
+                """,updated,head,user,thread);
             sync.emit(user,"SELF_READ_SYNC",thread);
         }
-        return map("version",sid(sync.head(user)),"manualUnread",flag,"readThroughSeq",sid(head));
+        return map("version",sid(sync.head(user)),"manualUnread",false,"readThroughSeq",sid(head));
     }
 
     private ApiException invalid() { return ApiException.invalid("阅读范围无效"); }

@@ -1,6 +1,14 @@
 <script setup lang="ts">
 withDefaults(defineProps<{ name: string; size?: number }>(), { size: 20 });
 const paths: Record<string, string> = {
+  inbox: "M3 14 6 5h12l3 9v5H3Zm0 0h5l2 2h4l2-2h5",
+  shield: "M12 3 4 6v5q0 6 8 10 8-4 8-10V6ZM9 12l2 2 4-4",
+  refresh: "M20 10a8 8 0 1 0-.8 6M20 4v6h-6",
+  smile: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 10h.01M15 10h.01M8.5 14q3.5 5 7 0",
+  more: "M5 12h1m5.5 0h1m5.5 0h1",
+  trash: "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7",
+  block: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M6 6l12 12",
+  share: "M13 5l8 7-8 7v-4Q6 15 3 20 3 9 13 9Z",
   menu: "M4 6h16M4 12h16M4 18h16",
   bell: "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4",
   message: "M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l1.4-4.2A8.5 8.5 0 1 1 21 11.5Z",

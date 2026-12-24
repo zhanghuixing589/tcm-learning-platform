@@ -18,7 +18,8 @@ import static cn.tcm.platform.content.ContentSupport.*;
 public class Interactions {
     private final ContentSupport sql;
     private final DirectAccounts accounts;
-    public Interactions(ContentSupport sql,DirectAccounts accounts){this.sql=sql;this.accounts=accounts;}
+    private final MessageSync sync;
+    public Interactions(ContentSupport sql,DirectAccounts accounts,MessageSync sync){this.sync=sync;this.sql=sql;this.accounts=accounts;}
 
     public static Map<String,Object> comment(ContentSupport sql,long resource,long id) {
         var rows=sql.db.queryForList("""
@@ -80,11 +81,11 @@ public class Interactions {
             """,String.class,type,id,revision);
     }
 
-    public record Preferences(DirectMessageTypes.Scope mentionScope,Set<String> disabled) {}
+    public record Preferences(DirectMessageTypes.Scope mentionScope,Set<String> disabled,Long lockVersion) {}
     private static final Set<String> CHANNELS=Set.of("COMMENTS","LIKES","BOOKMARKS","FOLLOWS","MENTIONS");
     public Map<String,Object> preferences(long actor) {
         accounts.active(actor,false);
-        return map("mentionScope",sql.db.queryForObject("""
+        return map("lockVersion",accounts.settings(actor).lockVersion(),"mentionScope",sql.db.queryForObject("""
             SELECT COALESCE(MAX(mention_scope),'EVERYONE') FROM user_message_settings WHERE user_id=?
             """,String.class,actor),"disabled",CHANNELS.stream().filter(k->!InteractionEvents.enabled(sql,actor,k)).toList(),
             "muted",sql.db.queryForList("SELECT CAST(target_id AS CHAR) FROM notification_mutes WHERE user_id=? AND released_at IS NULL",String.class,actor));
@@ -95,11 +96,14 @@ public class Interactions {
         accounts.active(actor,true);
         if(prefs.mentionScope()==null || prefs.disabled()==null || prefs.disabled().stream().anyMatch(k->k==null || !CHANNELS.contains(k)))
             throw ApiException.invalid("互动设置无效");
+        if(prefs.lockVersion()!=null && prefs.lockVersion()!=accounts.settings(actor).lockVersion())
+            throw ApiException.conflict("设置已更新，请刷新后重试");
         String scope=prefs.mentionScope().name(),json=CommunitySourceHash.json(prefs.disabled());
         sql.db.update("""
-            INSERT INTO user_message_settings(user_id,mention_scope,interaction_disabled) VALUES(?,?,?)
+            INSERT INTO user_message_settings(user_id,mention_scope,interaction_disabled,lock_version) VALUES(?,?,?,1)
             ON DUPLICATE KEY UPDATE mention_scope=?,interaction_disabled=?,lock_version=lock_version+1
             """,actor,scope,json,scope,json);
+        sync.emit(actor,"SETTINGS_CHANGED",null);
         return preferences(actor);
     }
 
@@ -113,6 +117,7 @@ public class Interactions {
                 ON DUPLICATE KEY UPDATE muted_at=UTC_TIMESTAMP(3),released_at=NULL
                 """,actor,resource);
         }else sql.db.update("UPDATE notification_mutes SET released_at=UTC_TIMESTAMP(3) WHERE user_id=? AND target_id=?",actor,resource);
+        sync.emit(actor,"SETTINGS_CHANGED",null);
         return preferences(actor);
     }
 }

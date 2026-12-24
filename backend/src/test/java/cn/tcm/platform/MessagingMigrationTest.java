@@ -83,10 +83,16 @@ class MessagingMigrationTest {
         migrate(null);
         migrate(null);
         assertThat(string(snapshot)).isEqualTo(before);
-        assertThat(number("SELECT COUNT(*) FROM sys_permissions")).isEqualTo(permissions + 12);
-        assertThat(number("SELECT COUNT(*) FROM sys_role_permissions")).isEqualTo(grants);
+        assertThat(number("SELECT COUNT(*) FROM sys_permissions")).isEqualTo(permissions + 13);
+        assertThat(number("SELECT COUNT(*) FROM sys_role_permissions")).isEqualTo(grants + 13);
         assertThat(number("SELECT COUNT(*) FROM sys_role_permissions rp JOIN sys_permissions p ON p.id=rp.permission_id "
-                + "WHERE p.code LIKE 'message:%' OR p.code LIKE 'notification:%'")).isZero();
+                + "WHERE p.code LIKE 'message:%' OR p.code LIKE 'notification:%'")).isEqualTo(13);
+        assertThat(number("SELECT COUNT(*) FROM sys_role_permissions rp JOIN sys_permissions p ON p.id=rp.permission_id "
+                + "JOIN sys_roles r ON r.id=rp.role_id WHERE r.code='ADMIN' AND (p.code LIKE 'notification:%' "
+                + "OR p.code IN ('message:risk-policy:manage','message:statistics:read'))")).isEqualTo(7);
+        assertThat(number("SELECT COUNT(*) FROM sys_role_permissions rp JOIN sys_permissions p ON p.id=rp.permission_id "
+                + "JOIN sys_roles r ON r.id=rp.role_id WHERE r.code='ADMIN' AND p.code IN "
+                + "('message:case:manage','message:appeal:review','message:evidence:read','message:penalty:review','message:audit:read')")).isEqualTo(5);
         assertThat(number("SELECT COUNT(*) FROM user_message_settings")).isZero();
         assertThat(number("SELECT COUNT(*) FROM community_governance_decisions d JOIN user_notifications n "
                 + "ON d.author_notification_id=n.id WHERE n.id=960 AND d.appeal_deadline='2026-12-25 16:00:00'")).isOne();
@@ -107,7 +113,7 @@ class MessagingMigrationTest {
     @Test void emptyDatabaseEnforcesMembershipSequenceRequestsAndPrivateDefaults() throws Exception {
         migrate(null);
         users();
-        assertThat(number("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1")).isEqualTo(45);
+        assertThat(number("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1")).isEqualTo(49);
         assertThat(ConversationPair.of(902,901)).isEqualTo(ConversationPair.of(901,902));
         assertThatIllegalArgumentException().isThrownBy(() -> ConversationPair.of(901,901));
         sql("INSERT INTO user_message_settings(user_id) VALUES(901)");

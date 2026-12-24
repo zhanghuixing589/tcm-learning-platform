@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { useRoute } from "vue-router";
 import { useSessionStore } from "../shared/stores/session";
+import { provideMessaging } from '../modules/messaging/availability'
+const messaging = provideMessaging()
 const session = useSessionStore();
 const route = useRoute();
 </script>
@@ -11,6 +13,7 @@ const route = useRoute();
       <RouterLink to="/" class="brand">中医科普 · 管理</RouterLink>
       <nav aria-label="后台导航"><RouterLink v-if="session.user?.roles.includes('ADMIN')" to="/admin/community/circle-policies">专题圈政策</RouterLink><RouterLink v-if="session.user?.permissions.includes('community:section:govern')" to="/community/governance/circle-applications">圈子申请待办</RouterLink><RouterLink v-if="session.user?.permissions.includes('community:risk-policy:manage')" to="/admin/community/governance-policies">社区风险规则</RouterLink><RouterLink v-if="session.user?.permissions.includes('knowledge:taxonomy:manage')" to="/admin/knowledge/categories">知识目录与标签</RouterLink>
         <RouterLink v-if="session.user?.permissions.includes('community:topic:manage')" to="/admin/community/topics">社区话题</RouterLink>
+        <RouterLink v-if="messaging && session.user?.permissions.includes('message:sticker:manage')" to="/admin/stickers">系统表情</RouterLink>
         <RouterLink
           v-if="session.user?.permissions.includes('system:user:manage')"
           to="/admin/applications"

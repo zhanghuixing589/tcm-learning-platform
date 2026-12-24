@@ -4,6 +4,8 @@ import {useRoute,useRouter} from 'vue-router'
 import {useSessionStore} from '../shared/stores/session'
 import {notificationApi,notificationPath,noticeTabs,type NoticePage,type Notification} from '../modules/account/notificationApi'
 import {errorMessage} from '../shared/api/client'
+import {useUpdates} from '../modules/messaging/realtime'
+const {summary}=useUpdates()
 import UrgentNotice from '../modules/messaging/UrgentNotice.vue'
 import AccountIcon from '../modules/account/AccountIcon.vue'
 
@@ -86,7 +88,7 @@ onBeforeUnmount(()=>{
     <UrgentNotice v-if="session.user" :key="session.user.id"/>
     <a ref="trigger" :href="session.user?'/account/notifications':'/login?redirect=/account/notifications'" class="portal-capability"
        :aria-label="count===null?'消息通知':'消息通知，'+count+'条未读'" :aria-expanded="open" @click="toggle">
-      <AccountIcon name="bell" :size="21"/><span>通知<small v-if="count">{{count>99?'99+':count}} 条未读</small></span>
+      <AccountIcon name="bell" :size="21"/><span>通知<small v-if="count && summary?.settings?.options?.badgeEnabled!==false">{{count>99?'99+':count}} 条未读</small></span>
     </a>
     <section v-if="open" class="notice-pop" aria-label="最近通知">
       <header><strong>通知</strong><button :disabled="!page?.snapshot || busy" @click="read()">当前分类已读</button></header>
@@ -100,7 +102,7 @@ onBeforeUnmount(()=>{
           <small>{{n.actor?.nickname || n.preview || n.body}}</small>
         </button>
       </div>
-      <RouterLink :to="tab==='ALL'?'/messages/notifications':'/messages/notifications/'+tab.toLowerCase()" @click="close()">查看全部通知 →</RouterLink>
+      <RouterLink :to="tab==='ALL'?'/account/notifications':'/messages/notifications/'+tab.toLowerCase()" @click="close()">查看全部通知 →</RouterLink>
     </section>
   </div>
 </template>

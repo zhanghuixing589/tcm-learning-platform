@@ -8,15 +8,21 @@ import {notificationApi,notificationPath,interactionTabs,type Notification,type 
 import {communityError} from '../community/editor'
 import {useGovernancePage} from '../community/useGovernancePage'
 import CommunityPageBar from '../community/CommunityPageBar.vue'
+import MessageNav from '../messaging/MessageNav.vue'
 import NoticeCard from '../messaging/NoticeCard.vue'
 import '../messaging/notices.css'
 
 const session=useSessionStore(),route=useRoute(),router=useRouter(),direct=useMessaging()
-const section=computed(()=>String(route.params.category||'').toUpperCase())
+const {COMMENTS_MENTIONS,REACTIONS,FOLLOWS}=interactionTabs
+const primary={COMMENTS_MENTIONS,REACTIONS,FOLLOWS}
+const extra={BUSINESS:'业务通知',SYSTEM:'系统通知',INTERACTION:'全部互动',ALL:'全部通知'}
+const more=ref(false)
+const section=computed(()=>String(route.params.category||
+  (route.path==='/account/notifications'||route.query.subcategory?'ALL':'COMMENTS_MENTIONS')).toUpperCase())
 const category=computed(()=>section.value in interactionTabs?'INTERACTION':section.value||'ALL')
 const sub=computed(()=>section.value in interactionTabs?section.value:String(route.query.subcategory||'')||undefined)
 const page=computed(()=>Number(route.query.page||1)),status=computed(()=>String(route.query.status||'ALL'))
-const tabs={ALL:'全部通知',INTERACTION:'全部互动',...interactionTabs,SYSTEM:'系统通知',BUSINESS:'业务通知'}
+const tabs={...extra,...interactionTabs}
 const systemTabs={ANNOUNCEMENTS:'平台公告',SECURITY:'账号安全',IDENTITY:'身份与权限',PLATFORM:'平台提醒'}
 const businessTabs=computed(()=>{
   const options:Record<string,string>={KNOWLEDGE:'知识贡献',SCIENCE:'科普创作',SOURCES:'来源资料',COMMUNITY:'社区与圈子',GOVERNANCE:'举报与申诉'}
@@ -45,6 +51,7 @@ async function loadPreferences(){
   }catch(e){if(ticket===epoch && settings.value)actionError.value=communityError(e)}
 }
 watch([()=>session.user?.id,()=>route.fullPath],()=>{
+  more.value=false
   ++epoch
   selected.value=[]
   expanded.value=[]
@@ -131,17 +138,24 @@ function saveSettings(){
     if(ticket===epoch){prefs.value=saved;settings.value=false}
   },false)
 }
-function link(key:string){return '/messages/notifications'+(key==='ALL'?'':'/'+key.toLowerCase())}
+function link(key:string){
+  if(key==='ALL')return '/account/notifications'
+  return '/messages/notifications'+(key==='COMMENTS_MENTIONS'?'':'/'+key.toLowerCase())
+}
 </script>
 <template>
   <div class="notice-center">
-    <nav aria-label="消息中心">
-      <h1>消息中心</h1>
-      <RouterLink v-if="direct" to="/messages/chats">私信</RouterLink>
-      <RouterLink v-for="(text,key) in tabs" :key="key" :to="link(key)" :aria-current="(section||'ALL')===key?'page':undefined">{{text}}</RouterLink>
-      <button @click="settings=!settings;if(settings)loadPreferences()">互动设置</button>
-    </nav>
-    <section class="notice-feed">
+    <MessageNav v-if="direct" class="notice-side" current="notifications"/>
+    <section class="notice-feed" :aria-label="label">
+      <nav class="notice-tabs" aria-label="通知分类">
+        <RouterLink v-for="(text,key) in primary" :key="key" :to="link(key)" :aria-current="section===key?'page':undefined">{{text}}</RouterLink>
+        <button aria-controls="notice-extra" :aria-expanded="more" :class="{current:!(section in primary)}" @click="more=!more">
+          {{section in primary?'更多':label}}<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+        </button>
+      </nav>
+      <nav v-if="more" id="notice-extra" class="notice-filters" aria-label="更多通知分类">
+        <RouterLink v-for="(text,key) in extra" :key="key" :to="link(key)" :aria-current="section===key?'page':undefined" @click="more=false">{{text}}</RouterLink>
+      </nav>
       <form v-if="settings" class="notice-settings" @submit.prevent="saveSettings">
         <h2>互动设置</h2>
         <template v-if="prefs">
@@ -153,17 +167,19 @@ function link(key:string){return '/messages/notifications'+(key==='ALL'?'':'/'+k
           <button class="notice-primary" :disabled="busy">保存设置</button>
         </template>
       </form>
-      <header class="notice-heading"><h2>{{label}}</h2>
-        <button :disabled="busy || !value?.snapshot" @click="readAll()">{{category==='ALL'?'全部通知已读':'当前分类已读'}}</button>
-        <button v-if="category!=='ALL'" :disabled="busy || !value?.snapshot" @click="readAll(true)">全部通知已读</button>
-      </header>
       <nav v-if="category==='SYSTEM'||category==='BUSINESS'" aria-label="通知子分类" class="notice-filters">
         <button :aria-pressed="!sub" @click="router.push({query:{status}})">全部分类</button>
         <button v-for="(text,key) in category==='SYSTEM'?systemTabs:businessTabs" :key="key"
           :aria-pressed="sub===key" @click="router.push({query:{status,subcategory:key}})">{{text}}</button>
       </nav>
-      <div class="notice-filters">
+      <div class="notice-filters notice-tools">
         <button v-for="(text,key) in {ALL:'全部',UNREAD:'未读',READ:'已读'}" :key="key" :aria-pressed="status===key" @click="router.push({query:{status:key,subcategory:route.query.subcategory}})">{{text}}</button>
+        <span class="notice-spacer"></span>
+        <button :disabled="busy || !value?.snapshot" @click="readAll()">{{category==='ALL'?'全部通知已读':'当前分类已读'}}</button>
+        <button v-if="category!=='ALL'" :disabled="busy || !value?.snapshot" @click="readAll(true)">全部通知已读</button>
+        <button :aria-expanded="settings" @click="settings=!settings;if(settings)loadPreferences()">互动设置</button>
+      </div>
+      <div v-if="selected.length || changed" class="notice-filters">
         <button v-if="selected.length" :disabled="busy" @click="run(()=>notificationApi.hide([...selected]))">隐藏已选（{{selected.length}}）</button>
         <button v-if="changed" @click="update">有新动态，刷新</button>
       </div>
@@ -171,7 +187,7 @@ function link(key:string){return '/messages/notifications'+(key==='ALL'?'':'/'+k
       <p v-if="error" role="alert">{{error}} <button @click="update">重新加载</button></p>
       <p v-if="loading" role="status">正在加载…</p>
       <template v-if="value">
-        <p v-if="!value.items.length" class="notice-empty">暂无通知。<button v-if="page>1" @click="router.push({query:{status}})">返回第一页</button></p>
+        <p v-if="!value.items.length" class="notice-empty">暂无{{status==='UNREAD'?'未读':status==='READ'?'已读':''}}通知<button v-if="page>1" @click="router.push({query:{...route.query,page:1}})">返回第一页</button></p>
         <template v-for="group in groups" :key="group.day||group.items[0].id">
           <button v-if="(group.items[0].dayFollowCount??group.items.length)>5" class="notice-collapse" :aria-expanded="expanded.includes(group.day)" @click="toggle(expanded,group.day)">
             {{group.day}} · {{group.items[0].dayFollowCount??group.items.length}} 人关注了你<span v-if="(group.items[0].dayFollowCount??0)>group.items.length">（本页 {{group.items.length}} 人）</span> · {{expanded.includes(group.day)?'收起':'展开'}}

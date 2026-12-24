@@ -1,5 +1,49 @@
 # 开发状态
 
+## 消息设置（2026-12-24）
+
+DirectInbox、DirectSettings、messages.css、notices.css、CasesPanel 共用消息中心布局及标签样式。scripts/test-changed.ps1 -PlanOnly 后 npm.cmd --prefix frontend run build 通过，npm.cmd --prefix frontend run test -- src/modules/messaging src/modules/account src/app/PortalLayout.test.ts src/router/access.test.ts src/shared/api/client.test.ts --maxWorkers=2 --minWorkers=1 共 180 项通过。保存提示优化后复跑 DirectView.test.ts 26 项通过。Edge 1440/320 模拟草稿开关、每日免打扰及黑名单通过，未实际改写测试账号。frontend/e2e/messaging-m2.cjs 已同步路径且 node --check 通过，未跑完整 E2E。日志 runtime/settings-ui-*.log、runtime/settings-final-*.log。可在 /messages/settings 复核。
+
+## 举报与处罚界面（2026-12-24）
+
+MessageNav 统一 DirectInbox、NotificationsView、CasesPanel 的导航，举报页复用通知标签。scripts/test-changed.ps1 -PlanOnly 后执行 npm.cmd --prefix frontend run build 通过，npm.cmd --prefix frontend run test -- src/modules/messaging src/modules/account src/app/PortalLayout.test.ts src/router/access.test.ts src/shared/api/client.test.ts --maxWorkers=2 --minWorkers=1 共 180 项通过。窄屏微调后 CasesPanel.test.ts 3 项通过，Edge 1440/320 模拟列表、正式申诉表单与导航通过。日志 runtime/cases-ui-*.log。未提交真实申诉，未跑全量 E2E。可在 /messages/cases 复核。
+
+## 通知分类（2026-12-24）
+
+- NotificationsView、notificationApi、NotificationBell、notices.css 及 JdbcNotificationInbox 已完成互动标签、更多和组合已读。见 DECISIONS.md 同日通知分类、contracts/messaging.md。开发环境已重打包启动，5177 私信开启。
+- scripts/test-changed.ps1 -PlanOnly 受工作区累积变更影响。专项执行 npm.cmd --prefix frontend run build，npm.cmd --prefix frontend run test -- src/modules/messaging src/modules/account src/app/PortalLayout.test.ts src/router/access.test.ts src/shared/api/client.test.ts --maxWorkers=2 --minWorkers=1，179 通过。调整测试路由后 Notifications.test.ts 单跑 9 通过。窄屏两列微调后 Edge 1440、320 模拟列表切换通过，真实组合 GET 200。
+- runtime/m11qa/scripts/qa_isolation.py --test-pattern GovernanceNotificationIntegrationTest 6 通过，隔离库已清理，mainUnchanged=true。日志 runtime/notice-ui-*.log。未跑全量 E2E。后续可在 /messages/notifications 查看实际消息样式。
+
+## 陌生人消息（2026-12-24）
+
+main d5aa6389 加既有工作区。DirectInbox、DirectRequests、DirectThread、ReportDialog、messages.css、router/index.ts 已将原消息请求移至最近会话，保留 /messages/requests 路由、D57 首联规则与已确认的私信已读规则。同步 DESIGN、模块索引及模块说明。5177 开发站私信开启。未提交、推送或修改开发库业务数据。
+
+运行 scripts/test-changed.ps1 -PlanOnly 后按本轮界面变更验证。runtime/dm-stranger-tests.log 为 npm.cmd --prefix frontend run test -- src/modules/messaging src/modules/account src/app/PortalLayout.test.ts src/router/access.test.ts src/shared/api/client.test.ts --maxWorkers=2 --minWorkers=1，178 项通过。首轮构建因 DirectView.test.ts 使用 get().exists() 报 TS2339，改为 find 后复跑该文件 26 项通过（dm-stranger-view.log），在 frontend 下分别执行 vite build 与 vue-tsc --noEmit 通过（dm-stranger-vite.log、dm-stranger-types.log）。TCM_M2_BROWSER=1，隔离工作副本使用 qa_isolation.py --test-pattern DirectMessageBrowserTest,DirectMessageIntegrationTest，含 messaging-m2.cjs 双账号流程共 30 项通过（dm-stranger-backend.log），临时库已清理。示例数据检查 1440、820、390、320 宽度。未跑全仓、真实手机键盘或生产多机。下一步按手测反馈调整。
+
+## 私信右侧抽屉与已读（2026-12-24）
+
+按用户要求修订 D58。DirectThread、DirectInbox、messages.css、AccountIcon、directApi 与 UnreadService 已同步契约。仅最近会话支持显式已读，旧手动未读标记不再展示。开发服务已重新打包启动，5177 入口和私信能力正常。旧 JAR 被占用时首次重打包失败，停止项目进程后重新打包通过。前端首轮测试发现未打开的 dialog 在测试环境没有 close 方法，改为仅在打开时关闭，并复制点击时序号。runtime/dm-read-tests2.log 共 176 项通过，dm-read-build2.log 最终构建通过。dm-read-backend.log 隔离运行 DirectMessageBrowserTest、DirectMessageIntegrationTest、GovernanceNotificationIntegrationTest 共 35 项通过，临时库已清理。Edge 专项使用首轮构建，最终两处防护由前端复测覆盖。未跑全仓回归，未暂存提交推送。
+
+## 私信界面精修（2026-12-24）
+
+依据用户提供的消息页截图调整 DirectInbox、DirectThread、SharePicker、messages.css 和 AccountIcon，UserAvatar 抽取 useAvatarSource 复用头像加载。更新 DESIGN.md 与 messaging-m2.cjs 五档输入栏断言。开发站 5177 私信开启，开发库已在此前启动时备份并迁至 V48。未修改业务接口、首页或隐私规则。runtime/dm-ui-plan.log 包含原有 M8～M11 工作区，本轮界面专项验证见 dm-ui-tests.log（消息、账号、导航等 175 通过）、dm-ui-build.log（构建通过）、dm-ui-backend.log（隔离库 DirectMessageBrowserTest 通过，回执清理成功）。未重跑跨模块全量或真机键盘测试，未提交或推送。下一步按手测反馈微调。
+
+## M11 消息综合验收（2026-12-24）
+
+[验收、命令及证据](docs/workflow/tasks/2026-12-24-messaging-m11.md) · [模块](docs/modules/messaging.md)。main d5aa6389 加原 M8～M10 工作区。新增混合并发、双端历史对账、Redis 断连、Edge 五档视口、丢响应重试与断网双标签恢复，修复短屏输入框遮挡。后端全量首轮 504 通过、19 异常、22 跳过，补测后合并 525 通过、20 跳过。前端 417 通过及构建通过，AI 171 通过、12 跳过。六轮 QA 库已清理。首轮后段原 MinIO 自动恢复，时间窗口内 32 个对象未作删除，独立临时桶复测 54 项通过。临时目录保留情况见验收。未迁移开发库、未启用公共私信或清理、未暂存提交推送。后续在开放前补齐全程独立对象存储回归、真实设备及多实例验证。
+
+## M10 消息运营管理（2026-12-23）
+
+[实施与验收](docs/workflow/tasks/2026-12-23-messaging-m10.md) · [模块](docs/modules/messaging.md) · [契约](contracts/messaging.md)。保留未提交 M8、M9。新增 V48、消息运营工作台、版本审核与排期、批次投递、失败补偿、模板、规则及统计，修正已读和发送锁序。全量后端 543 项首轮 49 项异常，修正并复测后合并 523 通过、20 跳过。前端 414 通过，后续专项 34 通过含新增 3 项，构建通过。AI 171 通过、12 跳过。未迁移开发库、未真实群发、未暂存提交推送。验证边界与临时目录见验收。下一阶段 M11。
+
+## D63 · M9 私信举报治理与证据保护（2026-12-23）
+
+[实施与验收](docs/workflow/tasks/2026-12-23-messaging-m9.md) · [模块](docs/modules/messaging.md) · [接口](contracts/messaging.md)。main d5aa6389，保留 M8 工作区。新增 V47、举报取证、案件认领、回避复核、处罚申诉、清理及消息入口。个人定向限制沿用拉黑。未暂存、提交或推送，未迁移开发库，私信与双方删除清理仍默认关闭。首轮 27 项通过。后端全量 538 项，512 通过、20 跳过、6 项旧表数断言失败，修正后六项定向复测通过。含私信 29 项及 Edge 双视口。前端 414 项及构建通过，AI 171 通过、12 跳过。三轮隔离库清理完成，开发库指纹未变。未再次完整跑后端，清理和浏览器覆盖边界见验收记录。下一阶段 M10 消息运营。
+
+## D62 · M8 消息偏好与隐私（2026-12-23）
+
+[实施与验收](docs/workflow/tasks/2026-12-23-messaging-m8.md) · [模块](docs/modules/messaging.md) · [接口](contracts/messaging.md)。M5～M7 已提交推送 main d5aa6389。本轮 V46、消息设置、分类提醒、会话静音、桌面通知、快捷键、草稿与定期清理。前端 412 项及构建通过，AI 171 通过、12 跳过。后端初跑 532 项，510 通过、20 跳过、2 失败。修复截止时间与浏览器等待后 4 类 43 项全部通过，含 Edge 双视口。三轮隔离库清理完成，主库指纹未变。本轮未暂存、提交或推送。下一步 M9 私信举报治理与证据保护。M9 证据保护验收前不执行双方删除后的物理清理，预定宽限期 30 天。
+
 ## D61 · M7 系统与业务通知（2026-12-22，隔离验收）
 
 [实施与验收](docs/workflow/tasks/2026-12-22-messaging-m7.md) · [模块入口](docs/modules/messaging.md) · [接口](contracts/messaging.md)。V45 新增版本确认，已接入系统和业务分类、任务资格、重要通知与紧急弹窗。首轮专项 60 项通过。后端全套 526 项，496 通过、20 跳过、10 未通过。修复测试清理和浏览器输入管道后 13 类 121 项全部通过，覆盖原 10 项及新增功能，含 Edge 双视口。前端 402 项、补测 11 项及构建通过，AI 171 通过、12 跳过。三轮隔离库均清理，主库指纹未变。M5～M7 未暂存、提交或推送。下一阶段 M8 偏好，先确认清理宽限期与证据保护边界。
@@ -774,3 +818,13 @@ Python112通过/10条件跳过；workflow97断言；工具18通过/1条件跳过
 每项任务记录目标/边界、分支与基线、完成/进行中/待处理、修改文件、关键决策引用、命令/环境/退出码/结果/日志、未验证项及下一条动作。凭据只记 runtime 文件路径，不记内容。
 测试复用须满足相关源码、传递依赖、迁移、锁文件、配置和环境未变；只检查目标文件时间戳不充分。状态与 Git 冲突时先核对差异，不能据文档覆盖代码。
 多人/多任务并行时本文件只保留活动任务索引，各任务用 docs/workflow/tasks/<task-id>.md 独立记录，避免互相覆盖。此目录按需创建。
+
+## 2026-12-24 私信系统表情 V49
+
+已在现有未提交工作区接入 Emoji、系统表情、个人收藏和后台管理，涉及 messaging 的 StickerController、Stickers、DirectMessageService、DirectMessages、ChatImages、CaseEvidence、撤回清理及前端 DirectThread、StickerPanel、StickerImage、StickerAdmin、路由与导航。迁移、接口、索引、测试与设计已同步。私信开关未变，常用开发库未迁移，未暂存或提交。
+
+[本轮验收记录](docs/workflow/tasks/2026-12-24-messaging-stickers.md)。后端专项 64 通过 2 跳过，迁移 2 通过，桌面和手机浏览器复测 1 通过。前端原 422 项、随后专项 55 项及最终消息 47 项通过，构建通过。AI 171 通过 12 跳过。未跑完整后端、全站 E2E、真实 Redis 或混合负载。首轮主页分享超时和后续阅读 400 的确切成因未完全证实，最终复测未复现。部署前按原流程迁移 V49，并复核私信开关。
+
+## 2026-12-24 15:02 私信表情本地运行修复
+
+覆盖上文“常用开发库未迁移”的运行状态。截图追踪号未在本地日志命中。5177 代理下登录测试账号 GET /api/v1/me/stickers 复现 404 NOT_FOUND。14:16 运行的旧 JAR 仅含 V48，缺 StickerController。已备份开发库和旧包至忽略目录 runtime/sticker-live-20261224145900，使用当前 backend/src 与 pom.xml 重新打包，通过 dev.ps1 重启项目，保持私信启用。15:01 Flyway 在 tcm_stage_one 成功执行 V49。5177/8085/8004 就绪。相同接口 200，四个图片均 200，独立 Edge 页面挂载实际 StickerPanel 验证四图解码和收藏空态，无业务数据写入。首次测试会话退出缺防伪头返回 403，后两次测试会话退出 200。未操作用户会话，未复跑全套测试。

@@ -27,6 +27,7 @@ const relative=computed(()=>{
 const ordinary=computed(()=>props.n.category==='INTERACTION' && (!props.n.priority || props.n.priority==='NORMAL'))
 const actionLabel=computed(()=>{
   const n=props.n
+  if(n.noticeButton)return n.noticeButton
   if(n.commentId)return '查看上下文'
   if(publishedDraftPath(n) || n.kind==='SCIENCE_PUBLISHED' || n.kind==='SCIENCE_RESTORED')return '查看正式版本'
   if(n.kind==='REVIEW_RESULT')return '查看稿件与审核意见'
@@ -77,6 +78,7 @@ async function act(reply:boolean){
       <p v-if="n.actors?.length && n.kind!=='BOOKMARK'" class="notice-people">
         <RouterLink v-for="u in n.actors" :key="u.id" :to="'/users/'+u.id">{{u.nickname}}</RouterLink>
       </p>
+      <img v-if="available && n.noticeImage" :src="'/images/'+n.noticeImage" alt="" style="width:100%;max-height:180px;object-fit:cover">
       <p v-if="n.category!=='INTERACTION' || !available" class="notice-text">{{n.body}}</p>
       <p v-if="n.appealDeadline" class="notice-text">本次处置申诉截止时间 <time :datetime="n.appealDeadline">{{new Date(n.appealDeadline).toLocaleString('zh-CN')}}</time></p>
       <blockquote v-if="available && n.preview">{{n.preview}}</blockquote>

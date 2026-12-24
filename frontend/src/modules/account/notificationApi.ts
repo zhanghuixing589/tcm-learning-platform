@@ -3,11 +3,11 @@ import type { Envelope,Page } from '../../shared/api/types';
 import type {PublicUser} from './personalCenter'
 import type {Comment} from '../community/types'
 export const noticeTabs={ALL:'全部',INTERACTION:'互动',SYSTEM:'系统',BUSINESS:'业务'}
-export const interactionTabs={COMMENTS:'评论与回复',REACTIONS:'赞与收藏',FOLLOWS:'新增关注',MENTIONS:'提及'}
+export const interactionTabs={COMMENTS_MENTIONS:'评论和@',COMMENTS:'评论与回复',REACTIONS:'赞和收藏',FOLLOWS:'新增关注',MENTIONS:'提及'}
 export interface NoticePage extends Page<Notification>{snapshot?:string}
-export interface Preferences {mentionScope:string;disabled:string[];muted:string[]}
+export interface Preferences {lockVersion?:number;mentionScope:string;disabled:string[];muted:string[]}
 export interface Notification {
- appealDeadline?:string;requiresAck?:boolean;announcementVersionId?:string|null;acknowledgedAt?:string|null;correctionOfVersionId?:string|null
+ noticeImage?:string;noticeButton?:string;appealDeadline?:string;requiresAck?:boolean;announcementVersionId?:string|null;acknowledgedAt?:string|null;correctionOfVersionId?:string|null
  category?:string;subcategory?:string;priority?:string;resourceId?:string|null;lastEventAt?:string|null
  dayFollowCount?:number;eventVersion?:string;newCount?:number;activeCount?:number;actor?:PublicUser;actors?:PublicUser[]
  commentId?:string;rootCommentId?:string|null;preview?:string;likes?:Comment['likes'];targetState?:string
@@ -29,7 +29,7 @@ export const notificationApi={
  readAll:async(snapshot:string,category?:string,subcategory?:string)=>api.http.post('/me/notifications/read-all',{snapshot,category,subcategory}),
  hide:async(ids:string[])=>api.http.post('/me/notifications/batch-hide',{ids}),
  preferences:async()=>(await api.http.get<Envelope<Preferences>>('/me/notifications/preferences')).data.data,
- save:async(p:Preferences)=>(await api.http.put<Envelope<Preferences>>('/me/notifications/preferences',{mentionScope:p.mentionScope,disabled:p.disabled})).data.data,
+ save:async(p:Preferences)=>(await api.http.put<Envelope<Preferences>>('/me/notifications/preferences',{mentionScope:p.mentionScope,disabled:p.disabled,lockVersion:p.lockVersion})).data.data,
  mute:async(id:string,active:boolean)=>{
    const path='/me/notifications/mutes/'+id
    return (await (active?api.http.put<Envelope<Preferences>>(path):api.http.delete<Envelope<Preferences>>(path))).data.data

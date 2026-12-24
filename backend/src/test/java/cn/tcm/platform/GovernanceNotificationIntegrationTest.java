@@ -23,6 +23,24 @@ class GovernanceNotificationIntegrationTest {
  long actor(){return sql.insert("INSERT INTO sys_users(username,password_hash,nickname) VALUES(?,'unused','Notification test')","notice_"+UUID.randomUUID());}
  JsonNode call(long actor,MockHttpServletRequestBuilder request,int expected)throws Exception{return json.readTree(mvc.perform(request.with(user(Long.toString(actor)))).andExpect(status().is(expected)).andReturn().getResponse().getContentAsByteArray()).path("data");}
  long notification(long actor,String path){return sql.insert("INSERT INTO user_notifications(user_id,event_key,kind,title,body,relative_path) VALUES(?,?,'TEST','Private result','Recipient only',?)",actor,UUID.randomUUID().toString(),path);}
+ @Test void combinedInteractionFilterPaginatesAndReadsOnlyOwnerSnapshot()throws Exception{
+  long owner=actor(),other=actor();
+  String base="/api/v1/me/notifications",group="COMMENTS_MENTIONS";
+  for(long recipient:new long[]{owner,other}){
+   for(String sub:new String[]{"COMMENTS","MENTIONS","REACTIONS"}){
+    db.update("UPDATE user_notifications SET category='INTERACTION',subcategory=? WHERE id=?",sub,notification(recipient,"/"));
+   }
+  }
+  call(owner,get(base).param("category","SYSTEM").param("subcategory",group),400);
+  var page=call(owner,get(base).param("category","INTERACTION").param("subcategory",group).param("pageSize","1"),200);
+  assertThat(page.path("total").asInt()).isEqualTo(2);
+  assertThat(page.path("items").size()).isOne();
+  db.update("UPDATE user_notifications SET category='INTERACTION',subcategory='COMMENTS' WHERE id=?",notification(owner,"/"));
+  var body=json.writeValueAsBytes(java.util.Map.of("category","INTERACTION","subcategory",group,"snapshot",page.path("snapshot").asText()));
+  for(int i=0;i<2;i++)call(owner,post(base+"/read-all").contentType("application/json").content(body),200);
+  assertThat(db.queryForList("SELECT subcategory FROM user_notifications WHERE user_id=? AND read_at IS NOT NULL",String.class,owner)).containsExactlyInAnyOrder("COMMENTS","MENTIONS");
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM user_notifications WHERE user_id=? AND read_at IS NOT NULL",Integer.class,other)).isZero();
+ }
  @Test void announcementAcknowledgementIsPrivateVersionedAndIndependentOfRead()throws Exception{
   long owner=actor(),other=actor();
   String base="/api/v1/me/notifications";
