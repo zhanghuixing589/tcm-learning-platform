@@ -432,6 +432,9 @@ function groupAt(index: number) {
           >{{ canPublish ? "前往工作空间" : "查看身份与权限"
           }}<AccountIcon name="arrow" :size="16"
         /></RouterLink>
+        <RouterLink v-else-if="externalNavigation && filters.section === 'bookmarks'" class="empty-action" to="/knowledge">
+          去知识中心看看<AccountIcon name="arrow" :size="16" />
+        </RouterLink>
       </div>
       <ul v-else class="content-list">
         <li v-for="(item, index) in items" :key="item.id">

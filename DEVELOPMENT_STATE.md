@@ -1,5 +1,15 @@
 # 开发状态
 
+## 私人个人中心排版（2026-12-28）
+
+main 2d74593f 工作区已完成导航压缩、正文等高、空收藏引导与手机布局。D32 边界不变。恢复时修复 PersonalCenterController 分页参数被注释拆断的问题，保留既有注释与文档。前端 424 项和构建通过，隔离浏览器 2 项通过，恢复后后端编译与 5177 六档布局复测通过。通用 QA 指纹读取报 UnicodeDecodeError，未完成 PersonalCenterIntegrationTest，未重跑全栈。未提交推送。[修改清单、命令与验收](docs/workflow/tasks/2026-12-28-account-layout.md)。下一步按实际使用反馈微调，后续另查 QA 指纹编码。
+
+## 项目文档同步（2026-12-25）
+
+按 2d74593f 核对 README、docs/01–05、08，补齐全站搜索、科普、治理、检索问答、消息中心和 V49 表情。仅修改文档。V1–V49 文件连续，迁移测试预期 173 张业务表，未查询或迁移实际库。已核对文档本地链接、README 页面路由、增量映射表名及 V38–V49 新增 34 表。
+
+test-changed.ps1 -PlanOnly 包含原有个人中心与 DESIGN.md 改动，前端回归留给对应改动验证。本轮未启动服务或重跑业务测试。下次变更迁移或功能开关时同步 README、架构与迁移索引。
+
 ## 消息设置（2026-12-24）
 
 DirectInbox、DirectSettings、messages.css、notices.css、CasesPanel 共用消息中心布局及标签样式。scripts/test-changed.ps1 -PlanOnly 后 npm.cmd --prefix frontend run build 通过，npm.cmd --prefix frontend run test -- src/modules/messaging src/modules/account src/app/PortalLayout.test.ts src/router/access.test.ts src/shared/api/client.test.ts --maxWorkers=2 --minWorkers=1 共 180 项通过。保存提示优化后复跑 DirectView.test.ts 26 项通过。Edge 1440/320 模拟草稿开关、每日免打扰及黑名单通过，未实际改写测试账号。frontend/e2e/messaging-m2.cjs 已同步路径且 node --check 通过，未跑完整 E2E。日志 runtime/settings-ui-*.log、runtime/settings-final-*.log。可在 /messages/settings 复核。

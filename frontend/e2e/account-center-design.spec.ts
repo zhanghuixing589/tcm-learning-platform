@@ -48,3 +48,41 @@ test("private management and public profile share existing functions without lea
   writeFileSync(output+'/browser-summary.json',JSON.stringify({viewports,pageErrors:errors,adminRoleBoundaryChecked,privateAnonymousRejections:5,anonymousPageRedirects:3,otherUserPrivateRoutesRejected:4,checks:['private default','no duplicated public display','all private columns','unsaved profile query guard','legacy redirects','public/private pointers','5-item avatar menu','independent placeholders'],mutations:'none; unsaved edit discarded'},null,2));
  }finally{await context.close();}
 });
+
+test('compact account navigation and empty bookmarks fit desktop and mobile',async({page,baseURL})=>{
+  const origin=new URL(baseURL!).origin
+  expect(['127.0.0.1','localhost']).toContain(new URL(origin).hostname)
+  const accounts=JSON.parse(readFileSync('../runtime/manual-test-accounts.json','utf8').replace(/^\uFEFF/,''))
+  const {username,password}=accounts.find((a:{role:string})=>a.role==='LEARNER')
+  const login=await page.request.post('/api/v1/auth/login',{data:{username,password}})
+  expect(login.ok()).toBe(true)
+  try {
+    await page.route('**/api/v1/me/bookmarks**',route=>route.fulfill({
+      json:{code:'OK',data:{items:[],total:0,page:1,pageSize:20}}
+    }))
+    await page.goto('/account')
+    await expect(page.getByRole('link',{name:'去知识中心看看'})).toHaveAttribute('href','/knowledge')
+    for (const width of [1440, 1280, 1024, 768, 390, 320]) {
+      await page.setViewportSize({width, height:width===1440 ? 900 : 768});
+      const layout=await page.locator('.account-center-page').evaluate(root=>{
+        const nav=root.querySelector('.account-center-nav')!.getBoundingClientRect();
+        const content=root.querySelector('.account-library')!.getBoundingClientRect();
+        const tabs=root.querySelector('.account-center-tabs')!;
+        return {navHeight:nav.height,bodyHeight:content.height,overflow:tabs.scrollWidth-tabs.clientWidth};
+      });
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+      expect(layout.overflow).toBeLessThanOrEqual(1);
+      if(width>=768){
+        expect(layout.navHeight).toBeLessThan(680);
+        expect(layout.bodyHeight).toBeGreaterThanOrEqual(layout.navHeight-1);
+      }
+    }
+    const more=page.getByRole('button',{name:'更多管理入口'})
+    await more.click()
+    await page.getByRole('link',{name:'隐私设置',exact:true}).click()
+    await expect(page.getByRole('heading',{name:'隐私设置'})).toBeVisible()
+    await expect(more).toHaveAttribute('aria-expanded','false')
+  } finally {
+    await page.request.post('/api/v1/auth/logout',{headers:{Origin:origin,'X-CSRF-Token':'1'}})
+  }
+})

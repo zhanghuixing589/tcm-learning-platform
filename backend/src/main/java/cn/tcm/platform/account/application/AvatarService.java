@@ -13,18 +13,19 @@ import java.awt.image.BufferedImage;
 import java.io.*;
 import java.nio.file.*;
 import java.util.*;
-
+/*个人中心模块--头像管理*/
 @Service
 public class AvatarService {
     private static final org.slf4j.Logger LOG=org.slf4j.LoggerFactory.getLogger(AvatarService.class);
-    private static final long MAX_BYTES=2*1024*1024;
-    private static final String OWNED_FILE="[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\\.png";
+    private static final long MAX_BYTES=2*1024*1024; //2MB
+    private static final String OWNED_FILE="[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\\.png";//验证文件名是否符合系统生成的 UUID 图片文件格式
     private final JdbcTemplate db;
     private final Path root;
+    //Path.of()-将字符串转换为 Path 对象，toAbsolutePath()-将 Path 转换为绝对路径，normalize()-规范化 Path（去掉冗余）
     public AvatarService(JdbcTemplate db,@Value("${tcm.storage.avatar-directory:${java.io.tmpdir}/tcm-platform-avatars}") String directory) {this.db=db;this.root=Path.of(directory).toAbsolutePath().normalize();}
     @Transactional public Map<String,String> upload(long user,MultipartFile file) {
         if(file.isEmpty()||file.getSize()>MAX_BYTES)throw ApiException.invalid("头像须为2MB以内的PNG或JPEG图片");
-        Path target=null;boolean fileCreated=false,cleanupScheduled=false;
+        Path target=null;boolean fileCreated=false,cleanupScheduled=false;//目标路径，文件是否创建，清理是否调度
         try(var input=ImageIO.createImageInputStream(new ByteArrayInputStream(file.getBytes()))) {
             var readers=ImageIO.getImageReaders(input);
             if(!readers.hasNext())throw ApiException.invalid("无法识别图片");

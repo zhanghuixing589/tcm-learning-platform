@@ -10,7 +10,7 @@ import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 @Order(Ordered.HIGHEST_PRECEDENCE)
-// Size failures can happen before Spring resolves a controller, so this handler must be global.
+// 当用户在 /api/v1/me/avatar 接口上传头像失败（比如文件过大）时，专门给前端返回一条“请选择2MB以内的PNG或JPEG头像”的友好提示。
 @RestControllerAdvice
 public class AvatarExceptionHandler {
     @ExceptionHandler({MultipartException.class,MissingServletRequestPartException.class})

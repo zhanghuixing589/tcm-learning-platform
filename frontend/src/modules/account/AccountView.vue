@@ -29,9 +29,22 @@ const tabs: { key: LibrarySection; icon: string }[] = [
   { key: "publications", icon: "pen" }, { key: "likes", icon: "heart" },
 ];
 const groups = [
-  { label: "兴趣管理", items: [{ key: "circles", label: "我的圈子", icon: "users" }] },
-  { label: "身份与权限", items: [{ key: "qualification", label: "贡献资格", icon: "check" }] },
-  { label: "账号设置", items: [{ key: "profile", label: "个人资料", icon: "users" }, { key: "security", label: "账号安全", icon: "settings" }, { key: "privacy", label: "隐私设置", icon: "file" }] },
+  { label: "社区事务", items: [
+    { label: "我的圈子", to: location("circles") },
+    { label: "我的举报", to: "/account/reports" },
+    { label: "我的提交检查", to: "/account/community/risks" },
+    { label: "我的社区案件", to: "/account/community/cases" },
+  ] },
+  { label: "账号管理", items: [
+    { label: "个人资料", to: location("profile") },
+    { label: "贡献资格", to: location("qualification") },
+    { label: "账号安全", to: location("security") },
+    { label: "隐私设置", to: location("privacy") },
+  ] },
+  { label: "独立学习空间", items: [
+    { label: "个人知识库", to: "/personal-library" },
+    { label: "学习与测验", to: "/learning" },
+  ] },
 ];
 const canPublish = computed(() => session.user?.permissions.includes("community:article:submit") || false);
 function location(section: string) { return { path: "/account", query: { section: section === "bookmarks" ? undefined : section } }; }
@@ -67,21 +80,18 @@ watch(() => [route.fullPath, session.user?.id], () => {
           :aria-controls="privateLists.includes(active) ? 'library-panel' : undefined" :tabindex="active === tab.key || (!tabs.some(t => t.key === active) && index === 0) ? 0 : -1"
           @click="select(tab.key)" @keydown="moveTab($event, index)"><AccountIcon :name="tab.icon" :size="17" />{{ sectionLabels[tab.key] }}</button>
       </div>
-      <nav v-if="session.user?.permissions.includes('qa:ask')" class="account-nav-group" aria-label="我的问答">
+      <nav v-if="session.user?.permissions.includes('qa:ask')" class="account-saved" aria-label="我的问答">
         <RouterLink to="/qa?view=saved"><AccountIcon name="message" :size="17" />已保存回答</RouterLink>
       </nav>
       <button class="account-more-toggle" type="button" :aria-expanded="moreOpen" aria-controls="account-more-menu" @click="moreOpen = !moreOpen"><AccountIcon name="menu" :size="17" />更多管理入口</button>
       <div id="account-more-menu" class="account-center-tools" :class="{ 'is-open': moreOpen }">
-        <nav class="account-nav-group" aria-label="社区事务">
-          <p>社区事务</p>
-          <RouterLink to="/account/reports"><AccountIcon name="file" :size="17" />我的举报</RouterLink>
-          <RouterLink to="/account/community/risks"><AccountIcon name="check" :size="17" />我的提交检查</RouterLink>
-          <RouterLink to="/account/community/cases"><AccountIcon name="message" :size="17" />我的社区案件</RouterLink>
+        <nav v-for="group in groups" :key="group.label" class="account-nav-group" :aria-label="group.label">
+          <p>{{ group.label }}</p>
+          <RouterLink v-for="item in group.items" :key="item.label" :to="item.to"
+            :aria-current="typeof item.to !== 'string' && active === item.to.query.section ? 'page' : undefined">
+            {{ item.label }}
+          </RouterLink>
         </nav>
-        <nav v-for="group in groups" :key="group.label" class="account-nav-group" :aria-label="group.label"><p>{{ group.label }}</p>
-          <RouterLink v-for="item in group.items" :key="item.key" :to="location(item.key)" :aria-current="active === item.key ? 'page' : undefined"><AccountIcon :name="item.icon" :size="17" />{{ item.label }}</RouterLink>
-        </nav>
-        <nav class="account-nav-group" aria-label="独立学习空间"><p>独立学习空间</p><RouterLink to="/personal-library"><AccountIcon name="book" :size="17" />个人知识库</RouterLink><RouterLink to="/learning"><AccountIcon name="calendar" :size="17" />学习与测验</RouterLink></nav>
       </div>
     </aside>
     <div class="account-center-body">

@@ -58,7 +58,7 @@ it("groups personal cases and gates saved answers by the active permission", asy
   const { wrapper, session } = await setup();
   const group = wrapper.get('nav[aria-label="社区事务"]');
   expect(group.findAll("a").map(a => a.attributes("href"))).toEqual([
-    "/account/reports", "/account/community/risks", "/account/community/cases",
+    "/account?section=circles", "/account/reports", "/account/community/risks", "/account/community/cases",
   ]);
   const saved = 'a[href="/qa?view=saved"]';
   expect(wrapper.find(saved).exists()).toBe(false);
