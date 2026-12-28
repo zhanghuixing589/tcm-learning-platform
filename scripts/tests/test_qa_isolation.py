@@ -55,6 +55,46 @@ class IsolationPolicyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             m.schema_absent(None, {}, 'tcm_stage_one')
 
+    def test_binary_snapshot_is_lossless_and_text_queries_stay_strict(self):
+        from unittest.mock import patch
+        m = self.policy()
+        binary = Path('mysql-bin')
+        state = {'memory': 'fixture'}
+        blob = b'\x89\xff\x00\xc0\r\n\t'
+
+        def mysql(command, *, input, **kwargs):
+            if b'information_schema.tables' in input:
+                self.assertNotIn('--binary-as-hex', command)
+                output = b'attachments\r\n'
+            elif b'CONSISTENT SNAPSHOT' in input:
+                field = b'0x' + blob.hex().upper().encode() if '--binary-as-hex' in command else blob
+                output = b'marker1marker\r\n1\t' + field + '\t中文\u2028正文\r\n'.encode()
+            else:
+                self.assertNotIn('--binary-as-hex', command)
+                output = blob
+            return m.subprocess.CompletedProcess(command, 0, stdout=output)
+
+        with patch.object(m.subprocess, 'run', side_effect=mysql), patch.object(m.secrets, 'token_hex', return_value='marker'):
+            with self.assertRaises(UnicodeDecodeError):
+                m.sql(binary, state, 'SELECT binary_fixture')
+            original = m.main_fingerprint(binary, state)
+            self.assertEqual(original, m.main_fingerprint(binary, state))
+            blob = b'\x89\xfe\x00\xc0\r\n\t'
+            self.assertNotEqual(original, m.main_fingerprint(binary, state))
+
+    def test_batch_fingerprint_sorts_rows_without_splitting_unicode_text(self):
+        from unittest.mock import Mock, patch
+        m = self.policy()
+
+        def digest(body):
+            m.sql = Mock(side_effect=['a', 'marker2marker\r\n' + body])
+            return m.main_fingerprint(None, {})
+
+        with patch.object(m.secrets, 'token_hex', return_value='marker'):
+            first = digest('z\u2028a\r\nb')
+            self.assertEqual(first, digest('b\nz\u2028a'))
+            self.assertNotEqual(first, digest('z\r\nb\u2028a'))
+
     def test_child_uses_restricted_identity_and_explicit_schema(self):
         m = self.policy()
         env = m.child_environment({}, 12345, 'qa_q0_'+'b'*32, 'qa_test', 'secret')

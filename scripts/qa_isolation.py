@@ -67,16 +67,21 @@ def main_fingerprint(binary, state):
         commands.append(f"SELECT CONCAT('{marker}',COUNT(*),'{marker}') FROM tcm_stage_one.`{table}`;")
         commands.append(f"SELECT * FROM tcm_stage_one.`{table}`;")
     commands.append("COMMIT;")
-    parts = sql(binary, state, ''.join(commands)).split(marker)
+    # BLOBs and binary digests are not UTF-8. Let mysql encode only binary
+    # columns losslessly before decoding its batch output as text.
+    parts = sql(binary, state, ''.join(commands), binary_as_hex=True).split(marker)
     if len(parts) != 1 + len(tables)*2 or parts[0]:
         raise RuntimeError('Incomplete main fingerprint')
     digests = []
     for i, table in enumerate(tables):
         count, body = parts[2*i+1:2*i+3]
-        if not count.isdecimal() or len(body.strip().split('\n') if body.strip() else []) != int(count):
+        # Only the batch line terminator separates records. Unicode separators
+        # inside ordinary text (e.g. U+2028) belong to the original field.
+        data = body.replace('\r\n', '\n').strip('\n')
+        rows = data.split('\n') if data else []
+        if not count.isdecimal() or len(rows) != int(count):
             raise RuntimeError('Inconsistent main fingerprint row count')
         # Preserve the historical sorted-row SHA algorithm. Never persist source data.
-        rows = body.strip().splitlines()
         digests.append((table, hashlib.sha256('\n'.join(sorted(rows)).encode()).hexdigest()))
     return hashlib.sha256(json.dumps(digests).encode()).hexdigest()
 

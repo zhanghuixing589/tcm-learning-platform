@@ -46,10 +46,12 @@ def launch(binary, state):
     raise TimeoutError("Isolated MySQL startup timed out")
 
 
-def sql(binary, state, statement):
+def sql(binary, state, statement, *, binary_as_hex=False):
     command = [str(binary / "mysql.exe"), "--no-defaults", "--protocol=MEMORY", "--host=localhost",
                "--shared-memory-base-name=" + state["memory"], "--user=root", "--password=",
                "--default-character-set=utf8mb4", "--batch", "--skip-column-names"]
+    if binary_as_hex:
+        command.append("--binary-as-hex")
     result = subprocess.run(command, input=statement.encode(), capture_output=True, creationflags=FLAGS, timeout=30)
     if result.returncode:
         raise RuntimeError(result.stderr.decode(errors="replace"))
