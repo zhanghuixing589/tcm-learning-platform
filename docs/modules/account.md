@@ -1,5 +1,11 @@
 # 个人中心与既有文章
 
+2026-12-28 门户首页 HomeContent 通过 useHomeFeed 接入[文章与讨论推荐](recommendation.md)。个人菜单与知识区不变。
+
+
+2026-12-28 更新。/learning 现为[阅读自测](learning.md)本人记录和按权题库，取代旧占位说明。
+
+
 ## D61 / M7
 
 通知页支持系统和业务子分类，重要标识、申诉截止时间及公告确认。工作任务按当前权限显示，服务端重新鉴权。入口仍兼容 /account/notifications。 见[消息契约](../../contracts/messaging.md)。

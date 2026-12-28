@@ -54,7 +54,15 @@ Assert ((New-TestPlan @('messaging')).backend -contains '*') 'messaging supports
 $plan = New-TestPlan @('community')
 Assert ($plan.missingCoverage.Count -eq 0 -and $plan.backend -contains '*' -and $plan.frontend -contains '*' -and $plan.ai.Count -gt 0) 'implemented community retains full-layer safety coverage'
 $plan = New-TestPlan @('learning')
-Assert ($plan.missingCoverage.Count -eq 1 -and $plan.backend -contains '*') 'planned module cannot masquerade as covered'
+Assert ($plan.backend -contains 'ReadingQuizIntegrationTest' -and $plan.frontend -contains 'src/modules/learning') 'reading quiz coverage'
+$plan = New-TestPlan @('recommendation')
+Assert ($plan.missingCoverage.Count -eq 0 -and $plan.backend -contains 'HomeRecommendationIntegrationTest' -and $plan.frontend -contains 'src/modules/account') 'home recommendation and community consumers'
+$oldLiveSetting=$env:TCM_HOME_LEARNING_BROWSER
+try {
+    $env:TCM_HOME_LEARNING_BROWSER='1'
+    $livePlan=New-TestPlan @('learning','recommendation')
+    Assert ($livePlan.backend -contains 'HomeLearningBrowserTest') 'opt-in home and learning live browser coverage'
+} finally { $env:TCM_HOME_LEARNING_BROWSER=$oldLiveSetting }
 $plan = New-TestPlan @('account')
 Assert ($plan.backend -contains 'DirectMessageIntegrationTest' -and $plan.backend -contains 'MessagingMigrationTest' -and $plan.frontend -contains 'src/modules/messaging' -and $plan.frontend -contains 'src/app/PortalLayout.test.ts') 'shared interaction producers retain messaging and notification consumers'
 Assert ($plan.backend -contains 'CommunityWorkflowIntegrationTest' -and $plan.backend -contains 'CommunityArticleIntegrationTest' -and $plan.backend -contains 'CommunityConcurrencyTest' -and $plan.backend -contains 'CommunityWriteGuardIntegrationTest') 'personal resource capabilities retain indirect community permission consumers'

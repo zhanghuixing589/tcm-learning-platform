@@ -2,9 +2,8 @@
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useSessionStore } from "../../shared/stores/session";
 import { stageApi, typeLabels, type KnowledgeType, type KnowledgeSummary } from "../knowledge/api";
-import { communityApi } from "../community/api";
-import type { Post } from "../community/types";
-import { communityExcerpt } from "../community/reading";
+import type { Pick } from "./homeRecommendations";
+import { useHomeFeed } from "./useHomeFeed";
 import UserAvatar from "./UserAvatar.vue";
 import { latestRequest } from "./personalCenter";
 import ContentGlyph from "../../app/ui/ContentGlyph.vue";
@@ -13,15 +12,17 @@ import { buildHomeCovers } from './homeCovers';
 const session = useSessionStore();
 const selectedType = ref<KnowledgeType | "">("");
 const filters: {value: KnowledgeType | ""; label: string}[] = [{value: "", label: "全部"}, {value: "HERB", label: "中药材"}, {value: "FORMULA", label: "方剂"}, {value: "CONCEPT", label: "中医概念"}];
-const knowledge = ref<KnowledgeSummary[]>([]), posts = ref<Post[]>([]);
+const knowledge = ref<KnowledgeSummary[]>([]);
 const covers = computed(() => buildHomeCovers(knowledge.value));
-const postPreviews = computed(() => posts.value.map(post => ({
-  ...post,
-  excerpt: communityExcerpt(post.summary || "", post.sourceFormat),
-})));
-const knowledgePending = ref(false), communityPending = ref(false);
-const knowledgeError = ref(false), communityError = ref(false);
-const knowledgeRequests = latestRequest(), communityRequests = latestRequest();
+const { mode, posts, previews:postPreviews, pending:communityPending, failed:communityError,
+  fallback, notice, busy, hidden, vImpression, load:loadCommunity, act } = useHomeFeed();
+const knowledgePending = ref(false), knowledgeError = ref(false);
+const knowledgeRequests = latestRequest();
+function openPost(event:MouseEvent,pick:Pick|undefined,navigate:()=>unknown) {
+  if(!pick || event.button!==0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)return;
+  event.preventDefault();
+  void act(pick,"clicks",navigate);
+}
 async function loadKnowledge() {
   const ticket = knowledgeRequests.begin();
   knowledge.value = []; knowledgeError.value = false;
@@ -36,23 +37,9 @@ async function loadKnowledge() {
     if (knowledgeRequests.isCurrent(ticket)) knowledgePending.value = false;
   }
 }
-async function loadCommunity() {
-  const ticket = communityRequests.begin();
-  posts.value = []; communityError.value = false;
-  communityPending.value = !!session.user;
-  if (!session.user) return;
-  try {
-    const result = await communityApi.posts({ page: 1, sort: "NEWEST" });
-    if (communityRequests.isCurrent(ticket)) posts.value = result.items.slice(0, 2);
-  } catch {
-    if (communityRequests.isCurrent(ticket)) communityError.value = true;
-  } finally {
-    if (communityRequests.isCurrent(ticket)) communityPending.value = false;
-  }
-}
 watch(selectedType, () => { void loadKnowledge(); });
-watch(() => session.user?.id, () => { void loadKnowledge(); void loadCommunity(); }, { immediate: true });
-onBeforeUnmount(() => { knowledgeRequests.invalidate(); communityRequests.invalidate(); });
+watch(() => session.user?.id, () => { void loadKnowledge(); }, { immediate: true });
+onBeforeUnmount(() => { knowledgeRequests.invalidate(); });
 </script>
 <template>
   <div class="home-dashboard"><section class="home-discover" aria-labelledby="discover-title">
@@ -74,17 +61,31 @@ onBeforeUnmount(() => { knowledgeRequests.invalidate(); communityRequests.invali
         </div>
       </section>
       <section class="discovery-community" aria-labelledby="community-preview-title" :aria-busy="communityPending">
-        <h3 id="community-preview-title" class="column-heading">社区动态 <RouterLink to="/community">浏览社区 →</RouterLink></h3>
+        <div class="column-heading home-feed-heading">
+          <h3 id="community-preview-title">社区动态</h3>
+          <div role="group" aria-label="社区内容排序">
+            <button :aria-pressed="mode==='recommend'" @click="loadCommunity('recommend')">为你推荐</button>
+            <button :aria-pressed="mode==='latest'" @click="loadCommunity('latest')">最新</button>
+          </div>
+          <RouterLink to="/community">浏览社区 →</RouterLink>
+        </div>
+        <p v-if="fallback && !communityError" class="feed-hint" role="status">推荐暂不可用，先看看最新动态。</p>
+        <p v-if="hidden" class="feed-hint" role="status">已从推荐中隐藏这篇内容。<button :disabled="busy || communityPending" @click="act(hidden,'restore')">撤销</button></p>
+        <p v-if="notice" class="feed-hint" role="alert">{{ notice }} <button @click="loadCommunity()">重新加载</button></p>
         <p v-if="communityPending" class="home-content-state" role="status">正在加载社区新声…</p>
-        <div v-else-if="communityError" class="home-content-state"><p role="alert">社区内容暂未加载，请稍后重试。</p><button class="text-button" @click="loadCommunity">重新加载社区</button><RouterLink to="/community">前往科普社区 →</RouterLink></div>
-        <div v-else-if="!posts.length" class="home-content-state"><p>还没有公开内容，来分享你的学习发现。</p><RouterLink to="/community">走进科普社区 →</RouterLink></div>
+        <div v-else-if="communityError" class="home-content-state"><p role="alert">社区内容暂未加载，请稍后重试。</p><button class="text-button" @click="loadCommunity()">重新加载社区</button><RouterLink to="/community">前往科普社区 →</RouterLink></div>
+        <div v-else-if="!posts.length" class="home-content-state"><p>{{mode==='recommend'?'暂时没有合适的推荐。':'还没有公开内容，来分享你的学习发现。'}}</p><RouterLink to="/community">走进科普社区 →</RouterLink></div>
         <div v-else class="home-community-list">
-          <article v-for="post in postPreviews" :key="post.id">
+          <article v-for="post in postPreviews" :key="post.pick?.id ? 'pick-'+post.pick.id : post.id" v-impression="post.pick">
             <small>{{ post.section.name }} · {{ post.resourceType === 'ARTICLE' ? '科普文章' : '讨论' }}</small>
-            <h3><RouterLink :to="'/community/posts/' + post.id">{{ post.title }}</RouterLink></h3>
+            <h3><RouterLink :to="'/community/posts/' + post.id" @click.capture="openPost($event,post.pick,()=>$router.push('/community/posts/' + post.id))">{{ post.title }}</RouterLink></h3>
             <p v-if="post.excerpt" class="home-post-summary">{{ post.excerpt }}</p>
             <RouterLink class="home-post-author" :to="'/users/' + post.owner.id"><UserAvatar :nickname="post.owner.nickname" :url="post.owner.avatarUrl" />{{ post.owner.nickname }}</RouterLink>
-            <p class="home-post-stats"><RouterLink :to="'/community/posts/' + post.id + '#community-comments-' + post.id">{{ post.commentCount }} 条评论</RouterLink><span>{{ post.likeCount }} 个赞</span><span v-if="post.resourceType === 'ARTICLE'">{{ post.bookmarkCount }} 人收藏</span></p>
+            <p class="home-post-stats"><RouterLink :to="'/community/posts/' + post.id + '#community-comments-' + post.id" @click.capture="openPost($event,post.pick,()=>$router.push('/community/posts/' + post.id + '#community-comments-' + post.id))">{{ post.commentCount }} 条评论</RouterLink><span>{{ post.likeCount }} 个赞</span><span v-if="post.resourceType === 'ARTICLE'">{{ post.bookmarkCount }} 人收藏</span></p>
+            <div v-if="post.pick" class="feed-hint feed-reason">
+              <span>{{post.pick.reason}}</span>
+              <button :disabled="busy" :aria-label="'不感兴趣：'+post.title" @click="act(post.pick,'feedback')">不感兴趣</button>
+            </div>
           </article>
         </div>
       </section>

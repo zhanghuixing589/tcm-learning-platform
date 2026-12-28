@@ -1,5 +1,33 @@
 # 开发状态
 
+## 阅读自测、首页推荐真实联调及开发库迁移（2026-12-28）
+
+main / df3702e8 未提交。拆分题目审核锁定与专业范围查询，增加授权过期和真实浏览器回归，修正手机题型换行。最终隔离后端 26 项、前端 16 项、工作流 116 断言及构建通过。开发库已备份并从 V49 升至 V50，173 张业务表行数一致。开发站已重启，入口 http://127.0.0.1:5177 。未导入验收数据，后续待正式内容发布再走查。下方未重启说明为历史状态。详见[联合验收记录](docs/workflow/tasks/2026-12-28-home-learning-live.md)。
+
+## 首页文章与讨论推荐（2026-12-28）
+
+main / df3702e8，按 DECISIONS 在门户首页社区动态接入文章和讨论混排、推荐理由、最新切换、不感兴趣与撤销。保留知识区，无新增页面、迁移或主站重启。修改 recommendation、HomeContent 与首页样式、测试策略和文档，保留上一轮自测和 QA 改动。[实施记录与日志](docs/workflow/tasks/2026-12-28-home-recommendations.md)。
+
+后端隔离回归 88 项，调整同日排序后推荐复测 7 项，去重 89 项通过，两次主库指纹一致且临时库已清理。前端初跑 3 项超时，降低并发复测 87 文件 428 项全部通过，构建通过。Edge 合成接口 1366/390 两项通过，工作流自检 115 断言通过。未跑全量 Java、AI、真实多人联调或推荐效果实验。下次具备正式公开内容后验证实际排序与反馈，再按计划推进集成验收。
+
+
+## 阅读自测与独立题库（2026-12-28）
+
+main / df3702e8。按 DECISIONS 的阅读后自测范围完成 [learning](docs/modules/learning.md) 和 [接口](contracts/reading-quiz.md)。新增后端 learning 三类、V50、ReadingQuizIntegrationTest、前端 modules/learning 和 reading-quiz.spec.ts。联动知识详情、个人入口、路由、迁移断言、测试策略与文档。保留原有 QA 隔离脚本和文档改动。没有部署或录入医学题目。
+
+- ./scripts/test-changed.ps1 -PlanOnly 预览，./scripts/tests/workflow.Tests.ps1 115 断言通过。首轮隔离专项暴露 Spring 代理字段访问问题，已改方法调用。./scripts/test-qa-isolated.ps1 -Changed（runtime/workflow/20261228-094358-925-28446c10）后端 554 项，531 通过、22 跳过、1 失败。重复交卷的 selected 数组在 Java 中按引用比较，改为列表后 ./scripts/test-qa-isolated.ps1 -TestPattern ReadingQuizIntegrationTest 6/6 通过，见 runtime/rq-retest.log。未重跑整套，后端合并去重 532 通过、22 跳过（私信、运行运维、Redis、真实模型和浏览器等）。
+- 首次完整回归清理成功但主库指纹变化。只读核对该时段有登录、刷新记录和科普阅读进度更新，无法归因于特定写入方。主库 V49，题目和作答均 0，未回滚。专项复测主库指纹一致、清理成功。回执 runtime/qa-q0/qa_q0_{34305fd8184e45aa82e7e85e871c9710,f3fda0f09e744166b3e91103eaad5017}-isolation.json。
+- ./scripts/test-module.ps1 -Module all -Layer frontend,ai（runtime/workflow/20261228-102555-324-be90286a）前端 87 文件 426 项、构建通过，AI 171 通过 12 跳过。Edge playwright test reading-quiz.spec.ts 两项通过（1366/390，合成接口，runtime/rq-edge-final.log）。未做真实多人浏览器联调或并发交卷压测。
+- 开发站未重启。下次启动使用新后端迁移到 V50，再从已确认专业审核范围的正式知识进入出题、异人审核及读者自测。后续主线为推荐。
+
+
+## QA 隔离指纹与个人中心后端补验（2026-12-28）
+
+已解除下方个人中心排版验收的 UnicodeDecodeError 阻塞。单查 4 张 SYSTEM 图片可复现 mysql 批处理输出的二进制列解码错误，修复后逐张还原与数据库 SHA-256 一致。scripts/dev_mysql.py 提供可选 --binary-as-hex，scripts/qa_isolation.py 只为主库快照启用，按批处理换行拆行。保留严格解码、只读一致性快照、行数校验和受限身份。新增 scripts/tests/test_qa_isolation.py 回归，说明见 docs/workflow/README.md。
+
+- ./scripts/test-qa-isolated.ps1 -TestPattern PersonalCenterIntegrationTest 通过 27 项，失败、错误、跳过均为 0，临时库迁移至 V49。runtime/center-qa-fixed.log 和 runtime/qa-q0/qa_q0_d98ac32fd84141fc8f63c3ccc9e85b01-isolation.json 证实退出码 0、主库前后指纹一致、临时库与账号清理成功。
+- ai-service/.venv/Scripts/python.exe -m unittest discover -s scripts/tests -p 'test_qa_*.py' 通过 27 项，真实 Redis 条件用例跳过 1 项（runtime/center-qa-tools.log）。./scripts/tests/workflow.Tests.ps1 通过 114 个断言（runtime/center-qa-workflow.log）。test-changed.ps1 -PlanOnly 对公共测试工具选择全栈，本轮按请求执行专项，未跑全栈。后续可沿用原隔离入口，旧版二进制表指纹不宜跨版本比较。
+
 ## 私人个人中心排版（2026-12-28）
 
 main 2d74593f 工作区已完成导航压缩、正文等高、空收藏引导与手机布局。D32 边界不变。恢复时修复 PersonalCenterController 分页参数被注释拆断的问题，保留既有注释与文档。前端 424 项和构建通过，隔离浏览器 2 项通过，恢复后后端编译与 5177 六档布局复测通过。通用 QA 指纹读取报 UnicodeDecodeError，未完成 PersonalCenterIntegrationTest，未重跑全栈。未提交推送。[修改清单、命令与验收](docs/workflow/tasks/2026-12-28-account-layout.md)。下一步按实际使用反馈微调，后续另查 QA 指纹编码。

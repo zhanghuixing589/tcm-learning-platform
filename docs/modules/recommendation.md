@@ -1,15 +1,21 @@
-# 个性化推荐
+# 首页文章与讨论推荐
 
-状态：待实现；recommendation 目录为空包，无专属前端和专项测试。依据：docs/05 第六阶段、docs/04 对应功能、contracts 推荐路由及 docs/03 相关规则。
+2026-12-28 用户确认仅在门户首页提供推荐。登录后复用“社区动态”的两个预览位，默认“为你推荐”，可切换“最新”。知识、阅读自测、科普书籍与资料、社区内部频道不接此排序。没有新增页面、权限或迁移。[接口](../../contracts/home-recommendations.md)。
 
-## 既有数据和计划流程
+## 候选与排序
 
-user_tag_preferences、user_interest_scores 保存偏好/画像；recommendation_strategies、recommendation_requests、recommendation_items 保存策略与推荐结果；recommendation_feedback、behavior_events 保存反馈和事件。
+HomeRecommendations 调用 PublishedResourceAccess 的公开条件与社区仓储，限定 ARTICLE、POST，排除本人发布、双向拉黑及本人隐藏内容。只认有效作者和当前公开版本，继续应用社区治理限制。旧批次回放、查看历史、首曝、点击与反馈都重新检查版本和访问范围。
 
-计划为行为收集 → 画像更新 → 推荐请求及结果快照 → 真实可见曝光 → 点击/反馈归因。`/recommendations`、`/recommendation-items/{id}/exposures` 和 clicks 当前仅为设计契约。推荐过滤需尊重公共内容与来源有效性，不因存在资源 ID 就推荐不可见内容。
+首页按请求重算近 30 天画像。每个账号和资源最多各计一次阅读、点赞、收藏，默认分值为 1、2、3。读取 user_resource_history、resource_likes、resource_bookmarks，忽略已取消关系、失效账户与作者本人。不采集私信、提问或医疗信息。社区话题与知识标签不同，首版不写 user_tag_preferences 和 user_interest_scores。
 
-## 约束与后续验证
+HomeRanking 将本人分区分与最强同话题分的两倍相加，排除条目自身贡献。热度用其他有效用户的互动分取 log1p。两者分别按本批最大值归一，时间分为 1 / (1 + 发布天数 / 7)。DISCOVER 首次使用现有表建立 v1 配置，默认兴趣、热度、时效为 60、30、10，缺失通道剔除后重算分母。无兴趣时热度与时间兜底，全无信号时按实际发布时间排序，同分保留发布时间顺序。近期未互动优先，同一优先级的第二条尽量更换作者。无候选显示真实空态，推荐失败切回带说明的最新列表。
 
-曝光必须实际可见，点击校验归属并幂等；策略/结果记录应支持解释和复核，不能只输出无依据分值。新用户/缺少行为时的具体策略需按既有方案实施并注明确认状态，不在本工作流中新增算法承诺。
+## 反馈与验证
 
-实施后补接口、页面、权限/归属、重复事件、无效资源过滤及冷启动测试，并同步 MODULE_INDEX 和 Test-Policy。当前 `test-module -Module recommendation` 只回归基线并提示专项缺口，不代表推荐质量或完整性已验证。
+HomeContent 通过 useHomeFeed 忽略切换账号、切换排序和卸载后的旧响应。前台卡片达到 50% 可见时确认曝光。点击标题、评论或明确反馈时先完成曝光确认。请求快照不等于曝光，按本人和推荐项记录首曝、首击。点击事件键由推荐项派生，自然阅读只通过原详情记录计分。隐藏后可撤销，最新列表不受个人反馈影响。
+
+HomeRecommendationIntegrationTest 验证真实 SQL 与归属、幂等、失效、冷热启动和撤销。HomeContent.test.ts 验证异步与降级，frontend/e2e/home-recommendations.spec.ts 以合成响应验证页面。metrics 仅供描述性统计，未做真实用户效果比较。当前按请求读取全部合格候选的排序字段，尚未做大规模性能测试或引入独立画像服务。
+
+## 联合验收
+
+[HomeLearningBrowserTest 与 home-learning-live.cjs](../workflow/README.md#首页与自测真实浏览器验收) 通过独立登录会话验证投稿、范围审核、移动端新作答与错题再练、不同画像的首页排序、负反馈与点击。

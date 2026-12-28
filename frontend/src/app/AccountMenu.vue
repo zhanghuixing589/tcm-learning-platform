@@ -62,7 +62,7 @@ onBeforeUnmount(() => { alive = false; document.removeEventListener("pointerdown
       <RouterLink :to="`/users/${session.user.id}`" aria-label="我的主页" @click="close"><AccountIcon name="users" :size="18" /><span>我的主页</span></RouterLink>
       <RouterLink to="/account" aria-label="个人中心" @click="close"><AccountIcon name="settings" :size="18" /><span>个人中心</span></RouterLink>
       <RouterLink to="/personal-library" @click="close"><AccountIcon name="book" :size="18" />个人知识库</RouterLink>
-      <RouterLink to="/learning" @click="close"><AccountIcon name="calendar" :size="18" />学习与测验</RouterLink>
+      <RouterLink to="/learning" @click="close"><AccountIcon name="calendar" :size="18" />阅读自测</RouterLink>
       <button type="button" data-account-logout :disabled="busy" @click="logout"><AccountIcon name="logout" :size="18" />{{ busy ? '正在退出…' : '退出登录' }}</button>
       <p v-if="error" role="alert">{{ error }}</p>
     </div>

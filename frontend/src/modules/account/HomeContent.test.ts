@@ -1,4 +1,5 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { recommendations } from "./homeRecommendations";
+import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { useSessionStore } from "../../shared/stores/session";
@@ -9,6 +10,7 @@ import type { KnowledgeSummary } from "../knowledge/api";
 import HomeContent from "./HomeContent.vue";
 import type { Post } from "../community/types";
 
+beforeEach(() => {vi.spyOn(recommendations,"discover").mockRejectedValue(new Error("recommendations offline"))});
 afterEach(() => vi.restoreAllMocks());
 const user = { id: "1", nickname: "学习者", permissions: [] } as unknown as User;
 function setup(signedIn = true) {
@@ -102,6 +104,9 @@ it("discards both previews from a previous account after switching users", async
   vi.spyOn(stageApi, "knowledge").mockImplementationOnce(() => new Promise(done => { oldKnowledge = done; })).mockResolvedValue({ items: [] } as never);
   vi.spyOn(communityApi, "posts").mockImplementationOnce(() => new Promise(done => { oldPosts = done; })).mockResolvedValue({ items: [] } as never);
   const {wrapper, session} = setup();
+  // Allow the first recommendation failure to start the first account's latest-feed request.
+  await flushPromises();
+  expect(communityApi.posts).toHaveBeenCalledTimes(1);
   session.user = {...user, id: "2"}; await flushPromises();
   oldKnowledge({ items: [{ id: "1", title: "上一账号知识", type: "HERB" }] } as Page<KnowledgeSummary>);
   oldPosts({ items: [{ id: "8", title: "上一账号帖子", section: {name: "旧分区"}, owner: {id: "1", nickname: "旧作者"}, resourceType: "POST" }] } as Page<Post>);
@@ -128,4 +133,39 @@ it.each([
   expect(wrapper.get('.home-post-stats a').attributes('href')).toBe('/community/posts/9#community-comments-9');
   expect(wrapper.get('.home-post-stats').text()).toContain('3 个赞');
   expect(wrapper.get('.home-post-stats').text()).toContain('1 人收藏'); wrapper.unmount();
+});
+
+it("renders real picks without counting an API response as exposure", async()=>{
+  vi.spyOn(stageApi,"knowledge").mockResolvedValue({items:[]} as never);
+  const newest=vi.spyOn(communityApi,"posts").mockResolvedValue({items:[]} as never);
+  vi.mocked(recommendations.discover).mockResolvedValue([{id:"50", reason:"与你近期关注的主题相关",post:{
+    id:"91",title:"推荐样例",resourceType:"POST",owner:{id:"2",nickname:"发布者"},section:{name:"交流"}
+  } as Post}]);
+  const record=vi.spyOn(recommendations,"record").mockResolvedValue(undefined);
+  const {wrapper}=setup();
+  await flushPromises();
+  expect(wrapper.text()).toContain("与你近期关注的主题相关");
+  expect(record).not.toHaveBeenCalled();
+  expect(newest).not.toHaveBeenCalled();
+  await wrapper.get(".home-feed-heading button:last-child").trigger("click");
+  await flushPromises();
+  expect(newest).toHaveBeenCalledWith({page:1,sort:"NEWEST"});
+  expect(wrapper.text()).not.toContain("推荐样例");
+  wrapper.unmount();
+});
+
+it("does not leak prior recommendations or fall back to latest when the list is empty",async()=>{
+  vi.spyOn(stageApi,"knowledge").mockResolvedValue({items:[]} as never);
+  const newest=vi.spyOn(communityApi,"posts");
+  let resolve!:(items:Awaited<ReturnType<typeof recommendations.discover>>)=>void;
+  vi.mocked(recommendations.discover).mockImplementationOnce(()=>new Promise(done=>{resolve=done})).mockResolvedValue([]);
+  const {session,wrapper}=setup();
+  session.user={...user,id:"32"};
+  await flushPromises();
+  resolve([{id:"9",reason:"旧推荐",post:{id:"17",title:"旧文章"} as Post}]);
+  await flushPromises();
+  expect(wrapper.text()).not.toContain("旧文章");
+  expect(wrapper.text()).toContain("暂时没有合适的推荐");
+  expect(newest).not.toHaveBeenCalled();
+  wrapper.unmount();
 });

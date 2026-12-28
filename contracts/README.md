@@ -4,6 +4,7 @@
 
 - [全站搜索与模块范围](search.md)
 
+- [阅读自测与独立题库](reading-quiz.md)。原专题报名和试卷设计路由未开放。
 - [Q4 场景提问、引用、运行记录、评价和保存](qa-learning.md)。
 
 - [Q3 本人会话、停止、历史和 SSE](qa-generation.md) 已接入。/capabilities 中 qa.sessionApi=true，qa.available=true 表示页面已接入，不能据此推断模型健康。
@@ -122,7 +123,7 @@ Cookie：tcm_refresh，HttpOnly，SameSite=Strict，Path=/api/v1/auth。refresh/
 | 学习 | GET /topics；POST /topics/{id}/enrollments；GET /me/enrollments；PUT /enrollments/{id}/cards/{cardId}/completion | 目录版本固定；完成标记可重复调用 |
 | 测验 | POST /assessments/{id}/attempts；PUT /attempts/{id}/answers/{itemId}；POST /attempts/{id}/submit | 仅本人IN_PROGRESS；服务端评分；重交不重复累加 |
 | 错题 | GET /me/wrong-questions；POST /me/wrong-question-practices | 复习形成新作答，不覆盖旧成绩 |
-| 推荐 | GET /recommendations；POST /recommendation-items/{id}/exposures；POST /recommendation-items/{id}/clicks | 真实可见曝光；点击校验归属并幂等 |
+| [首页推荐](home-recommendations.md) | POST /recommendations，POST /recommendation-items/{id}/exposures、clicks、feedback，DELETE feedback，GET /recommendations/history、metrics | 按登录身份生成、归因和撤销，汇总需推荐配置权限 |
 | 社区 | GET/POST /posts；POST /posts/{id}/revisions；POST /me/articles；GET/POST /posts/{id}/comments | 第一批讨论直接公开、文章审核后公开；举报接口属于后续批次 |
 | 共用 | PUT/DELETE /resources/{id}/bookmark；GET /me/notifications | 收藏和点赞重复请求不重复计数 |
 | 运维 | GET /admin/jobs；POST /admin/jobs/{id}/retries；GET /admin/audit-logs | 只允许技术管理权限，日志脱敏 |

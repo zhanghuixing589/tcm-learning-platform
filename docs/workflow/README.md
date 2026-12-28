@@ -107,7 +107,8 @@
 | Java 测试源码新增/修改/移动 | 全 Java 测试，避免新类被既有固定类列表漏选 |
 | community | 已实现工作流/文章/并发等专项，仍保守选择全后端/前端/AI；G1—G6未实现流程另按原计划验收 |
 | qa | Q0契约/严格证据/迁移/产物规则/探针与工具专项，保留全层安全回归；Q1 索引、Q2 检索与 Q3 会话流式已有专项，Q4 页面、反馈和保存另有浏览器与接口专项 |
-| learning / recommendation | 既有基线回归 + 显式报告尚无专项套件；不能据此验收新业务 |
+| learning | [首页与自测真实浏览器验收](#首页与自测真实浏览器验收)、知识共享回归、ReadingQuizIntegrationTest、src/modules/learning，浏览器专项 reading-quiz.spec.ts |
+| recommendation | [首页与自测真实浏览器验收](#首页与自测真实浏览器验收)、共享资源、个人中心、社区及 HomeRecommendationIntegrationTest、HomeContent.test.ts；浏览器专项 home-recommendations.spec.ts |
 | 纯已知 Markdown 文档/Skill | 不跑业务套件；检查链接、事实、规则冲突。contracts Markdown 属于契约变更，按保守规则处理 |
 | 本工作流脚本/自检 | 执行 workflow.Tests.ps1；其他脚本未知影响按保守规则处理 |
 
@@ -217,3 +218,25 @@ runtime/qa-q0/verified/Scripts/python.exe scripts/run_q1_migration_acceptance.py
 
 
 Q1第三批继续沿UUID包装器执行快照/事件共享回归，见[任务记录](tasks/2026-12-14-q1-batch-three.md)。Windows迁移文件占用补验可显式追加`--output-directory runtime/q1-batch-three`；输出目录只接受本项目runtime下的Q1批次目录，私有UUID项目/卷与原编译类/迁移约束保持不变。这样本轮结果不会覆盖第二批linux-migration-result.json及其历史证明。工具guard测试从项目根运行时设置`$env:PYTHONPATH='scripts'`，再用验证环境执行`-m unittest scripts/tests/test_qa_migration_runner.py`；缺该导入路径的命令不计工具通过。
+
+### 隔离回执与二进制字段
+
+在本项目 MySQL 在线时运行 `./scripts/test-qa-isolated.ps1 -TestPattern PersonalCenterIntegrationTest`。脚本先对主库连续读取两次一致的只读快照，验证临时身份无法读取主库后才启动测试。结束后按本次 schema 查找 `runtime/qa-q0/<schema>-isolation.json`，核对 exitCode 为 0、mainUnchanged 和 cleaned 为 true、cleanupFailed 为空，同时核对 Maven 的失败、错误和跳过数量。
+
+主库指纹查询在 MySQL 客户端使用 `--binary-as-hex` 表示 BINARY、VARBINARY 和 BLOB 等二进制列，其余文本严格按 UTF-8 解码。不要通过忽略解码错误或替换字符修复指纹失败。含二进制值的旧版指纹可能与新版不同，应比较同一次运行的前后值。回执只保存摘要和执行结果，不保存表数据。
+
+## 首页与自测真实浏览器验收
+
+先执行 ./scripts/test-changed.ps1 -PlanOnly。HomeLearningBrowserTest 仅在显式开启时运行。使用刚构建的前端 dist、随机端口的 Spring Boot、独立 QA 库和本机 Edge。脚本只允许目标库名匹配本轮 qa_q0_*，不在开发主库创建测试账号。预览端口 19457 须空闲。PowerShell 在项目根执行以下命令，开启标记只用于这个隔离测试进程。
+
+```powershell
+npm.cmd --prefix frontend run build
+if ($LASTEXITCODE) { throw 'Build failed' }
+$env:TCM_HOME_LEARNING_BROWSER='1'
+try {
+    pwsh -NoProfile -File scripts/test-qa-isolated.ps1 -TestPattern 'HomeLearningBrowserTest,HomeRecommendationIntegrationTest,ReadingQuizIntegrationTest,ProfessionalAuthorizationIntegrationTest'
+    if ($LASTEXITCODE) { throw 'Browser acceptance failed' }
+} finally { Remove-Item Env:TCM_HOME_LEARNING_BROWSER -ErrorAction SilentlyContinue }
+```
+
+观测 runtime/home-learning-step.log 及 runtime/learning-preview 下的合成内容截图。检查隔离回执 mainUnchanged 和 cleaned。前置知识、范围授权、社区内容和一条偏好由测试夹具提供，真实登录、前端页面和 API 负责投稿审核、作答、历史与推荐交互。

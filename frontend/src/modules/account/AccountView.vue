@@ -43,7 +43,7 @@ const groups = [
   ] },
   { label: "独立学习空间", items: [
     { label: "个人知识库", to: "/personal-library" },
-    { label: "学习与测验", to: "/learning" },
+    { label: "阅读自测", to: "/learning" },
   ] },
 ];
 const canPublish = computed(() => session.user?.permissions.includes("community:article:submit") || false);

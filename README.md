@@ -20,7 +20,11 @@
 | 贡献与审核 | `/contribute`、`/reviews`、`/science/contributions` | 上传和解析来源、提交知识版本、投稿科普内容，按资格和专业范围处理审核 |
 | 治理与运营 | `/admin/users`、`/admin/jobs`、`/messages/operations`、`/admin/stickers` | 分权管理用户、任务、公告、投递、规则与表情。个人可在 `/messages/settings` 设置偏好、在 `/messages/cases` 查看本人案件 |
 
-**尚未开放**的功能包括独立个人知识库、学习测验和个性化推荐。社区 G5/G6 和专业高敏感案件最终处理仍待后续。科普中心已移除视频入口，旧社区文章保留阅读，书籍和文档投稿走科普中心。
+**阅读自测**在有合格题目的知识正文后提供 1–3 道可选题，个人菜单可查记录与再练。[独立题库](docs/modules/learning.md)按权限投稿与审核。
+
+**[首页推荐](docs/modules/recommendation.md)** 在登录后的社区动态中按近期兴趣和热度推荐文章与讨论，可切换最新或隐藏推荐。
+
+**尚未开放**的功能包括独立个人知识库。社区 G5/G6 和专业高敏感案件最终处理仍待后续。科普中心已移除视频入口，旧社区文章保留阅读，书籍和文档投稿走科普中心。
 
 ## 使用前确认
 
@@ -62,7 +66,7 @@ python scripts\dev_mysql.py stop
 
 ## 数据库和开发资料
 
-当前迁移链为 **V1–V49**，迁移测试预期 **173 张业务表**，不计 Flyway 历史表。V1 的 69 张表和原始 95 项功能映射用于追溯初版设计。各环境实际版本以该库的 Flyway 历史为准。
+当前迁移链为 **V1–V50**，迁移测试预期 **173 张业务表**，不计 Flyway 历史表。V1 的 69 张表和原始 95 项功能映射用于追溯初版设计。各环境实际版本以该库的 Flyway 历史为准。
 
 由 Java 启动时统一执行 [SQL 迁移](backend/src/main/resources/db/migration/) 和 [V7、V8 Java 迁移](backend/src/main/java/db/migration/)。新库使用空库，旧库升级前备份，禁止改写或跳过已执行迁移。MySQL DDL 失败后需先核查实际结构。
 

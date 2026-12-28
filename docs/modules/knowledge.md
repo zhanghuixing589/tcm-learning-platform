@@ -1,5 +1,8 @@
 # 知识中心、药材与方剂
 
+2026-12-28 更新。KnowledgeDetailView 在正文后按版本查询[阅读自测](learning.md)，有投稿权限者可独立出题。换版或证据失效后不再出旧题。
+
+
 ## D61 / M7
 
 KnowledgeService、KnowledgeProposals 在创建审核任务时写入版本或提案提交回执。ReviewService 按真实发布状态标明退回或已发布。 见[消息契约](../../contracts/messaging.md)。

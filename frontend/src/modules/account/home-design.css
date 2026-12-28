@@ -116,3 +116,16 @@
   .home-design-v3 .discovery-knowledge,.home-design-v3 .discovery-community,.home-panel { padding: 16px; }
   .home-design-v3 .discovery-invitation { padding: 20px 16px; }
 }
+
+/* Homepage community feed keeps the two existing preview slots. */
+.home-design-v3 .home-feed-heading { align-items:center; justify-content:flex-start; flex-wrap:wrap; gap:8px 14px; }
+.home-feed-heading h3 { margin:0; font:inherit; font-weight:600; }
+.home-feed-heading a { margin-left:auto; white-space:nowrap; }
+.home-feed-heading [role=group] { display:flex; gap:2px; background:#edf2ea; border-radius:20px; padding:3px; }
+.home-feed-heading button,.home-design-v3 .feed-hint button { background:transparent; color:#526a5e; border:0; font:inherit; font-size:13px; padding:5px 11px; min-height:32px; cursor:pointer; }
+.home-feed-heading button[aria-pressed=true] { color:#fff; background:#275b46; border-radius:16px; }
+.home-design-v3 .feed-hint { color:#526a5e; font-size:12px; margin:4px 0; }
+.home-design-v3 .feed-hint button { padding:4px 0; text-decoration:underline; text-underline-offset:3px; }
+.home-design-v3 .feed-reason { display:flex; align-items:center; flex-wrap:wrap; gap:0 14px; }
+.home-design-v3 .feed-reason span { color:#326349; }
+.home-design-v3 .home-community-list:has(> article:only-child) { grid-template-columns:minmax(0,1fr); }

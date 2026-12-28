@@ -8,29 +8,31 @@ function New-TestPlan {
     # Community has implemented suites; keep its conservative full-layer boundary.
     # G1/G2 have dedicated governance suites; deferred G4-G6 retain their acceptance plans.
     $global = @($Modules | Where-Object { $_ -in @('all','common','identity','operations','messaging','community','qa') }).Count -gt 0
-    $future = @($Modules | Where-Object { $_ -in @('learning','recommendation') })
-    $chain = @($Modules | Where-Object { $_ -in @('account','source','science','content','knowledge') }).Count -gt 0
+    $chain = @($Modules | Where-Object { $_ -in @('account','source','science','content','knowledge','learning','recommendation') }).Count -gt 0
     # Layer moves stay inside their business module; include extracted domain rules.
     # Shared SQL resources, publication validity, evidence, review and personal lists
     # form one regression cluster even without Java imports between all callers.
     $backend = @(); $front = @(); $ai = @()
     if ('backend' -in $Layers) {
-        if ($global -or $future.Count -gt 0) { $backend = @('*') }
-        elseif ($chain) { $backend = @('IdentityIntegrationTest','PersonalCenterIntegrationTest','CommunityWorkflowIntegrationTest','CommunityArticleIntegrationTest','CommunityWriteGuardIntegrationTest','CommunityConcurrencyTest','SourceWorkflowIntegrationTest','SourceReadingIntegrationTest','SourceProcessingIntegrationTest','ScienceResourceIntegrationTest','ScienceReviewIntegrationTest','SciencePublicationIntegrationTest','ScienceNotificationRollbackIntegrationTest','ScienceSafetyIntegrationTest','ScienceConcurrencyIntegrationTest','ScienceReaderTest','ScienceMigrationTest','SourceParserBundleTest','SourceObjectStoreTest','SourceStorageMigrationTest','SourceFileMetadataTest','SourceValidationV2Test','EpubValidationTest','KnowledgeWorkflowIntegrationTest','KnowledgeProposalIntegrationTest','ProfessionalAuthorizationIntegrationTest','KnowledgeTaxonomyIntegrationTest','KnowledgeTaxonomyMigrationTest') }
+        if ($global) { $backend = @('*') }
+        elseif ($chain) { $backend = @('IdentityIntegrationTest','PersonalCenterIntegrationTest','CommunityWorkflowIntegrationTest','CommunityArticleIntegrationTest','CommunityWriteGuardIntegrationTest','CommunityConcurrencyTest','SourceWorkflowIntegrationTest','SourceReadingIntegrationTest','SourceProcessingIntegrationTest','ScienceResourceIntegrationTest','ScienceReviewIntegrationTest','SciencePublicationIntegrationTest','ScienceNotificationRollbackIntegrationTest','ScienceSafetyIntegrationTest','ScienceConcurrencyIntegrationTest','ScienceReaderTest','ScienceMigrationTest','SourceParserBundleTest','SourceObjectStoreTest','SourceStorageMigrationTest','SourceFileMetadataTest','SourceValidationV2Test','EpubValidationTest','HomeRecommendationIntegrationTest','ReadingQuizIntegrationTest','KnowledgeWorkflowIntegrationTest','KnowledgeProposalIntegrationTest','ProfessionalAuthorizationIntegrationTest','KnowledgeTaxonomyIntegrationTest','KnowledgeTaxonomyMigrationTest') }
     }
     if ($chain -and 'backend' -in $Layers -and $backend -notcontains '*') { $backend += @('ScienceRiskRulesTest','SourceArchiveTest','P6MigrationVerificationTest','CommunityTopicIntegrationTest','CommunityReportIntegrationTest','CommunityReportMigrationTest','CommunityReportConcurrencyTest','CommunityDecisionIntegrationTest','CommunityDecisionConcurrencyTest','CommunityGovernanceMigrationTest','GovernanceNotificationIntegrationTest','DirectMessageIntegrationTest','MessagingMigrationTest','GovernanceTimePolicyTest','CommunityRiskEvaluatorTest','CommunityRiskMigrationTest','CommunityRiskPolicyIntegrationTest','CommunityRiskSubmissionIntegrationTest','CommunityRiskReviewIntegrationTest','CommunityRiskConcurrencyTest','CommunityCircleIntegrationTest','CommunityCircleMigrationTest') }
     if ($chain -and 'backend' -in $Layers -and $backend -notcontains '*') { $backend += @('RagEligibilityIntegrationTest','IndexDispatchIntegrationTest','IndexSnapshotIntegrationTest','IndexPublicationIntegrationTest','IndexInvalidationIntegrationTest','IndexLegacyJobsIntegrationTest','IndexJobLeaseIntegrationTest','IndexCommitIntegrationTest','IndexRealPipelineIntegrationTest','IndexGenerationIntegrationTest','FormulaRecognitionIntegrationTest','RetrievalIntegrationTest','QaSessionsIntegrationTest','QaGenerationIntegrationTest','QaHttpIntegrationTest','IndexSummaryCacheIntegrationTest','IndexRedisConnectionsIntegrationTest','IndexJobsAdminIntegrationTest','IndexInternalApiIntegrationTest','IndexStreamsIntegrationTest','IndexSchedulerTest') }
     if ('frontend' -in $Layers) {
-        if ($global -or $future.Count -gt 0) { $front = @('*') }
-        elseif ($chain) { $front = @('src/modules/search','src/modules/community','src/modules/account','src/modules/messaging','src/app/PortalLayout.test.ts','src/modules/knowledge','src/modules/qa','src/shared/api/client.test.ts','src/router/access.test.ts') }
+        if ($global) { $front = @('*') }
+        elseif ($chain) { $front = @('src/modules/search','src/modules/community','src/modules/account','src/modules/messaging','src/app/PortalLayout.test.ts','src/modules/learning','src/modules/knowledge','src/modules/qa','src/shared/api/client.test.ts','src/router/access.test.ts') }
     }
-    if ('ai' -in $Layers -and ($global -or @($Modules | Where-Object { $_ -in @('source','science','content','knowledge','qa') }).Count -gt 0 -or $future.Count -gt 0)) { $ai = @('tests') }
+    if ('ai' -in $Layers -and ($global -or @($Modules | Where-Object { $_ -in @('source','science','content','knowledge','qa') }).Count -gt 0)) { $ai = @('tests') }
+    if ($chain -and 'backend' -in $Layers -and $env:TCM_HOME_LEARNING_BROWSER -eq '1' -and $backend -notcontains '*') {
+        $backend += 'HomeLearningBrowserTest'
+    }
     [pscustomobject][ordered]@{
         modules = @($Modules | Sort-Object -Unique); layers = @($Layers | Sort-Object -Unique)
         backend = $backend; frontend = $front; ai = $ai; buildFrontend = ($front.Count -gt 0)
         workflow = $false; permissionAudit = $false; qaTools = $false; paths = @(); reasons = @('Selected layers are explicit; inspect consumers before narrowing. Shared-resource modules expand as one regression cluster.')
         manual = @('Review changed behavior and consumers. For auth/session, routing, upload or publication changes run affected real-browser scenarios; record any unverified coverage.')
-        missingCoverage = @($future | ForEach-Object { "$_ has no implemented dedicated suite; baseline regressions do not verify its proposed features." })
+        missingCoverage = @()
     }
 }
 
@@ -61,7 +63,7 @@ function Get-ChangedTestPlan {
         elseif ($path -match '^frontend/src/(shared/(api|stores)/|router/)' -or $path -match '^frontend/src/modules/account/(AuthView\.vue|passwordPolicy\.(ts|test\.ts))$') {
             $modules += 'identity'; $layers += @('backend','frontend'); $reasons += "Client authentication/routing boundary: $path"
         }
-        elseif ($path -match '^frontend/src/modules/(account|knowledge|admin)/') {
+        elseif ($path -match '^frontend/src/modules/(account|knowledge|learning|admin)/') {
             $module = $Matches[1]
             if ($module -eq 'admin') { $module = 'identity' }
             $modules += $module; $layers += 'frontend'

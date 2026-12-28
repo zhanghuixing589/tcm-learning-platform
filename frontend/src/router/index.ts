@@ -268,9 +268,8 @@ export const router = createRouter({
         },
         {
           path: "learning",
-          component: () => import("../modules/account/StatusView.vue"),
-          props: { title: "学习与测验", message: "学习与测验暂未开放。这里将作为独立的学习空间。" },
-          meta: { requiresAuth: true, title: "学习与测验" },
+          component: () => import("../modules/learning/LearningView.vue"),
+          meta: { requiresAuth: true, title: "阅读自测" },
         },
         {
           path: "forbidden",
