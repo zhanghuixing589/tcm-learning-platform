@@ -120,6 +120,10 @@ onBeforeUnmount(() => {
           <button @click="refresh">刷新状态</button
           ><template v-if="item.submittedBy === session.user?.id"
             ><RouterLink
+              v-if="item.reviewState === 'APPROVED' && item.availability === 'ACTIVE' && item.sourceType === 'BOOK' && item.fileId && session.user?.permissions.includes('science:submit')"
+              :to="{path:'/science/contributions/new',query:{sourceId:item.id}}"
+              >关联创建科普书稿</RouterLink
+            ><RouterLink
               v-if="item.reviewState === 'DRAFT'"
               :to="`/contribute/sources/${item.id}/edit`"
               >编辑书目与授权</RouterLink

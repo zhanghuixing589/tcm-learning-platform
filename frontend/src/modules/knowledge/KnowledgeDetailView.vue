@@ -25,7 +25,7 @@ const item = ref<KnowledgeDetail | null>(null),
   bookmarked = ref<boolean | null>(null),
   reason = ref("");
 const unavailable = ref(false), shelf = useFormulaShelf();
-const image = computed(() => item.value && herbImage(item.value));
+const image = computed(() => item.value && !item.value.imageIds?.length && herbImage(item.value));
 const activeSection = ref('body');
 let sectionFrame = 0;
 function updateSection() {

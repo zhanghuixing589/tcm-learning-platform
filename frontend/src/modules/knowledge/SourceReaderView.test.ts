@@ -104,6 +104,38 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 describe("reading workspace", () => {
+  it.each([true, false])("handles a modeless legacy EPUB with an authorized image: %s", async (available) => {
+    const data = await readerApi.reader("s");
+    const page = unit("u1");
+    page.availableReadingModes = [];
+    page.previewRef = undefined;
+    page.capabilities.hasImages = true;
+    page.nodes = [{ type: "paragraph", children: [{ type: "image", assetRef: "cover" }] }];
+    vi.mocked(readerApi.reader).mockResolvedValue({
+      ...data,
+      edition: { ...data.edition, format: "EPUB" },
+      units: [page, unit("u2", true)],
+      assets: available ? [{ id: "a", ref: "cover", mimeType: "image/png", kind: "IMAGE" }] : [],
+    });
+    vi.mocked(readerApi.unit).mockResolvedValueOnce(page);
+    const { wrapper } = await setup();
+    try {
+      expect(readerApi.unit).toHaveBeenCalledWith("s", "u1", "e", undefined);
+      if (available) {
+        expect(wrapper.get(".reader-content img").attributes("src")).toBe("blob:test");
+      } else {
+        expect(readerApi.blob).not.toHaveBeenCalled();
+        expect(wrapper.find(".reader-content img").exists()).toBe(false);
+        expect(wrapper.text()).toContain("未生成可用的安全阅读模式");
+      }
+      expect(wrapper.text()).not.toContain("下载原文件");
+      await wrapper.get(".reader-directory select").setValue("u2");
+      await flushPromises();
+      expect(wrapper.get('[data-block-id="b"]').text()).toBe("甲😀乙");
+    } finally {
+      wrapper.unmount();
+    }
+  });
   it("keeps authorized original PDF mode while changing pages and leaves it for explicit text mode", async () => {
     const data = await readerApi.reader("s");
     vi.mocked(readerApi.reader).mockResolvedValue({ ...data, capabilities: { ...data.capabilities, download: true } });

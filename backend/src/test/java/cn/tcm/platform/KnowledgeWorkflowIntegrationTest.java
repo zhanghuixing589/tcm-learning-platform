@@ -17,6 +17,242 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest @AutoConfigureMockMvc @Transactional
 class KnowledgeWorkflowIntegrationTest {
+    @Test void herbPhotosFollowFrozenVersionsAndActiveEvidence() throws Exception {
+        User owner=user("CONTRIBUTOR"),other=user("CONTRIBUTOR"),reviewer=user("PROFESSIONAL_REVIEWER");
+        String doc=source(owner);
+        var in=input(doc,"图药"+UUID.randomUUID());
+        var plain=create(owner,in);
+        call(owner,multipart(imageRoot(plain)).param("order","").param("expectedVersion",plain.path("lockVersion").asText()),null,400);
+        in.put("type","HERB");
+        in.put("canonicalName","图药乙");
+        var draft=create(owner,in);
+        String root=imageRoot(draft), rev=draft.path("revisionId").asText(), base="/api/v1/knowledge/"+draft.path("id").asText();
+        String lock=draft.path("lockVersion").asText();
+        var buffer=new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(12,8,1),"png",buffer);
+        var png=new org.springframework.mock.web.MockMultipartFile("files","test.png","image/png",buffer.toByteArray());
+        var fake=new org.springframework.mock.web.MockMultipartFile("files","fake.png","image/png",new byte[]{1,2});
+        call(other,multipart(root).file(png).param("order","").param("expectedVersion",lock),null,404);
+        call(owner,multipart(root).file(png).file(fake).param("order","").param("expectedVersion",lock),null,400);
+        var added=call(owner,multipart(root).file(png).file(png).param("order","").param("expectedVersion",lock),null,200);
+        String a=added.at("/imageIds/0").asText(),b=added.at("/imageIds/1").asText(),next=added.path("lockVersion").asText();
+        assertThat(a).isNotBlank().isNotEqualTo(b);
+        call(owner,multipart(root).param("order","").param("expectedVersion",lock),null,409);
+        for(String invalid:List.of(a+","+a,"999999999"))
+            call(owner,multipart(root).param("order",invalid).param("expectedVersion",next),null,400);
+        var sorted=call(owner,multipart(root).param("order",b+","+a).param("expectedVersion",next),null,200);
+        call(other,get(root+"/"+a),null,404);
+        call(owner,patch(base+"/draft"),in,200);
+        call(owner,post("/api/v1/revisions/"+rev+"/submit"),null,200);
+        var review=task(reviewer,rev);
+        assertThat(review.at("/knowledge/imageIds")).isEqualTo(sorted.path("imageIds"));
+        photo(reviewer,root+"/"+a);
+        call(owner,multipart(root).param("order","").param("expectedVersion",call(owner,get(base+"/draft"),null,200).path("lockVersion").asText()),null,409);
+        approve(reviewer,review);
+        photo(other,root+"/"+b+"?thumbnail=true");
+        var copy=call(owner,post(base+"/revise"),null,200);
+        assertThat(copy.path("imageIds")).isEqualTo(sorted.path("imageIds"));
+        call(owner,multipart(imageRoot(copy)).param("order",a).param("expectedVersion",copy.path("lockVersion").asText()),null,200);
+        call(owner,get(imageRoot(copy)+"/"+b),null,404);
+        call(other,get(imageRoot(copy)+"/"+a),null,404);
+        photo(other,root+"/"+b);
+        db.update("UPDATE source_documents SET availability='SUSPENDED' WHERE id=?",doc);
+        call(other,get(root+"/"+b),null,404);
+    }
+    private String imageRoot(JsonNode draft) {
+        return "/api/v1/knowledge/"+draft.path("id").asText()+"/versions/"+draft.path("revisionId").asText()+"/images";
+    }
+    private void photo(User actor,String url) throws Exception {
+        mvc.perform(get(url).header("Authorization","Bearer "+actor.token())).andExpect(status().isOk())
+            .andExpect(content().contentType("image/jpeg")).andExpect(header().string("Cache-Control","no-store"));
+    }
+
+    private static final String IMPORTS="/api/v1/knowledge-imports";
+    @Test void compositionPreviewKeepsLiteralAmountsAndOnlyMatchesCurrentPublicVersions() throws Exception {
+        String url=IMPORTS+"/formula-preview";
+        User author=user("CONTRIBUTOR"),reviewer=user("PROFESSIONAL_REVIEWER"),learner=user("LEARNER");
+        String doc=source(author);
+        var herb=input(doc,"样甲");
+        herb.put("type","HERB");
+        herb.put("aliases",List.of("别甲","共称"));
+        var first=create(author,herb);
+        String rev=first.path("revisionId").asText();
+        call(author,post("/api/v1/revisions/"+rev+"/submit"),null,200);
+        approve(reviewer,task(reviewer,rev));
+        herb.put("canonicalName","样乙");
+        herb.put("aliases",List.of("共称"));
+        String other=create(author,herb).path("revisionId").asText();
+        call(author,post("/api/v1/revisions/"+other+"/submit"),null,200);
+        approve(reviewer,task(reviewer,other));
+        var body=Map.of("text","别甲２．５克，样甲（炒，另研）2钱；样甲1两5钱、共称各二钱。\n样乙1/2钱，样甲3钱（蒸），未知名适量，样甲");
+        call(learner,post(url),body,403);
+        call(author,post(url),Map.of("text","样甲（炒，样乙"),400);
+        call(author,post(url),Map.of("text","样甲，".repeat(101)),400);
+        var rows=call(author,post(url),body,200).path("items");
+        assertThat(rows.size()).isEqualTo(8);
+        assertThat(rows.at("/0/matches/0/revisionId").asText()).isEqualTo(rev);
+        assertThat(rows.at("/0/matches/0/matchedBy").asText()).isEqualTo("ALIAS");
+        assertThat(rows.at("/0/doseText").asText()).isEqualTo("２．５克");
+        assertThat(rows.at("/0/doseValue").asDouble()).isEqualTo(2.5);
+        assertThat(rows.at("/1/name").asText()).isEqualTo("样甲（炒，另研）");
+        assertThat(rows.at("/1/matches").size()).isZero();
+        assertThat(rows.at("/1/doseText").asText()).isEqualTo("（炒，另研）2钱");
+        assertThat(rows.at("/2/doseText").asText()).isEqualTo("1两5钱");
+        assertThat(rows.at("/3/matches").size()).isEqualTo(2);
+        assertThat(rows.at("/3/doseText").asText()).isEqualTo("各二钱");
+        assertThat(rows.at("/4/doseText").asText()).isEqualTo("1/2钱");
+        for(int i:List.of(2,3,4,6,7))assertThat(rows.get(i).hasNonNull("doseValue")).isFalse();
+        assertThat(rows.at("/5/matches").size()).isZero();
+        assertThat(rows.at("/5/doseText").asText()).isEqualTo("3钱（蒸）");
+        assertThat(rows.at("/7/doseText").asText()).isEmpty();
+        var exact=Map.of("text","共称","exact",true);
+        assertThat(call(author,post(url),exact,200).path("matches").size()).isEqualTo(2);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM content_resources WHERE owner_id=?",Integer.class,author.id())).isEqualTo(2);
+        db.update("UPDATE source_documents SET quote_display_allowed=0 WHERE id=?",doc);
+        assertThat(call(author,post(url),exact,200).path("matches").size()).isZero();
+    }
+    private String stage(User owner,String type,String data,String... fields) throws Exception {
+        var file=new org.springframework.mock.web.MockMultipartFile("file","sample.tsv",null,data.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        return IMPORTS+"/"+call(owner,multipart(IMPORTS).file(file).param("type",type).param("fields",fields),null,200).path("id").asText();
+    }
+
+    @Test void herbAliasesAreExplicitVersionBoundAndFailClosed() throws Exception {
+        User author=user("CONTRIBUTOR"),owner=user("CONTRIBUTOR"),reviewer=user("PROFESSIONAL_REVIEWER");
+        String document=source(author);
+        var revisions=new ArrayList<String>();
+        for(String name:List.of("样药甲","样药乙","样药丙")){
+            var in=input(document,name);
+            in.put("type","HERB");
+            in.put("aliases",List.of("共称",name+"别称"));
+            String rev=create(author,in).path("revisionId").asText();
+            revisions.add(rev);
+            if(!name.equals("样药丙")){
+                call(author,post("/api/v1/revisions/"+rev+"/submit"),null,200);
+                approve(reviewer,task(reviewer,rev));
+            }
+        }
+        String path=stage(owner,"HERB","名称\t别名\t正文\n共称\t\t甲\n样药甲别称\t\t乙\n炙样药甲Ａ　\t别称A|别称Ａ、别称B\t丙\n新称\t样药甲\t丁\n样药丙别称\t\t戊","name","aliases","body");
+        var data=call(owner,get(path),null,200);
+        assertThat(data.at("/items/0/matches").size()).isEqualTo(2);
+        assertThat(data.at("/items/1/matches/0/matchedBy").asText()).isEqualTo("ALIAS");
+        assertThat(data.at("/items/2/name").asText()).isEqualTo("炙样药甲A");
+        assertThat(data.at("/items/2/aliases").size()).isEqualTo(2);
+        assertThat(data.at("/items/3/matches/0/matchedBy").asText()).isEqualTo("NAME");
+        assertThat(data.at("/items/4/matches").size()).isZero();
+        call(owner,post(path+"/drafts"),Map.of("rows",List.of(1)),409);
+        call(owner,post(path+"/drafts"),Map.of("rows",List.of(2)),409);
+        String decision=path+"/rows/1/decision";
+        var link=Map.of("action","LINK","expectedVersion",0,"revisionId",revisions.get(1));
+        call(author,post(decision),link,404);
+        call(owner,post(decision),Map.of("action","LINK","expectedVersion",0,"revisionId",revisions.get(2)),409);
+        call(owner,post(decision),link,200);
+        call(owner,post(decision),link,409);
+        assertThat(call(owner,get(path).param("issue","LINKED"),null,200).at("/items/0/linked/canonicalName").asText()).isEqualTo("样药乙");
+        call(owner,post(path+"/drafts"),Map.of("rows",List.of(1)),409);
+        var draft=call(owner,post(path+"/drafts"),Map.of("rows",List.of(3)),200).at("/ids/0").asText();
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM knowledge_revision_aliases a JOIN content_revisions v ON v.id=a.revision_id WHERE v.resource_id=?",Integer.class,draft)).isEqualTo(2);
+        db.update("UPDATE source_documents SET quote_display_allowed=0 WHERE id=?",document);
+        var stale=call(owner,get(path),null,200);
+        assertThat(stale.at("/items/0/linked").isNull()).isTrue();
+        assertThat(stale.at("/items/0/matches").size()).isZero();
+        call(owner,post(decision),Map.of("action","RESTORE","expectedVersion",1),200);
+        call(owner,post(decision),Map.of("action","LINK","expectedVersion",2,"revisionId",revisions.get(1)),409);
+    }
+
+    @Test void formulaVariantsKeepOriginalRowsAndRejectCollidingNames() throws Exception {
+        User a=user("CONTRIBUTOR"),b=user("CONTRIBUTOR");
+        String path=stage(a,"FORMULA","名\t组成\t出处\n同方\t组成一\t书甲\n同方\t组成二\t书乙\n同方\t组成二\t书乙","name","composition","reference");
+        String rows=path+"/rows/";
+        call(b,get(rows+"1/formulas"),null,404);
+        var group=call(a,get(rows+"1/formulas"),null,200);
+        assertThat(group.path("total").asInt()).isEqualTo(3);
+        assertThat(group.at("/items/1/reference").asText()).isEqualTo("书乙");
+        String first=rows+"1/decision",second=rows+"2/decision",third=rows+"3/decision";
+        var one=Map.of("action","VARIANT","expectedVersion",0,"name","同方（书甲）");
+        call(a,post(first),Map.of("action","VARIANT","expectedVersion",0,"name","同方"),409);
+        String draft=call(a,post(first),one,200).path("draftId").asText();
+        String context=IMPORTS+"/formula-drafts/"+draft;
+        assertThat(call(b,get(context),null,200).size()).isZero();
+        var origin=call(a,get(context),null,200);
+        assertThat(origin.path("composition").asText()).isEqualTo("组成一");
+        assertThat(origin.path("reference").asText()).isEqualTo("书甲");
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM revision_evidence e JOIN content_revisions v ON v.id=e.revision_id WHERE v.resource_id=?",Integer.class,draft)).isZero();
+        call(a,post(first),one,409);
+        call(a,post(second),one,409);
+        call(a,post(second),Map.of("action","VARIANT","expectedVersion",0,"name","同方（书乙）"),200);
+        call(a,post(third),one,409);
+        call(a,post(third),Map.of("action","SKIP","expectedVersion",0),200);
+        assertThat(call(a,get(path),null,200).at("/stats/SKIPPED").asInt()).isOne();
+        call(a,post(third),Map.of("action","RESTORE","expectedVersion",1),200);
+        var result=call(a,get(path),null,200);
+        assertThat(result.at("/items/0/cells/0").asText()).isEqualTo("同方");
+        assertThat(result.at("/items/2/issue").asText()).isEqualTo("DUPLICATE");
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM content_resources WHERE owner_id=? AND visibility_status='DRAFT'",Integer.class,a.id())).isEqualTo(2);
+    }
+    private MockHttpServletRequestBuilder upload(String path){
+        String content="name,body\n甲方,\"首行,\n次行\"\n甲方,不同\n甲方,不同\n乙方,\n丙方,正文\n丁方,其他";
+        return multipart(path).file(new org.springframework.mock.web.MockMultipartFile("file","test.csv",null,content.getBytes(java.nio.charset.StandardCharsets.UTF_8)))
+            .param("type","FORMULA").param("fields","name","body");
+    }
+    @Test void privateImportBatchesAndAtomicConversion() throws Exception {
+        User a=user("CONTRIBUTOR"),b=user("CONTRIBUTOR"),learner=user("LEARNER");
+        call(learner,get(IMPORTS),null,403);
+        call(learner,upload(IMPORTS),null,403);
+        assertThat(call(a,upload(IMPORTS+"/preview"),null,200).path("total").asInt()).isEqualTo(6);
+        assertThat(call(a,get(IMPORTS),null,200).path("total").asInt()).isZero();
+        call(a,upload(IMPORTS).param("fields","extra"),null,400);
+        String id=call(a,upload(IMPORTS),null,200).path("id").asText(),path=IMPORTS+"/"+id;
+        assertThat(call(a,upload(IMPORTS),null,200).path("id").asText()).isEqualTo(id);
+        assertThat(call(a,get(IMPORTS),null,200).at("/items/0/id").asText()).isEqualTo(id);
+        call(b,get(path),null,404);
+        var selection=Map.of("rows",List.of(5));
+        call(b,post(path+"/drafts"),selection,404);
+        var stats=call(a,get(path),null,200).path("stats");
+        assertThat(stats.path("DUPLICATE").asInt()).isOne();
+        assertThat(stats.path("CONFLICT").asInt()).isEqualTo(2);
+        assertThat(stats.path("EMPTY").asInt()).isOne();
+        assertThat(call(a,get(path).param("issue","READY").param("q","丙"),null,200).path("total").asInt()).isOne();
+        call(a,post(path+"/drafts"),Map.of("rows",List.of(1)),409);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM content_resources WHERE owner_id=?",Integer.class,a.id())).isZero();
+        var result=call(a,post(path+"/drafts"),selection,200);
+        assertThat(call(a,post(path+"/drafts"),selection,200)).isEqualTo(result);
+        assertThat(db.queryForObject("SELECT visibility_status FROM content_resources WHERE owner_id=?",String.class,a.id())).isEqualTo("DRAFT");
+        assertThat(call(a,get(path).param("issue","DRAFT"),null,200).at("/items/0/draftId")).isEqualTo(result.at("/ids/0"));
+        var text=new StringBuilder("chinese_name\tcomposition\treferences\t\t\n丙方\t药材\t书\t\t\n");
+        for(int i=0;i<205;i++)text.append("示例").append(i).append("\t组成\t出处\t\t\n");
+        var file=new org.springframework.mock.web.MockMultipartFile("file","test.txt",null,text.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        var request=multipart(IMPORTS).file(file).param("fields","name","composition","reference","skip","skip").param("type","FORMULA");
+        String second=IMPORTS+"/"+call(a,request,null,200).path("id").asText();
+        var last=call(a,get(second).param("page","11"),null,200);
+        assertThat(last.at("/stats/OWN").asInt()).isOne();
+        assertThat(last.path("items").size()).isEqualTo(6);
+        assertThat(last.at("/items/0/body").asText()).contains("组成","出处");
+        db.update("DELETE FROM sys_user_roles WHERE user_id=? AND role_id=(SELECT id FROM sys_roles WHERE code='CONTRIBUTOR')",a.id());
+        call(a,get(second),null,403);
+    }
+
+    @Test void restrictedArchiveAndOptionalLocalParse() throws Exception {
+        for(String entry:List.of("../bad.txt","nested.zip","a.csv")){
+            var buf=new java.io.ByteArrayOutputStream();
+            try(var z=new java.util.zip.ZipOutputStream(buf)){
+                for(String name:List.of(entry,"b.csv")){
+                    z.putNextEntry(new java.util.zip.ZipEntry(name));
+                    z.write("name,body\na,b".getBytes());
+                    z.closeEntry();
+                }
+            }
+            var file=new org.springframework.mock.web.MockMultipartFile("file","a.zip",null,buf.toByteArray());
+            assertThatThrownBy(()->cn.tcm.platform.knowledge.application.ImportFile.read(file))
+                .isInstanceOf(cn.tcm.platform.common.ApiException.class);
+        }
+        String local=System.getenv("TCM_IMPORT_PARSE_ONLY");
+        if(local!=null)try(var input=java.nio.file.Files.newInputStream(java.nio.file.Path.of(local))){
+            var file=new org.springframework.mock.web.MockMultipartFile("file","input.zip",null,input);
+            var parsed=cn.tcm.platform.knowledge.application.ImportFile.read(file);
+            assertThat(parsed.rows().size()).isEqualTo(46929);
+            assertThat(parsed.headers().size()).isEqualTo(9);
+        }
+    }
     @Autowired cn.tcm.platform.qa.infrastructure.IndexRepository indexLedger;
     @Autowired cn.tcm.platform.qa.infrastructure.IndexRedisProperties indexRedis;
     @Autowired MockMvc mvc; @Autowired ObjectMapper json; @Autowired JdbcTemplate db;

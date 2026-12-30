@@ -1,5 +1,27 @@
 # 模块索引
 
+## K5 古籍导入与审核
+
+- 实书专项 scripts/test-real-books.ps1 → BookImportBrowserTest → frontend/e2e/book-import-live.cjs。解析 ai-service/app/processing.py 的 EPUB 纯图单元，回归 ai-service/tests/test_processing.py。见[实书验收记录](docs/workflow/tasks/2026-12-30-k5-real-books.md)。
+
+- /contribute/sources/books → knowledge/{WorkbenchView,BookImportView,SourceWizardView,SourceOverviewView} → stageApi、readerApi、SourceImportService、原来源审核。关联入口 ScienceEditorView → scienceApi.fromSource → ScienceController、ScienceService.fromSource、ScienceRepository。V54 science_resources.origin_source_id、origin_request_key 关联 source_documents，共用 file_objects。测试 BookImportView.test、ScienceBookOrigin.test、ScienceResourceIntegrationTest、BookImportBrowserTest、frontend/e2e/book-import-live.cjs。[来源](docs/modules/source.md) · [科普](docs/modules/science.md) · [契约](contracts/book-import.md)。
+
+## K4 药材图片
+
+- knowledge/KnowledgeEditorView、KnowledgeRead、KnowledgeCatalogCard、account/HomeKnowledgeCover → HerbGallery、HerbPhoto、herbPhotos.ts → HerbImageController、HerbImages、KnowledgeService。V53 herb_images、herb_revision_images。测试 KnowledgeWorkflowIntegrationTest、HerbPhoto.test.ts、frontend/e2e/herb-images.spec.ts。真实联调 HerbImageBrowserTest → frontend/e2e/herb-images-live.cjs（TCM_HERB_BROWSER=1，隔离库）。[知识模块](docs/modules/knowledge.md) · [接口](contracts/herb-images.md)。
+
+## K3 方剂组成与来源依据（2026-12-29）
+
+- 前端 knowledge/{KnowledgeEditorView,KnowledgeDraftForm,FormulaCompositionEditor,EvidenceEditor,FactsEditor}.vue、importBatches.ts。后端 KnowledgeImportController → KnowledgeImports → FormulaComposition / HerbMatches。读取本人 knowledge_import_rows 和有效公开药材，沿用 KnowledgeService、SourceEvidence、formula_ingredients、revision_evidence 保存。回归 KnowledgeWorkflowIntegrationTest、FormulaCompositionEditor.test.ts、KnowledgeImportBrowserTest、e2e/knowledge-imports.spec.ts、knowledge-import-live.cjs。[接口](contracts/knowledge-imports.md) · [知识模块](docs/modules/knowledge.md)。
+
+## K2 药材与同名方整理（2026-12-29）
+
+- 复用 K1 路由和授权。前端 knowledge/ImportResolution.vue；后端 knowledge/application/HerbMatches 和 KnowledgeImports，V52 扩展 knowledge_import_rows。依赖 knowledge_revision_names、knowledge_revision_aliases、content_resources、content_revisions、sys_users、revision_evidence、source_documents 的当前可见性。新增 KnowledgeImportMigrationTest，授权与状态回归沿用 KnowledgeWorkflowIntegrationTest，浏览器沿用 K1 入口。见[导入契约](contracts/knowledge-imports.md)。
+
+## K1 结构化导入（2026-12-29）
+
+- [知识模块](docs/modules/knowledge.md) · [契约](contracts/knowledge-imports.md)。前端 knowledge/ImportBatchesView.vue、importBatches.ts、WorkbenchView.vue，/contribute/imports。后端 knowledge/api/KnowledgeImportController、application/{ImportFile,KnowledgeImports} → KnowledgeService.create。V51 knowledge_import_batches、knowledge_import_rows。测试 KnowledgeWorkflowIntegrationTest、KnowledgeImportBrowserTest、frontend/e2e/knowledge-imports.spec.ts 和 knowledge-import-live.cjs。
+
 ## 消息设置（2026-12-24）
 
 DirectInbox → DirectSettings 复用 MessageNav、notices.css。验证入口 DirectView.test.ts 与 frontend/e2e/messaging-m2.cjs 的 M8 preferences。

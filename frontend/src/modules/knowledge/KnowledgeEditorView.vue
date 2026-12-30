@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import HerbGallery from "./HerbGallery.vue";
+import { savePhotos, type PhotoChange } from "./herbPhotos";
 import ProfessionalClassification from "./ProfessionalClassification.vue";
 import { computed, ref, watch } from "vue";
 import { onBeforeRouteUpdate, onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
@@ -74,6 +76,13 @@ function refresh() {
       }
     },
   );
+}
+function changePhotos(change: PhotoChange) {
+  const draft = item.value;
+  if (!draft || !editable.value || busy.value) return;
+  act(() => savePhotos(draft, change), result => {
+    if (item.value === draft) Object.assign(draft, result);
+  }, "图片已保存到草稿");
 }
 function payload() {
   return knowledgePayload(form.value);
@@ -180,7 +189,11 @@ onBeforeRouteUpdate((to, from) => to.params.id === from.params.id || canLeave())
           :editable="editable && !busy"
           :is-new="isNew"
           :previous-tags="item?.tags"
+          :composition-draft="editable ? String(route.params.id) : undefined"
         />
+        <HerbGallery v-if="item?.type === 'HERB'" :key="item.revisionId" :item="item"
+          :editable="editable" :busy="busy" @change="changePhotos" />
+        <p v-else-if="form.type === 'HERB'" class="stage-hint">保存草稿后可添加药材图片。需要配图时，请先保存再送审。</p>
         <div class="stage-actions stage-sticky-actions">
           <el-button
             v-if="editable"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import {
   typeLabels,
   type Category,
@@ -9,12 +9,15 @@ import {
 import { removeEvidence } from "./editor";
 import EvidenceEditor from "./EvidenceEditor.vue";
 import FactsEditor from "./FactsEditor.vue";
+import FormulaCompositionEditor from "./FormulaCompositionEditor.vue";
+const evidenceEditor=ref<InstanceType<typeof EvidenceEditor>>();
 const props = defineProps<{
   categories: Category[];
   tags: KnowledgeTag[];
   editable: boolean;
   isNew: boolean;
   previousTags?: KnowledgeTag[];
+  compositionDraft?: string;
 }>();
 const form = defineModel<KnowledgeInput>({ required: true });
 // Only user edits to the name suggest a title. Loading a stored draft must not change it.
@@ -125,7 +128,17 @@ const allowedCategories = computed(() =>
         maxlength="1000"
         placeholder="说明新增或修订了哪些内容"
       ></textarea></label
-    ><EvidenceEditor
+    >
+    <FormulaCompositionEditor
+      v-if="form.type==='FORMULA' && compositionDraft"
+      :key="compositionDraft"
+      :resource="compositionDraft"
+      :value="form"
+      :disabled="!editable"
+      @find-source="evidenceEditor?.findSource($event)"
+    />
+    <EvidenceEditor
+      ref="evidenceEditor"
       v-model="form.evidence"
       :disabled="!editable"
       @remove="removeEvidence(form, $event)"

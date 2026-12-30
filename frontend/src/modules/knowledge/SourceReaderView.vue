@@ -264,6 +264,28 @@ async function load() {
     if (ticket === epoch) loading.value = false;
   }
 }
+// Older EPUB editions omitted the mode for image-only pages. Render only
+// images resolved through the same authorized asset loader as modern pages.
+const legacyImages = computed(() => {
+  const page = unit.value;
+  if (
+    reader.value?.edition.format.toUpperCase() !== "EPUB" ||
+    !page || page.availableReadingModes.length || page.blocks.length ||
+    !page.capabilities.hasImages || page.capabilities.textSelectable
+  ) return [];
+  const images: string[] = [];
+  function visit(nodes: ReadingUnit["nodes"]) {
+    for (const node of nodes) {
+      if (node.type === "image" && node.assetRef) {
+        const src = assets.value[node.assetRef];
+        if (typeof src === "string" && src.startsWith("blob:")) images.push(src);
+      }
+      if (node.children) visit(node.children);
+    }
+  }
+  visit(page.nodes);
+  return images;
+});
 async function loadUnitAssets(value: ReadingUnit, life: number) {
   if (!reader.value) return;
   const refs = new Set<string>();
@@ -325,7 +347,7 @@ async function openUnit(
       id.value,
       value,
       reader.value.edition.id,
-      readingMode.value,
+      summary?.availableReadingModes.length ? readingMode.value : undefined,
     );
     if (ticket !== unitEpoch || life !== epoch) return;
     unit.value = result;
@@ -436,7 +458,7 @@ function scheduleProgress() {
   const life = epoch;
   progressTimer = setTimeout(() => {
     progressQueue = progressQueue.then(async () => {
-      if (life !== epoch || !reader.value || !unit.value || progressBlocked)
+      if (life !== epoch || !reader.value || !unit.value?.availableReadingModes.length || progressBlocked)
         return;
       try {
         const result = await readerApi.progress(id.value, {
@@ -1004,7 +1026,10 @@ onBeforeRouteLeave(
               >
                 {{ warningText(warning) }}
               </p>
-              <p v-if="!unit.availableReadingModes.length" role="status">
+              <div v-if="legacyImages.length" class="reader-preview">
+                <img v-for="(src, index) in legacyImages" :key="index" :src="src" alt="书内插图" />
+              </div>
+              <p v-else-if="!unit.availableReadingModes.length" role="status">
                 当前单元未生成可用的安全阅读模式，请查看处理警告或稍后重试。
               </p>
               <ReaderPdf

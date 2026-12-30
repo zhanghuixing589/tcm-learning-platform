@@ -1,5 +1,21 @@
 # 来源文件与解析
 
+旧 EPUB 纯图片单元可能缺少阅读模式。SourceReaderView 对无模式单元请求时省略 mode，仅为没有文字块且不可选文的旧 EPUB 图片页呈现授权加载的图片，不保存不存在的模式，不回退到原文件。回归见 SourceReaderView.test.ts 及[开发库 Edge 验收](../workflow/tasks/2026-12-30-k5-reader-edge.md)。
+
+## K5 实书验收（2026-12-30）
+
+先构建 frontend，再以独立 PowerShell 从根目录执行 `./scripts/test-real-books.ps1 -BookDirectory <四本原书目录>`。使用本机已有的 minio/minio:latest 镜像、回环端口及临时内存存储。要求项目隔离 MySQL、Docker、Edge 及本机解析环境就绪。仅在得到本次原件验收授权时执行。真实书籍模式使用单独的测试账号和来源专业审核授权，禁用公开阅读、下载、引文展示和 RAG，未向科普侧写入。详见[验收说明](../workflow/tasks/2026-12-30-k5-real-books.md)。
+
+可重排 EPUB 的已转换纯图页可使用结构化阅读，无文字能力。历史版本不会自动重建。详见[阅读契约](../../contracts/source-reading-v2.md)。
+
+## K5 古籍批量导入（2026-12-29）
+
+贡献工作台 → 古籍导入。可同时选择 EPUB、PDF、DOC、DOCX 或 UTF-8 TXT，每本非空且最多 50 MiB。文件按顺序上传，一本失败不影响其余书。按原件 ID 识别同页重复，书目核对时可在说明中记录底本、校注、卷数与缺页。选书队列和未保存内容仅在当前页面保留，换号或刷新清空。保存过的书目可从资料工作台继续处理。
+
+核对书目与授权后点击“确认并解析”，待处理完成再打开“核对解析与送审”，查看来源概览的处理结果、警告和阅读版本，按原专业流程提交。必要时重试解析。来源审批只决定来源侧用途。[科普关联条件](../../contracts/book-import.md)。
+
+真实联调先在 frontend 运行 npm run build，再在根目录独立 PowerShell 中设置 `$env:TCM_BOOK_BROWSER='1'` 并运行 `./scripts/test-qa-isolated.ps1 -TestPattern 'BookImportBrowserTest'`。需本地 Edge、19460 空闲端口、项目存储配置及 ai-service/.venv。仅临时 QA 库，随机端口启动本机解析服务，测试线程领取租约并调用正式解析器，合成 EPUB 和 TXT，不调用外部模型。
+
 ## D61 / M7
 
 SourceService 提交时写回执。停用保留原来源通知，对受影响的已发布稿件按来源、版本和目标向负责人发核查提醒，不复制原失效资料。 见[消息契约](../../contracts/messaging.md)。

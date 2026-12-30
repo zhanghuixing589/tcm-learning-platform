@@ -5,6 +5,7 @@
 ## 处理输出与读取
 
 - `reading`结构：`schemaVersion:2,format,layoutMode,availableReadingModes,capabilities,metadata,outline,units,assets,warnings,overallOutcome,stages`。
+- EPUB 可重排单元若无文字块但含安全转换成功的图片引用，可通过 STRUCTURED 显示原图节点，不生成纯文本、可搜索块或精确引用能力，不计入文字处理阶段的预期单元。只有占位图、结构失败或复杂版式时不适用。此规则仅影响新解析的结果。
 - 模式STRUCTURED/FIXED_LAYOUT/PLAIN_TEXT/ORIGINAL_PREVIEW；能力`hasToc,hasImages,hasTables,hasFootnotes,textSelectable,searchable,preciseCitationSupported,fontSizeAdjustable`。每unit也有能力，不能只看全书开关。
 - `units[]:{unitNo,unitType:CHAPTER|PAGE|TEXT_SECTION,title,sourcePath,pageNumber?,nodes,blocks:[{blockNo,localId,text}],capabilities,availableReadingModes,warnings,previewRef?}`。
 - 为尚未发布的第一版前端临时保留`chapters`/`chapterNo`别名可行，但真实模型和主接口用units，不能将页称为原书章节。

@@ -141,6 +141,7 @@ public class KnowledgeService {
         c.db.update("INSERT INTO knowledge_revision_names SELECT ?,knowledge_type,canonical_name FROM knowledge_revision_names WHERE revision_id=?",to,from);
         c.db.update("INSERT INTO knowledge_revision_aliases SELECT ?,alias FROM knowledge_revision_aliases WHERE revision_id=?",to,from);
         c.db.update("INSERT INTO revision_tags(revision_id,tag_id) SELECT ?,tag_id FROM revision_tags WHERE revision_id=?",to,from);
+        c.db.update("INSERT INTO herb_revision_images(revision_id,position_no,image_id) SELECT ?,position_no,image_id FROM herb_revision_images WHERE revision_id=?",to,from);
         c.db.update("INSERT INTO herb_profiles(revision_id,nature,flavor,origin_note,precautions) SELECT ?,nature,flavor,origin_note,precautions FROM herb_profiles WHERE revision_id=?",to,from);
         c.db.update("INSERT INTO formula_profiles(revision_id,origin_text,function_summary,indication_summary,precautions) SELECT ?,origin_text,function_summary,indication_summary,precautions FROM formula_profiles WHERE revision_id=?",to,from);
         var evidence=new HashMap<Long,Long>();
@@ -200,7 +201,11 @@ public class KnowledgeService {
     /** 查询资源的全部可访问版本列表。 */
     public List<Map<String,Object>> versions(long actor,long resource){var r=resource(resource,false);boolean all=number(r.get("owner_id"))==actor;var rows=c.db.queryForList("SELECT id FROM content_revisions WHERE resource_id=? ORDER BY version_no DESC",resource);return rows.stream().filter(v->all||professional.canTarget(actor,"REVISION",number(v.get("id")))||isVisible(resource,number(v.get("id")))).map(v->detail(number(v.get("id")),!all&&!professional.canTarget(actor,"REVISION",number(v.get("id"))))).toList();}
     /** 查询指定资源的某个修订版本，并校验资源归属或公开可见权限。 */
-    public Map<String,Object> version(long actor,long resource,long revision){var r=resource(resource,false);if(c.count("SELECT COUNT(*) FROM content_revisions WHERE id=? AND resource_id=?",revision,resource)==0)throw ApiException.missing();boolean own=number(r.get("owner_id"))==actor||professional.canTarget(actor,"REVISION",revision);if(!own&&!isVisible(resource,revision))throw ApiException.missing();return detail(revision,!own);}
+    public Map<String,Object> version(long actor,long resource,long revision){
+        return detail(revision,requireVersionAccess(actor,resource,revision));
+    }
+
+    boolean requireVersionAccess(long actor,long resource,long revision){var r=resource(resource,false);if(c.count("SELECT COUNT(*) FROM content_revisions WHERE id=? AND resource_id=?",revision,resource)==0)throw ApiException.missing();boolean own=number(r.get("owner_id"))==actor||professional.canTarget(actor,"REVISION",revision);if(!own&&!isVisible(resource,revision))throw ApiException.missing();return !own;}
     /** 分页搜索公开知识或当前用户的贡献稿件，支持关键词、类型、分类和状态筛选。 */
     public PageResult<Map<String,Object>> search(long actor,boolean own,int page,int size,String q,String type,String category,String state){return search(actor,own,page,size,q,type,category,state,null);}
     public PageResult<Map<String,Object>> search(long actor,boolean own,int page,int size,String q,String type,String category,String state,String tagId){
@@ -218,6 +223,7 @@ public class KnowledgeService {
     public Map<String,Object> detail(long revision,boolean publicView){
         var v=c.row("SELECT v.*,r.owner_id,r.visibility_status,r.lock_version,n.knowledge_type,n.canonical_name,cat.name AS category_name,cat.legacy_archive AS category_legacy,cat.active AS category_active FROM content_revisions v JOIN content_resources r ON r.id=v.resource_id JOIN knowledge_revision_names n ON n.revision_id=v.id LEFT JOIN content_categories cat ON cat.id=v.category_id WHERE v.id=?",revision);
         long resource=number(v.get("resource_id"));String body=sid(v.get("body"));var out=map("id",""+resource,"revisionId",""+revision,"type",v.get("knowledge_type"),"canonicalName",v.get("canonical_name"),"title",v.get("title"),"summary",body.substring(0,Math.min(180,body.length())),"body",body,"categoryId",sid(v.get("category_id")),"categoryName",v.get("category_name"),"visibilityStatus",v.get("visibility_status"),"revisionState",v.get("revision_state"),"versionNo",v.get("version_no"),"ownerId",sid(v.get("owner_id")),"lockVersion",v.get("lock_version"),"createdAt",utc(v.get("created_at")),"updatedAt",utc(v.get("updated_at")),"changeNote",v.get("change_note"));
+        if ("HERB".equals(v.get("knowledge_type"))) out.put("imageIds",HerbImages.ids(c,revision));
         out.put("categoryLegacy",v.get("category_legacy")!=null&&number(v.get("category_legacy"))==1);
         out.put("categoryActive",v.get("category_active")!=null&&number(v.get("category_active"))==1);
         out.put("tags",c.db.queryForList("SELECT t.id,t.name,t.active FROM revision_tags rt JOIN content_tags t ON t.id=rt.tag_id WHERE rt.revision_id=? ORDER BY t.name,t.id",revision).stream().map(t->map("id",sid(t.get("id")),"name",t.get("name"),"active",number(t.get("active"))==1)).toList());

@@ -28,6 +28,39 @@ public class ScienceService {
         long revision=repo.support().insert("INSERT INTO science_revisions(resource_id,version_no,file_id,title,rights,submitted_by,metadata) VALUES(?,?,?,?,?,?,?)",resource,version,file,text(input.title(),240,true),data.encoded(input.rights()),actor,input.metadata()==null?null:data.encoded(input.metadata()));
         repo.support().db.update("UPDATE science_resources SET current_revision_id=?,lock_version=lock_version+1 WHERE id=?",revision,resource);return revision;
     }
+    public record SourceBook(String requestKey,Integer expectedVersion,Input draft) {}
+
+    @Transactional
+    public Map<String,Object> fromSource(long actor,long sourceId,SourceBook request) {
+        repo.requireSubmit(actor);
+        if(request==null || request.expectedVersion()==null || request.requestKey()==null ||
+                !request.requestKey().matches("[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}"))
+            throw ApiException.invalid("缺少来源版本或建稿请求编号");
+        var c=repo.support();
+        var source=c.row("""
+            SELECT file_id,source_type,review_state,availability,lock_version FROM source_documents
+            WHERE id=? AND submitted_by=? FOR UPDATE
+            """,sourceId,actor);
+        if(!"BOOK".equals(source.get("source_type")) || source.get("file_id")==null ||
+                !"APPROVED".equals(source.get("review_state")) || !"ACTIVE".equals(source.get("availability")) ||
+                number(source.get("lock_version"))!=request.expectedVersion())
+            throw ApiException.conflict("请刷新后选择本人已审核、有效且有原件的书籍来源");
+        var draft=request.draft();
+        long file=validate(actor,draft);
+        if(file!=number(source.get("file_id"))) throw ApiException.invalid("科普书稿必须使用该来源的原件");
+        text(draft.rights().copyrightSource(),4000,true);
+        text(draft.rights().authorizationScope(),4000,true);
+        // requireSubmit locks this user's row, serializing retries even across different source IDs.
+        if(c.count("SELECT COUNT(*) FROM science_resources WHERE submitted_by=? AND origin_request_key=?",actor,request.requestKey())>0)
+            throw ApiException.conflict("本次建稿已完成，请在我的科普投稿中查看");
+        long resource=c.insert("""
+            INSERT INTO science_resources(submitted_by,catalog_kind,origin_source_id,origin_request_key)
+            VALUES(?,'BOOK',?,?)
+            """,actor,sourceId,request.requestKey());
+        append(actor,resource,1,file,draft);
+        c.audit(actor,"SCIENCE_BOOK_FROM_SOURCE","SCIENCE",resource);
+        return repo.view(actor,resource);
+    }
     @Transactional public Map<String,Object> create(long actor,Input input){repo.requireSubmit(actor);long file=validate(actor,input);long resource=repo.support().insert("INSERT INTO science_resources(submitted_by) VALUES(?)",actor);append(actor,resource,1,file,input);repo.support().audit(actor,"SCIENCE_CREATE","SCIENCE",resource);return repo.view(actor,resource);}
     @Transactional public Map<String,Object> revise(long actor,long resource,Input input){
         repo.requireSubmit(actor);var r=repo.owned(actor,resource,true);long file=validate(actor,input);

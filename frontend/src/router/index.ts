@@ -181,6 +181,11 @@ export const router = createRouter({
           meta: { requiresAuth: true, title: "核对来源引文" },
         },
         {
+          path: "contribute/sources/books",
+          component: () => import("../modules/knowledge/BookImportView.vue"),
+          meta: { requiresAuth: true, permission: "source:submit", title: "古籍导入" },
+        },
+        {
           path: "contribute/sources/new",
           component: () => import("../modules/knowledge/SourceWizardView.vue"),
           meta: {
@@ -232,6 +237,11 @@ export const router = createRouter({
             permission: "knowledge:submit",
             title: "知识稿件",
           },
+        },
+        {
+          path: "contribute/imports",
+          component: () => import("../modules/knowledge/ImportBatchesView.vue"),
+          meta: { requiresAuth: true, permission: "knowledge:submit", title: "结构化导入" },
         },
         {
           path: "contribute/import",

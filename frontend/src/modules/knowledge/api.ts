@@ -204,6 +204,7 @@ export interface KnowledgeInput {
   relations: Relation[];
 }
 export interface KnowledgeSummary {
+  imageIds?: string[];
   categoryLegacy?: boolean;
   categoryActive?: boolean;
   tags?: KnowledgeTag[];

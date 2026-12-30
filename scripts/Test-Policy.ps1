@@ -15,7 +15,7 @@ function New-TestPlan {
     $backend = @(); $front = @(); $ai = @()
     if ('backend' -in $Layers) {
         if ($global) { $backend = @('*') }
-        elseif ($chain) { $backend = @('IdentityIntegrationTest','PersonalCenterIntegrationTest','CommunityWorkflowIntegrationTest','CommunityArticleIntegrationTest','CommunityWriteGuardIntegrationTest','CommunityConcurrencyTest','SourceWorkflowIntegrationTest','SourceReadingIntegrationTest','SourceProcessingIntegrationTest','ScienceResourceIntegrationTest','ScienceReviewIntegrationTest','SciencePublicationIntegrationTest','ScienceNotificationRollbackIntegrationTest','ScienceSafetyIntegrationTest','ScienceConcurrencyIntegrationTest','ScienceReaderTest','ScienceMigrationTest','SourceParserBundleTest','SourceObjectStoreTest','SourceStorageMigrationTest','SourceFileMetadataTest','SourceValidationV2Test','EpubValidationTest','HomeRecommendationIntegrationTest','ReadingQuizIntegrationTest','KnowledgeWorkflowIntegrationTest','KnowledgeProposalIntegrationTest','ProfessionalAuthorizationIntegrationTest','KnowledgeTaxonomyIntegrationTest','KnowledgeTaxonomyMigrationTest') }
+        elseif ($chain) { $backend = @('IdentityIntegrationTest','PersonalCenterIntegrationTest','CommunityWorkflowIntegrationTest','CommunityArticleIntegrationTest','CommunityWriteGuardIntegrationTest','CommunityConcurrencyTest','SourceWorkflowIntegrationTest','SourceReadingIntegrationTest','SourceProcessingIntegrationTest','ScienceResourceIntegrationTest','ScienceReviewIntegrationTest','SciencePublicationIntegrationTest','ScienceNotificationRollbackIntegrationTest','ScienceSafetyIntegrationTest','ScienceConcurrencyIntegrationTest','ScienceReaderTest','ScienceMigrationTest','SourceParserBundleTest','SourceObjectStoreTest','SourceStorageMigrationTest','SourceFileMetadataTest','SourceValidationV2Test','EpubValidationTest','HomeRecommendationIntegrationTest','ReadingQuizIntegrationTest','KnowledgeWorkflowIntegrationTest','FormulaCompositionTest','KnowledgeImportMigrationTest','KnowledgeProposalIntegrationTest','ProfessionalAuthorizationIntegrationTest','KnowledgeTaxonomyIntegrationTest','KnowledgeTaxonomyMigrationTest') }
     }
     if ($chain -and 'backend' -in $Layers -and $backend -notcontains '*') { $backend += @('ScienceRiskRulesTest','SourceArchiveTest','P6MigrationVerificationTest','CommunityTopicIntegrationTest','CommunityReportIntegrationTest','CommunityReportMigrationTest','CommunityReportConcurrencyTest','CommunityDecisionIntegrationTest','CommunityDecisionConcurrencyTest','CommunityGovernanceMigrationTest','GovernanceNotificationIntegrationTest','DirectMessageIntegrationTest','MessagingMigrationTest','GovernanceTimePolicyTest','CommunityRiskEvaluatorTest','CommunityRiskMigrationTest','CommunityRiskPolicyIntegrationTest','CommunityRiskSubmissionIntegrationTest','CommunityRiskReviewIntegrationTest','CommunityRiskConcurrencyTest','CommunityCircleIntegrationTest','CommunityCircleMigrationTest') }
     if ($chain -and 'backend' -in $Layers -and $backend -notcontains '*') { $backend += @('RagEligibilityIntegrationTest','IndexDispatchIntegrationTest','IndexSnapshotIntegrationTest','IndexPublicationIntegrationTest','IndexInvalidationIntegrationTest','IndexLegacyJobsIntegrationTest','IndexJobLeaseIntegrationTest','IndexCommitIntegrationTest','IndexRealPipelineIntegrationTest','IndexGenerationIntegrationTest','FormulaRecognitionIntegrationTest','RetrievalIntegrationTest','QaSessionsIntegrationTest','QaGenerationIntegrationTest','QaHttpIntegrationTest','IndexSummaryCacheIntegrationTest','IndexRedisConnectionsIntegrationTest','IndexJobsAdminIntegrationTest','IndexInternalApiIntegrationTest','IndexStreamsIntegrationTest','IndexSchedulerTest') }
@@ -55,6 +55,18 @@ function Get-ChangedTestPlan {
                 $modules += $module; $layers += @('backend','frontend')
                 if ($module -in @('source','science','content','knowledge','qa')) { $layers += 'ai' }
             } else { $modules += 'all'; $layers += @('backend','frontend','ai') }
+        }
+        elseif ($path -in @('frontend/e2e/book-import-live.cjs','scripts/test-real-books.ps1')) {
+            $modules += @('source','science'); $layers += @('backend','frontend','ai')
+            $reasons += "Book sources and independent science drafts: run gated BookImportBrowserTest with isolated QA database"
+        }
+        elseif ($path -in @('frontend/e2e/herb-images.spec.ts','frontend/e2e/herb-images-live.cjs')) {
+            $modules += 'knowledge'; $layers += @('backend','frontend')
+            $reasons += "Herb image upload and version access: run herb-images.spec.ts and gated HerbImageBrowserTest with isolated QA database"
+        }
+        elseif ($path -match '^frontend/e2e/knowledge-import(s\.spec\.ts|-live\.cjs)$') {
+            $modules += 'knowledge'; $layers += @('backend','frontend')
+            $reasons += "Structured imports: run knowledge-imports.spec.ts and gated KnowledgeImportBrowserTest with isolated QA database"
         }
         elseif ($path -match '^frontend/(src/modules/messaging/|e2e/messaging-|vite\.config\.ts$)') {
             $modules += 'messaging'; $layers += @('backend','frontend','ai')

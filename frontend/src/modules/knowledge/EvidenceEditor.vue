@@ -27,8 +27,16 @@ const sources = ref<SourceDocument[]>([]),
   page = ref(1),
   segmentTotal = ref(0),
   segmentPage = ref(1);
-let ticket = 0;
+const searchBox=ref<HTMLInputElement>();
+function findSource(reference:string) {
+  const title=reference.match(/《([^》]+)》/)?.[1];
+  q.value=(title||reference).trim().slice(0,255);
+  searchBox.value?.focus();
+}
+defineExpose({findSource});
+let ticket = 0, searchTicket=0;
 async function search(next = 1) {
+  const current=++searchTicket;
   loading.value = true;
   error.value = "";
   try {
@@ -38,13 +46,14 @@ async function search(next = 1) {
       page: next,
       pageSize: 20,
     });
+    if(current!==searchTicket)return;
     sources.value = result.items;
     total.value = result.total;
     page.value = next;
   } catch (e) {
-    error.value = errorMessage(e);
+    if(current===searchTicket)error.value = errorMessage(e);
   } finally {
-    loading.value = false;
+    if(current===searchTicket)loading.value = false;
   }
 }
 async function chooseDocument() {
@@ -164,6 +173,7 @@ onMounted(() => search());
         <label class="stage-field" style="flex: 1"
           >搜索来源<input
             v-model="q"
+            ref="searchBox"
             @keydown.enter.prevent="search()"
             placeholder="输入标题" /></label
         ><el-button :loading="loading" @click="search()">查找来源</el-button>

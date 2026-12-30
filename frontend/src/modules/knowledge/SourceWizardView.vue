@@ -4,12 +4,16 @@ import { useRoute, useRouter } from "vue-router";
 import {
   stageApi,
   sourceTypeLabels,
+  type SourceDocument,
+  type UploadedFile,
   type SourceInput,
   type SourceRights,
 } from "./api";
 import { readerApi, type Metadata } from "./readerApi";
 import { errorMessage } from "../../shared/api/client";
 import "./stage.css";
+const props = defineProps<{ book?: UploadedFile }>();
+const emit = defineEmits<{ saved: [document: SourceDocument, confirmed: boolean] }>();
 const route = useRoute(),
   router = useRouter();
 let epoch = 0;
@@ -95,6 +99,7 @@ async function readMetadata(ticket = epoch) {
   }
 }
 async function save(confirm = false) {
+  if (busy.value) return;
   const ticket = epoch;
   busy.value = true;
   error.value = "";
@@ -113,7 +118,8 @@ async function save(confirm = false) {
     message.value = confirm
       ? "已确认，解析已入队"
       : "书目草稿已保存，尚未启动解析";
-    if (confirm) await router.replace(`/sources/${result.id}`);
+    if (props.book) emit("saved", result, confirm);
+    else if (confirm) await router.replace(`/sources/${result.id}`);
   } catch (e) {
     if (ticket === epoch) error.value = errorMessage(e);
   } finally {
@@ -133,6 +139,13 @@ watch(
     message.value = "";
     form.value = { title: "", sourceType: "BOOK", rights: rights() };
     requestKey.value = crypto.randomUUID();
+    if (props.book) {
+      fileName.value = props.book.originalName;
+      form.value.fileId = props.book.id;
+      step.value = 2;
+      await readMetadata(ticket);
+      return;
+    }
     if (!editing.value) {
       busy.value = false;
       return;
@@ -167,8 +180,8 @@ watch(
 </script>
 <template>
   <section class="stage-page source-workflow source-wizard">
-    <RouterLink to="/contribute?tab=sources">返回资料工作台</RouterLink>
-    <h1>{{ editing ? "编辑来源书目" : "上传来源资料" }}</h1>
+    <RouterLink v-if="!book" to="/contribute?tab=sources">返回资料工作台</RouterLink>
+    <h1 v-if="!book">{{ editing ? "编辑来源书目" : "上传来源资料" }}</h1>
     <nav aria-label="上传步骤" class="stage-actions">
       <span :aria-current="step === 1 ? 'step' : undefined">1 上传文件</span
       ><span :aria-current="step === 2 ? 'step' : undefined">2 核对书目</span
@@ -196,7 +209,7 @@ watch(
       <section v-if="step === 2">
         <h2>核对书目</h2>
         <div class="stage-actions">
-          <button type="button" :disabled="busy" @click="step = 1">
+          <button v-if="!book" type="button" :disabled="busy" @click="step = 1">
             重新选择文件</button
           ><button type="button" :disabled="busy" @click="readMetadata()">
             重新读取书目建议
@@ -217,7 +230,7 @@ watch(
               required
               maxlength="255" /></label
           ><label class="stage-field"
-            >来源类型<select v-model="form.sourceType">
+            >来源类型<select v-model="form.sourceType" :disabled="!!book">
               <option
                 v-for="(label, key) in sourceTypeLabels"
                 :key="key"
@@ -241,7 +254,8 @@ watch(
           /></label>
         </div>
         <label class="stage-field"
-          >书目说明<textarea v-model="form.bibliographicNote" rows="3" /></label
+          >书目说明<textarea v-model="form.bibliographicNote" rows="3" maxlength="10000"
+            :placeholder="book ? '可记录朝代、底本、校注者、卷数、缺页或版本差异' : undefined" /></label
         ><button type="button" class="source-primary" :disabled="busy" @click="step = 3">
           下一步：授权与确认
         </button>
@@ -252,14 +266,14 @@ watch(
           原文件版权文字：{{ metadata.rightsText }}
         </blockquote>
         <label class="stage-field"
-          >许可类型<select v-model="form.rights.licenseType" aria-label="许可类型" aria-describedby="license-guidance" required>
+          >许可类型<select v-model="form.rights.licenseType" aria-label="许可类型" :aria-describedby="'license-guidance'+(book?.id || '')" required>
             <option value="" disabled>请选择许可类型</option>
             <option value="UNKNOWN">尚未确认</option>
             <option value="OWNED">本人持有版权</option>
             <option value="AUTHORIZED">已获授权</option>
             <option value="PUBLIC_DOMAIN">公有领域</option>
             <option value="OPEN_LICENSE">开放许可</option></select
-          ><small id="license-guidance"
+          ><small :id="'license-guidance'+(book?.id || '')"
             >请核对当前电子版、校注与图版的授权，不依据原著年代自动判断。</small
           ></label
         ><label class="stage-field"

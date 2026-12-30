@@ -34,6 +34,56 @@ class ScienceResourceIntegrationTest {
         assertThat(jobs.claim(second).id()).isEqualTo(second);assertThat(jobs.claim(Long.MAX_VALUE)).isNull();
         assertThat(db.queryForMap("SELECT status,available_at,attempt_count FROM async_jobs WHERE id=?",first)).isEqualTo(before);
     }
+    @Test void approvedOwnedBookCanStartIndependentScienceDraft() throws Exception {
+        var author=user("CONTRIBUTOR");
+        var other=user("CONTRIBUTOR");
+        var reader=user("LEARNER");
+        String body="K5 "+UUID.randomUUID();
+        String file=upload(author,body);
+        assertThat(upload(other,body)).isEqualTo(file);
+        String replacement=upload(author,"different "+body);
+        db.update("""
+            INSERT INTO source_documents(title,source_type,file_id,submitted_by,review_state)
+            VALUES('合成古籍','BOOK',?,?,'DRAFT')
+            """,file,author.id());
+        var origin=db.queryForMap("SELECT id,lock_version FROM source_documents WHERE file_id=? AND submitted_by=?",file,author.id());
+        String url="/api/v1/science/resources/from-source/"+origin.get("id");
+        var payload=new java.util.HashMap<String,Object>();
+        payload.put("expectedVersion",origin.get("lock_version"));
+        payload.put("requestKey",UUID.randomUUID().toString());
+        payload.put("draft",input(file));
+        post(reader,url,payload,403);
+        post(other,url,payload,404);
+        post(author,url,payload,409);
+        db.update("UPDATE source_documents SET review_state='APPROVED',source_type='WEB' WHERE id=?",origin.get("id"));
+        post(author,url,payload,409);
+        db.update("UPDATE source_documents SET source_type='BOOK' WHERE id=?",origin.get("id"));
+        payload.put("expectedVersion",-1);
+        post(author,url,payload,409);
+        payload.put("expectedVersion",origin.get("lock_version"));
+        payload.put("draft",input(replacement));
+        post(author,url,payload,400);
+        payload.put("draft",input(file));
+        db.update("UPDATE source_documents SET file_id=? WHERE id=?",replacement,origin.get("id"));
+        db.update("UPDATE source_documents SET submitted_by=? WHERE id=?",other.id(),origin.get("id"));
+        payload.put("draft",input(replacement));
+        post(other,url,payload,404);
+        db.update("UPDATE source_documents SET submitted_by=?,file_id=? WHERE id=?",author.id(),file,origin.get("id"));
+        payload.put("draft",input(file));
+        var draft=post(author,url,payload,200);
+        assertThat(draft.path("originSourceId").asText()).isEqualTo(origin.get("id").toString());
+        assertThat(draft.path("catalogKind").asText()).isEqualTo("BOOK");
+        assertThat(draft.path("fileId").asText()).isEqualTo(file);
+        assertThat(draft.path("reviewState").asText()).isEqualTo("DRAFT");
+        assertThat(draft.path("publicationState").asText()).isNotEqualTo("PUBLISHED");
+        post(author,url,payload,409);
+        db.update("UPDATE source_documents SET availability='SUSPENDED' WHERE id=?",origin.get("id"));
+        payload.put("requestKey",UUID.randomUUID().toString());
+        post(author,url,payload,409);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM science_resources WHERE origin_source_id=?",Integer.class,origin.get("id"))).isOne();
+        call(as(reader,get("/api/v1/science/resources/"+draft.path("id").asText())),404);
+    }
+
     @org.junit.jupiter.api.io.TempDir static java.nio.file.Path directory;
     @DynamicPropertySource static void storage(DynamicPropertyRegistry p){p.add("tcm.storage.source-directory",()->directory.toString());}
     @Autowired MockMvc mvc; @Autowired ObjectMapper json; @Autowired JdbcTemplate db;

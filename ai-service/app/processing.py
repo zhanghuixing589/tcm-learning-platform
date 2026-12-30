@@ -344,7 +344,15 @@ class Processor:
                     reliable=not complex_layout
                     unit=self.add_unit(title,path,nodes,'PAGE' if fixed else 'TEXT_SECTION',number if fixed else None,reliable)
                     self.stage('structure',reliable)
-                    self.stage('text',reliable and bool(unit['blocks']))
+                    # A reflowable image page needs a renderer, not a synthetic text block.
+                    # Only a successfully converted image has an assetRef. Missing media,
+                    # budget failures and complex layouts retain their failure handling.
+                    image_page = reliable and not unit['blocks'] and any(
+                        n['type']=='image' and n.get('assetRef') for n in walk(unit['nodes']))
+                    if image_page:
+                        unit['availableReadingModes']=['STRUCTURED']
+                    else:
+                        self.stage('text',reliable and bool(unit['blocks']))
                     if complex_layout:
                         if not fixed:self.layout_mode='MIXED'
                         self.warnings.append(warning('LAYOUT_UNRELIABLE','固定版式、竖排或复杂注释仅开放已生成的预览，禁止猜测文字顺序',number))

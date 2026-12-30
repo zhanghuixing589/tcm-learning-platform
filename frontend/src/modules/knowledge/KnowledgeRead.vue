@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { typeLabels, type KnowledgeDetail } from "./api";
 import {roleLabels,relationLabels} from './library';
+import HerbGallery from './HerbGallery.vue';
 import KnowledgeEvidence from './KnowledgeEvidence.vue';
 defineProps<{ item: KnowledgeDetail; showTitle?: boolean; anchorPrefix?: string; hideAliases?: boolean }>();
 </script>
@@ -19,6 +20,7 @@ defineProps<{ item: KnowledgeDetail; showTitle?: boolean; anchorPrefix?: string;
     <p v-if="!anchorPrefix && item.categoryName" class="muted">{{item.categoryLegacy?'历史归档目录':'所属目录'}}：{{item.categoryName}}</p>
     <p v-if="!anchorPrefix && item.tags?.length" class="muted">通用标签：{{item.tags.map(tag=>tag.name+(tag.active?'':'（已停用）')).join('、')}}</p>
     <section :id="anchorPrefix && `${anchorPrefix}-body`"><h2 v-if="anchorPrefix">知识正文</h2><div class="stage-prose">{{ item.body }}</div></section>
+    <HerbGallery v-if="item.type==='HERB' && item.imageIds?.length" :key="item.revisionId" :item="item" />
     <section v-if="item.herb" :id="anchorPrefix && `${anchorPrefix}-herb`">
       <h2>药材属性</h2>
       <dl class="stage-facts herb-short-facts">

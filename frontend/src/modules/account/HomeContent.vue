@@ -53,7 +53,7 @@ onBeforeUnmount(() => { knowledgeRequests.invalidate(); });
         <div v-else-if="!knowledge.length" class="home-content-state"><div><h4>知识目录正在积累</h4><p>已审核的正式知识将在这里与你见面，先去目录看看，或到社区交流学习发现。</p></div><RouterLink to="/knowledge">浏览知识目录 →</RouterLink></div>
         <div v-else class="home-knowledge-list" :class="{ 'home-knowledge-grid': !posts.length }">
           <article v-for="item in knowledge" :key="item.id" class="discovery-entry">
-            <HomeKnowledgeCover :cover="covers[item.id]" :kind="item.type" /><div class="discovery-entry-heading"><small>{{ typeLabels[item.type] }}<template v-if="item.categoryName"> · {{ item.categoryName }}</template><span> · 第 {{ item.versionNo }} 版</span></small></div>
+            <HomeKnowledgeCover :item="item" :cover="covers[item.id]" :kind="item.type" /><div class="discovery-entry-heading"><small>{{ typeLabels[item.type] }}<template v-if="item.categoryName"> · {{ item.categoryName }}</template><span> · 第 {{ item.versionNo }} 版</span></small></div>
             <h3><RouterLink :to="'/knowledge/' + item.id">{{ item.title }}</RouterLink></h3>
             <p>{{ item.summary || '阅读知识正文，了解结构化事实与来源依据。' }}</p>
             <RouterLink class="home-source-link" :to="'/knowledge/' + item.id + '#knowledge-read-evidence'">查看来源依据 <span aria-hidden="true">↗</span></RouterLink>

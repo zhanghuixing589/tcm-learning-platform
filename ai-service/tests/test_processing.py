@@ -43,6 +43,40 @@ def test_v2_epub_local_failure_keeps_reliable_units(tmp_path):
     assert reading['stages']['structure']['failed']==1
 
 
+@pytest.mark.parametrize("valid",[True,False])
+def test_epub_image_page_requires_converted_asset_without_text_capabilities(tmp_path,valid):
+    from app.processing import process_file
+    from app.conversion import ConversionError
+
+    class Converter:
+        def convert(self,source,operation,output,**kwargs):
+            if not valid:
+                raise ConversionError('MEDIA_UNAVAILABLE')
+            output.write_bytes(b'\x89PNG\r\n\x1a\nfixture')
+            return {'originalFormat':'PNG'}
+
+    package="""<package xmlns="http://www.idpf.org/2007/opf"><manifest>
+      <item id="a" href="a.xhtml" media-type="application/xhtml+xml"/>
+      <item id="b" href="b.xhtml" media-type="application/xhtml+xml"/>
+      <item id="i" href="cover.png" media-type="image/png"/></manifest>
+      <spine><itemref idref="a"/><itemref idref="b"/></spine></package>"""
+    path=tmp_path/'input.epub'
+    path.write_bytes(replace_entries(book(),{
+        'OPS/book.opf':package,'OPS/cover.png':b'test',
+        'OPS/a.xhtml':'<html xmlns="http://www.w3.org/1999/xhtml"><body><img src="cover.png"/></body></html>',
+        'OPS/b.xhtml':'<html xmlns="http://www.w3.org/1999/xhtml"><body><p>正文</p></body></html>'}))
+    with zipfile.ZipFile(process_file(path,path.name,tmp_path/'out',converter=Converter())) as z:
+        result=json.loads(z.read('result.json'))
+    reading=result['reading']
+    cover=reading['units'][0]
+    assert cover['blocks']==[]
+    assert not any(cover['capabilities'][key] for key in ('searchable','textSelectable','preciseCitationSupported'))
+    assert [segment['body'] for segment in result['segments']]==['正文']
+    assert cover['availableReadingModes']==(['STRUCTURED'] if valid else [])
+    assert reading['overallOutcome']==('SUCCEEDED' if valid else 'PARTIAL_SUCCESS')
+    assert reading['stages']['text']['expected']==(1 if valid else 2)
+
+
 def test_v2_zip_traversal_is_hard_failure_not_partial(tmp_path):
     from app.processing import process_file
     from app.documents import DocumentInvalid

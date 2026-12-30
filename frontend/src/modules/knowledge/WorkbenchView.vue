@@ -87,8 +87,10 @@ watch(() => route.fullPath, refresh, { immediate: true });
       <div v-if="contributor" class="stage-actions">
         <RouterLink v-if="session.user?.permissions.includes('source:submit')" class="primary-link" to="/contribute/sources/new"
           >添加来源</RouterLink
+        ><RouterLink v-if="session.user?.permissions.includes('source:submit')" to="/contribute/sources/books">古籍导入</RouterLink
         ><RouterLink v-if="session.user?.permissions.includes('knowledge:submit')" to="/contribute/knowledge/new">新建知识草稿</RouterLink
         ><RouterLink v-if="session.user?.permissions.includes('knowledge:submit')" to="/contribute/import">批量导入</RouterLink>
+        <RouterLink v-if="session.user?.permissions.includes('knowledge:submit')" to="/contribute/imports">结构化导入</RouterLink>
         <RouterLink v-if="session.user?.permissions.includes('community:article:submit')" to="/account/articles/new">写科普文章（审核暂停）</RouterLink>
       </div>
     </header>

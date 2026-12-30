@@ -23,6 +23,10 @@ public class ScienceController {
     public ScienceController(ScienceService service,ScienceReader reader,SourceFiles files,SourceObjectStore store,ScienceReviewService reviews,SciencePublicationService publication,ScienceCaseService cases){this.reviews=reviews;this.publication=publication;this.cases=cases;this.service=service;this.reader=reader;this.files=files;this.store=store;}
     private long actor(Principal p){return Long.parseLong(p.getName());}
     @PostMapping("/files") public ApiResponse<?> upload(Principal p,@RequestParam("file")MultipartFile file){return ApiResponse.ok(files.uploadScience(actor(p),file));}
+    @PostMapping("/resources/from-source/{sourceId}")
+    public ApiResponse<?> fromSource(Principal p,@PathVariable long sourceId,@RequestBody ScienceService.SourceBook input){
+        return ApiResponse.ok(service.fromSource(actor(p),sourceId,input));
+    }
     @PostMapping("/resources") public ApiResponse<?> create(Principal p,@RequestBody ScienceService.Input input){return ApiResponse.ok(service.create(actor(p),input));}
     @GetMapping("/resources") public ApiResponse<?> mine(Principal p,@RequestParam(defaultValue="1")int page,@RequestParam(defaultValue="20")int pageSize){return ApiResponse.ok(service.mine(actor(p),page,pageSize));}
     @GetMapping("/resources/{id}") public ApiResponse<?> detail(Principal p,@PathVariable long id,@RequestParam(required=false)Long revisionId){return ApiResponse.ok(service.detail(actor(p),id,revisionId));}

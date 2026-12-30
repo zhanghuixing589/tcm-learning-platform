@@ -55,6 +55,16 @@ $plan = New-TestPlan @('community')
 Assert ($plan.missingCoverage.Count -eq 0 -and $plan.backend -contains '*' -and $plan.frontend -contains '*' -and $plan.ai.Count -gt 0) 'implemented community retains full-layer safety coverage'
 $plan = New-TestPlan @('learning')
 Assert ($plan.backend -contains 'ReadingQuizIntegrationTest' -and $plan.frontend -contains 'src/modules/learning') 'reading quiz coverage'
+$realBooks = Get-ChangedTestPlan @('scripts/test-real-books.ps1')
+Assert ($realBooks.backend -contains 'SourceReadingIntegrationTest' -and $realBooks.frontend -contains 'src/modules/knowledge' -and $realBooks.ai -contains 'tests') 'isolated real EPUB acceptance'
+$books = Get-ChangedTestPlan @('frontend/e2e/book-import-live.cjs')
+Assert ($books.backend -contains 'SourceReadingIntegrationTest' -and $books.backend -contains 'ScienceResourceIntegrationTest' -and $books.frontend -contains 'src/modules/knowledge' -and $books.ai -contains 'tests') 'book import browser dependencies'
+$livePhotos = Get-ChangedTestPlan @('frontend/e2e/herb-images-live.cjs')
+Assert ($livePhotos.backend -contains 'KnowledgeWorkflowIntegrationTest' -and $livePhotos.frontend -contains 'src/modules/knowledge' -and ($livePhotos.reasons -join ' ') -match 'HerbImageBrowserTest') 'live herb photo browser dependencies'
+$photos = Get-ChangedTestPlan @('frontend/e2e/herb-images.spec.ts')
+Assert ($photos.backend -contains 'KnowledgeWorkflowIntegrationTest' -and $photos.frontend -contains 'src/modules/knowledge' -and $photos.frontend -contains 'src/modules/account') 'herb photo browser dependencies'
+$imports = Get-ChangedTestPlan @('frontend/e2e/knowledge-import-live.cjs')
+Assert ($imports.backend -contains 'KnowledgeWorkflowIntegrationTest' -and $imports.backend -contains 'KnowledgeImportMigrationTest' -and $imports.backend -contains 'FormulaCompositionTest' -and $imports.frontend -contains 'src/modules/knowledge') 'structured import browser dependencies'
 $plan = New-TestPlan @('recommendation')
 Assert ($plan.missingCoverage.Count -eq 0 -and $plan.backend -contains 'HomeRecommendationIntegrationTest' -and $plan.frontend -contains 'src/modules/account') 'home recommendation and community consumers'
 $oldLiveSetting=$env:TCM_HOME_LEARNING_BROWSER
